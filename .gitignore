@@ -61,3 +61,6 @@ desktop.ini
 
 # ===== Logs =====
 *.log
+
+# ===== Reference code (not part of this project) =====
+/참고코드/
