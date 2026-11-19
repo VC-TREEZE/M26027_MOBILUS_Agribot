@@ -297,7 +297,7 @@ void change_uart_target(int UART_ID)
 int _write (int fd, char *ptr, int len)
 {
 	/*
-		linker flag�� ������ �߰� �ؾ���. : -u _printf_float
+		linker flag에 다음을 추가 해야함. : -u _printf_float
 	 */
 	if(0x00 == g_current_uart )
 	{
@@ -317,7 +317,7 @@ return len;
 void put_binary( uint16_t len, uint8_t *ptr)
 {
 	/*
-		linker flag�� ������ �߰� �ؾ���. : -u _printf_float
+		linker flag에 다음을 추가 해야함. : -u _printf_float
 	 */
 	if(0x00 == g_current_uart )
 	{
@@ -535,7 +535,7 @@ void OT_UART_IRQHandler(UART_HandleTypeDef *huart)
 	uint32_t tmp_flag = 0, tmp_it_source = 0;
 	uint8_t pivot;
 
-	/* ?��?�� ?��벤트 조사 */
+	/* 수신 이벤트 조사 */
 	tmp_flag = __HAL_UART_GET_FLAG(huart, UART_FLAG_RXNE);
 	tmp_it_source = __HAL_UART_GET_IT_SOURCE(huart, UART_IT_RXNE);
 

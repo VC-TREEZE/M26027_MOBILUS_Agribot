@@ -41,7 +41,7 @@ unsigned char Hex_to_uint8(unsigned char *hex_data)
 }
 
 //CHAR_HEX -> Ascii_string
-unsigned char Hex_to_string(uint8_t *hex_data, uint16_t hex_length, uint8_t *target, uint16_t tar_max_length)	//HEX����  DEC������ ����
+unsigned char Hex_to_string(uint8_t *hex_data, uint16_t hex_length, uint8_t *target, uint16_t tar_max_length)	//HEX 문자열을 바이트 데이터로 변환
 {
 	uint16_t cnt = 0;
 	uint16_t tar_cnt = 0;
@@ -65,7 +65,7 @@ unsigned char Hex_to_string(uint8_t *hex_data, uint16_t hex_length, uint8_t *tar
 }
 
 //CHAR_HEX("0x00~0xFFFFFFFFFFFFFFFF") -> uint64_t
-unsigned long Hex_to_Dec(unsigned char *hex_data, unsigned int data_count)	//HEX����  DEC������ ����
+unsigned long Hex_to_Dec(unsigned char *hex_data, unsigned int data_count)	//HEX 문자열을 DEC 숫자로 변환
 {
 	unsigned int count = 0;
 	unsigned char buf =0;
@@ -180,7 +180,7 @@ void Dec_to_Char(int dec_val, unsigned char *char_data, unsigned int char_len, u
 }
 
 // "123456" -> 123456
-int Char_to_Dec(unsigned char *char_data)	//���̳ʽ� ǥ�� ����... (-1 = 0xFFFFFFFF)
+int Char_to_Dec(unsigned char *char_data)	//마이너스 표기 지원... (-1 = 0xFFFFFFFF)
 {
 	char is_minus = false;
 	char is_plus = false;

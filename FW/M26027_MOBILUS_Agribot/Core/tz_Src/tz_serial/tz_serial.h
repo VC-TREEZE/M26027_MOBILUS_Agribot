@@ -4,7 +4,7 @@
 #include "common_ot_util.h"
 
 
-#define TASK_ENABLE_UART1		ENABLE			// PC ���� �����..
+#define TASK_ENABLE_UART1		ENABLE			// CRSF 수신기 (420000bps)
 #define UART1_Tx_PORT			GPIOA
 #define UART1_Tx_PIN			GPIO_PIN_9
 #define UART1_Rx_PORT			GPIOA
