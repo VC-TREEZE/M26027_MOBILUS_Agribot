@@ -67,6 +67,22 @@ extern UART_HandleTypeDef *g_uart6 ;
 
 #define OT_UART_USED_MAX_NUM		6
 
+// UART_RCV_TYPE == DMA 일 때 채널별 수신 방식
+// OT_UART_MODE_BYTE : DMA 1byte 수신, 1byte 마다 HAL_UART_RxCpltCallback
+// OT_UART_MODE_IDLE : DMA 원형버퍼 + IDLE, HAL_UARTEx_RxEventCallback 에서 모아서 처리 (고속 통신용)
+//                     (DMA RX Mode 는 Circular 로 설정 해야 함)
+#define OT_UART_MODE_BYTE			0
+#define OT_UART_MODE_IDLE			1
+
+#define UART1_RX_MODE				OT_UART_MODE_IDLE	// CRSF 420000bps
+#define UART2_RX_MODE				OT_UART_MODE_BYTE
+#define UART3_RX_MODE				OT_UART_MODE_BYTE
+#define UART4_RX_MODE				OT_UART_MODE_BYTE
+#define UART5_RX_MODE				OT_UART_MODE_BYTE
+#define UART6_RX_MODE				OT_UART_MODE_BYTE
+
+#define UART_IDLE_RX_DMA_SIZE		256U
+
 extern uint8_t _received_data[OT_UART_USED_MAX_NUM][5];
 
 void put_binary( uint16_t len, uint8_t *ptr);
@@ -80,6 +96,9 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart);
 void change_uart_target(int UART_ID);
 
 void OT_UART_IRQHandler(UART_HandleTypeDef *huart);
+
+void uart_rx_proc(uint8_t uart_id, uint8_t data);		// 채널별 프로토콜 파서 연결
+void uart_rx_reset(uint8_t uart_id);					// UART 수신 재시작 시 파서 초기화
 
 #define _UART_GET_DATA_MAX_LENGTH		0x1000
 
@@ -125,6 +144,7 @@ extern volatile st_uart_get_data g_uart6_get_data;
 
 
 #include "tz_serial_IMU/tz_serial_IMU.h"
+#include "tz_serial_CRSF/tz_serial_CRSF.h"
 
 
 #endif // __COMM_SERIAL_H_

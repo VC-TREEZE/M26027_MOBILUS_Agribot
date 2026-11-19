@@ -50,6 +50,153 @@ void set_uart_printf(UART_HandleTypeDef * p_uart)
 }
 
 uint8_t _received_data[OT_UART_USED_MAX_NUM][5];
+
+// 채널별 프로토콜 파서 연결 (수신 방식 BYTE/IDLE 과 무관하게 1byte 씩 전달)
+void uart_rx_proc(uint8_t uart_id, uint8_t data)
+{
+	switch(uart_id)
+	{
+	case OT_UART1_ID:
+		//IMU_WT61C_Received_data(data);
+		CRSF_Received_data(data);
+		break;
+	default:
+		break;
+	}
+}
+
+void uart_rx_reset(uint8_t uart_id)
+{
+	switch(uart_id)
+	{
+	case OT_UART1_ID:
+		CRSF_Reset_Receiver();
+		break;
+	default:
+		break;
+	}
+}
+
+#if(UART_RCV_TYPE == OT_UART_TYPE_DMA)
+static uint8_t _uart_rx_idle_buf[OT_UART_USED_MAX_NUM][UART_IDLE_RX_DMA_SIZE];
+static uint16_t _uart_rx_idle_pos[OT_UART_USED_MAX_NUM];
+volatile uint32_t g_uart_error_count[OT_UART_USED_MAX_NUM];
+volatile uint32_t g_uart_last_error[OT_UART_USED_MAX_NUM];
+volatile uint32_t g_uart_restart_fail_count[OT_UART_USED_MAX_NUM];
+
+static UART_HandleTypeDef *get_uart_handle(uint8_t uart_id)
+{
+	switch(uart_id)
+	{
+	case OT_UART1_ID: return g_uart1;
+	case OT_UART2_ID: return g_uart2;
+	case OT_UART3_ID: return g_uart3;
+	case OT_UART4_ID: return g_uart4;
+	case OT_UART5_ID: return g_uart5;
+	case OT_UART6_ID: return g_uart6;
+	default: break;
+	}
+	return 0x00;
+}
+
+static uint8_t get_uart_rx_mode(uint8_t uart_id)
+{
+	switch(uart_id)
+	{
+	case OT_UART1_ID: return UART1_RX_MODE;
+	case OT_UART2_ID: return UART2_RX_MODE;
+	case OT_UART3_ID: return UART3_RX_MODE;
+	case OT_UART4_ID: return UART4_RX_MODE;
+	case OT_UART5_ID: return UART5_RX_MODE;
+	case OT_UART6_ID: return UART6_RX_MODE;
+	default: break;
+	}
+	return OT_UART_MODE_BYTE;
+}
+
+static int8_t find_uart_id(UART_HandleTypeDef *huart)
+{
+	uint8_t uart_id;
+	UART_HandleTypeDef *p_uart;
+
+	for(uart_id = 0; uart_id < OT_UART_USED_MAX_NUM; uart_id++)
+	{
+		p_uart = get_uart_handle(uart_id);
+		if((p_uart != 0x00) && (p_uart->Instance == huart->Instance))
+		{
+			return (int8_t)uart_id;
+		}
+	}
+	return -1;
+}
+
+static void push_get_data(uint8_t uart_id, uint8_t data)
+{
+	volatile st_uart_get_data *p_get = 0x00;
+
+	switch(uart_id)
+	{
+#if(TASK_ENABLE_UART1 == ENABLE)
+	case OT_UART1_ID: p_get = &g_uart1_get_data; break;
+#endif
+#if(TASK_ENABLE_UART2 == ENABLE)
+	case OT_UART2_ID: p_get = &g_uart2_get_data; break;
+#endif
+#if(TASK_ENABLE_UART3 == ENABLE)
+	case OT_UART3_ID: p_get = &g_uart3_get_data; break;
+#endif
+#if(TASK_ENABLE_UART4 == ENABLE)
+	case OT_UART4_ID: p_get = &g_uart4_get_data; break;
+#endif
+#if(TASK_ENABLE_UART5 == ENABLE)
+	case OT_UART5_ID: p_get = &g_uart5_get_data; break;
+#endif
+#if(TASK_ENABLE_UART6 == ENABLE)
+	case OT_UART6_ID: p_get = &g_uart6_get_data; break;
+#endif
+	default: break;
+	}
+
+	if(p_get == 0x00) { return; }
+	if(p_get->count+1>=_UART_GET_DATA_MAX_LENGTH) {p_get->count = 0;}
+	p_get->data[p_get->count++] = data;
+}
+
+static HAL_StatusTypeDef start_uart_rx_dma(uint8_t uart_id)
+{
+	UART_HandleTypeDef *huart = get_uart_handle(uart_id);
+
+	if(huart == 0x00) { return HAL_ERROR; }
+
+	if(OT_UART_MODE_IDLE == get_uart_rx_mode(uart_id))
+	{
+		_uart_rx_idle_pos[uart_id] = 0;
+		return HAL_UARTEx_ReceiveToIdle_DMA(huart, _uart_rx_idle_buf[uart_id], UART_IDLE_RX_DMA_SIZE);
+	}
+	return HAL_UART_Receive_DMA(huart, &_received_data[uart_id][0], 1);
+}
+
+// UART 오류 시 해당 채널의 DMA 수신을 중단 -> 플러시 -> 재시작
+static void restart_uart_rx_dma(uint8_t uart_id)
+{
+	UART_HandleTypeDef *huart = get_uart_handle(uart_id);
+	uint32_t primask;
+
+	if(huart == 0x00) { return; }
+
+	primask = __get_PRIMASK();
+	__disable_irq();
+	(void)HAL_UART_AbortReceive(huart);
+	__HAL_UART_SEND_REQ(huart, UART_RXDATA_FLUSH_REQUEST);
+	__HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_PEF | UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_OREF | UART_CLEAR_IDLEF);
+	uart_rx_reset(uart_id);
+	if(start_uart_rx_dma(uart_id) != HAL_OK)
+	{
+		g_uart_restart_fail_count[uart_id]++;
+	}
+	__set_PRIMASK(primask);
+}
+#endif
 void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 {
 	switch(UART_ID)
@@ -60,7 +207,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart1, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		HAL_UART_Receive_DMA(g_uart1, &_received_data[OT_UART1_ID][0] ,1);
+		start_uart_rx_dma(OT_UART1_ID);
 #endif
 		break;
 #endif
@@ -71,7 +218,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart2, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		HAL_UART_Receive_DMA(g_uart2, &_received_data[OT_UART2_ID][0] ,1);
+		start_uart_rx_dma(OT_UART2_ID);
 #endif
 		break;
 #endif
@@ -82,7 +229,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart3, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		HAL_UART_Receive_DMA(g_uart3, &_received_data[OT_UART3_ID][0] ,1);
+		start_uart_rx_dma(OT_UART3_ID);
 #endif
 		break;
 #endif
@@ -93,7 +240,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart4, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		HAL_UART_Receive_DMA(g_uart4, &_received_data[OT_UART4_ID][0] ,1);
+		start_uart_rx_dma(OT_UART4_ID);
 #endif
 		break;
 #endif
@@ -104,7 +251,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart5, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		HAL_UART_Receive_DMA(g_uart5, &_received_data[OT_UART5_ID][0] ,1);
+		start_uart_rx_dma(OT_UART5_ID);
 #endif
 		break;
 #endif
@@ -115,7 +262,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart6, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		HAL_UART_Receive_DMA(g_uart6, &_received_data[OT_UART6_ID][0] ,1);
+		start_uart_rx_dma(OT_UART6_ID);
 #endif
 		break;
 #endif
@@ -213,7 +360,8 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 		if(g_uart1_get_data.count+1>=_UART_GET_DATA_MAX_LENGTH) {g_uart1_get_data.count = 0;}
 		g_uart1_get_data.data[g_uart1_get_data.count++] = _received_data[OT_UART1_ID][0];
 
-		IMU_WT61C_Received_data(_received_data[OT_UART1_ID][0]);
+		//IMU_WT61C_Received_data(_received_data[OT_UART1_ID][0]);		// 예제용 (미사용)
+		uart_rx_proc(OT_UART1_ID, _received_data[OT_UART1_ID][0]);
 		return;
 	}
 #endif
@@ -273,6 +421,47 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	//__enable_irq();
 }
 
+
+#if(UART_RCV_TYPE == OT_UART_TYPE_DMA)
+// DMA 수신 오류(Overrun, Framing 등) 시 중단된 수신을 재시작 (활성화된 모든 채널)
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+	int8_t uart_id = find_uart_id(huart);
+
+	if(uart_id >= 0)
+	{
+		g_uart_error_count[uart_id]++;
+		g_uart_last_error[uart_id] = huart->ErrorCode;
+		restart_uart_rx_dma((uint8_t)uart_id);
+	}
+}
+
+// RX_MODE 가 IDLE 인 채널 : IDLE / Half / Full 이벤트에서 원형버퍼의 새 데이터를 1byte 씩 처리
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+{
+	int8_t uart_id = find_uart_id(huart);
+	uint16_t write_pos;
+	uint8_t data;
+
+	(void)Size;
+
+	if((uart_id < 0) || (OT_UART_MODE_IDLE != get_uart_rx_mode((uint8_t)uart_id)))
+	{
+		return;
+	}
+
+	// IDLE 직후 지연된 HT/TC 이벤트가 올 수 있으므로 콜백 인자 대신 DMA 현재 위치를 사용
+	write_pos = (UART_IDLE_RX_DMA_SIZE - __HAL_DMA_GET_COUNTER(huart->hdmarx)) % UART_IDLE_RX_DMA_SIZE;
+	while(_uart_rx_idle_pos[uart_id] != write_pos)
+	{
+		data = _uart_rx_idle_buf[uart_id][_uart_rx_idle_pos[uart_id]];
+		_uart_rx_idle_pos[uart_id] = (_uart_rx_idle_pos[uart_id] + 1) % UART_IDLE_RX_DMA_SIZE;
+
+		push_get_data((uint8_t)uart_id, data);
+		uart_rx_proc((uint8_t)uart_id, data);
+	}
+}
+#endif
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 {
