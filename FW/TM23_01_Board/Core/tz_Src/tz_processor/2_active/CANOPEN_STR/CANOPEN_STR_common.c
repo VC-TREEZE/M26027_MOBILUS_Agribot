@@ -1,0 +1,162 @@
+/*
+ * ============================================================================================
+ *  CANOPEN_STR : 조향 모터 CANopen 제어 (CAN1, AKELC AQMD6008NS-TBE)
+ * ============================================================================================
+ *  - 채널     : XX = FL / FR / RL / RR  (Node ID 1 / 2 / 3 / 4)
+ *  - 아래 함수/변수 이름의 XX를 채널명으로 바꿔서 사용한다.
+ *      예) Ctrl_Position_Mode_CANOPEN_STR_XX -> Ctrl_Position_Mode_CANOPEN_STR_FR
+ *  - 선언 위치 : STR_XX/STR_XX_common.h (명령 API), tz_can/CANOPEN_STR/tz_can_CANOPEN_STR.h (피드백 구조체)
+ *
+ * --------------------------------------------------------------------------------------------
+ *  1. 상태 확인
+ * --------------------------------------------------------------------------------------------
+ *  uint8_t IS_Ready_CANOPEN_STR_XX(void)
+ *      true  : 통신 정상 + Init 완료 -> 명령 접수 가능 (false면 모든 명령 거부)
+ *  uint8_t IS_Busy_CANOPEN_STR_XX(void)
+ *      true  : 명령 처리 중 (mot_state = START / OPERATION)
+ *
+ *  CANOPEN_STR_XX_PROC_DATA (st_CANOPEN_STR_PROC)
+ *      .IS_SET_MOT_INIT  uint8_t   Init 완료
+ *      .IS_HOMED         uint8_t   원점(SQ2) 완료 (통신 재초기화 시 false -> 원점 재실행 필요)
+ *      .IS_HOME_ACTIVE   uint8_t   원점 동작 중
+ *      .mot_mode_comm    uint8_t   요청 모드  STR_MOT_MODE_NONE / POSITION / VELOCITY / TORQUE / HOME / STOP
+ *      .mot_state        uint8_t   STR_MOT_STATE_IDLE / START / OPERATION / ERROR
+ *      .err_code         uint8_t   STR_MOT_ERR_* (마지막 에러)
+ *      .sdo_err_index    uint16_t  마지막 SDO 실패 객체
+ *      .sdo_err_sub      uint8_t
+ *      .sdo_err_abort    uint32_t  Abort 중단코드 (0x06040041 : PDO 매핑 불가)
+ *      .stroke           uint32_t  전체 스트로크 count (Init에서 읽음, 0 = 미확인)
+ *
+ * --------------------------------------------------------------------------------------------
+ *  2. 모드 변경 + 지령값 (반환 uint8_t : true = 접수, false = 거부)
+ *     - 모드 함수를 호출하면 RPDO1 한 프레임으로 모드와 지령값이 함께 전송된다. (별도 모드 전환 불필요)
+ *     - 주기 호출 가능 : 값이 바뀌면 송신(최소 10ms), 같은 값은 100ms 이후 호출 시 재송신
+ *     - 원점 동작 중에는 Stop / Home 만 접수
+ *     - ※ 서로 다른 모드 명령을 동시에(같은 루프/번갈아) 넣지 말 것 : 마지막 명령만 적용되며
+ *          번갈아 들어오면 모드 전환이 반복된다.
+ * --------------------------------------------------------------------------------------------
+ *  Ctrl_Position_Mode_CANOPEN_STR_XX(int32_t pos, uint16_t speed_rpm)
+ *      위치 제어 (모드 0x03)
+ *      pos       : 목표 위치 count (절대, 0 = SQ2 원점, 중앙 = stroke / 2)
+ *      speed_rpm : 이동 속도 RPM
+ *      - 원점 완료 전 거부 (CANOPEN_STR_POS_REQUIRE_HOME)
+ *      - 소프트 리밋 [CANOPEN_STR_POS_MARGIN, stroke - CANOPEN_STR_POS_MARGIN] 자동 적용
+ *
+ *  Ctrl_Velocity_Mode_CANOPEN_STR_XX(int16_t velocity_rpm)
+ *      속도 제어 (모드 0x01, 엔코더 폐루프)
+ *      velocity_rpm : 목표 속도 RPM (부호 = 방향)  ※ 단위(RPM / 0.1Hz) 실차 확인 필요
+ *
+ *  Ctrl_Torque_Mode_CANOPEN_STR_XX(int16_t current_001A)
+ *      토크 제어 (모드 0x02, 전류 제어)
+ *      current_001A : 목표 전류 0.01A (200 = 2.00A, 부호 = 방향)
+ *      - 변화율 제한(CurrentRate) 설정 시 모드 진입은 0A부터 램프
+ *
+ *  Ctrl_Stop_CANOPEN_STR_XX(uint8_t stop_mode)
+ *      정지 (항상 접수, 원점 동작 중이면 원점 취소)
+ *      stop_mode : STR_DRV_MODE_STOP      (0x10 정상 정지)
+ *                  STR_DRV_MODE_EMG_STOP  (0x11 비상 정지)
+ *                  STR_DRV_MODE_FREE_STOP (0x12 자유 정지, 유지력 없음)
+ *
+ *  Ctrl_Home_CANOPEN_STR_XX(void)
+ *      원점 (SQ2 리셋, 원점 = SQ2 끝 = 위치 0) -> 완료 시 IS_HOMED = true
+ *
+ * --------------------------------------------------------------------------------------------
+ *  3. 제한값 (반환 없음, Init 전 설정 가능 / 통신 재초기화 시에도 유지)
+ * --------------------------------------------------------------------------------------------
+ *  Ctrl_Set_Limit_CANOPEN_STR_XX(uint16_t max_speed_rpm, uint16_t acc_rpm_s, uint16_t dec_rpm_s)
+ *      최대 속도 RPM / 가속 RPM/s / 감속 RPM/s (1~65535) -> RPDO2, 값 변경 시에만 송신
+ *      Default : 1500 / 8000 / 8000
+ *
+ *  Ctrl_Set_Current_Limit_CANOPEN_STR_XX(uint16_t current_limit_001A, uint16_t current_rate_001A_s)
+ *      current_limit_001A  : 최대(작업) 전류 0.01A -> SDO 0x4087 (0 = 송신 안 함, PC 설정값 유지)
+ *      current_rate_001A_s : 토크(전류) 변화율 0.01A/s -> SW 램프 (0 = 제한 없음)
+ *      Default : 0 / 0
+ *
+ * --------------------------------------------------------------------------------------------
+ *  4. 피드백 값 : CANOPEN_STR_XX_PARSING_DATA (st_CANOPEN_STR_RCV)
+ * --------------------------------------------------------------------------------------------
+ *  .IS_READY                 uint8_t   Boot-up / Heartbeat 수신
+ *  .nmt_state                uint8_t   0x00 Boot-up / 0x04 Stopped / 0x05 Operational / 0x7F Pre-Op
+ *
+ *  TPDO1 (0x180+N, 20ms)
+ *  .tpdo1.CMD.position       int32_t   위치 count (0x2105)
+ *  .tpdo1.CMD.speed_rpm      uint32_t  모터 회전속도 RPM (0x210A, 부호 없음)
+ *
+ *  TPDO2 (0x280+N, 50ms)
+ *  .tpdo2.CMD.current        uint16_t  모터 상전류 0.01A (0x2100)
+ *  .tpdo2.CMD.pos_done       uint8_t   위치 완료 (0x2106, 0/1 의미 실차 확인 필요)
+ *  .tpdo2.CMD.stall          uint8_t   스톨 0:없음 1:정회전 2:역회전 (0x2111)
+ *  .tpdo2.CMD.fault          uint8_t   고장 0:정상 2:스톨정지 4:속도미도달 6:과전류 7:과열 8:과전압
+ *                                           9:저전압 10:단락/제동전류 (0x2112)
+ *  .tpdo2.CMD.limit          uint8_t   bit0:SQ1 bit1:SQ2 레벨 (Low 극성 -> 0 = 눌림) (0x2114)
+ *  .tpdo2.CMD.mode           uint8_t   현재 제어 모드 STR_DRV_MODE_* (0x2000)
+ *  .tpdo2.CMD.err_register   uint8_t   오류 레지스터 (0x1001)
+ *
+ *  각도 환산 (docx 1.3) : K = stroke / 180 [count/deg], 중앙 = stroke / 2
+ *      목표 count = 중앙 + DIR * 각도 * K,  각도 = (위치 - 중앙) * DIR / K
+ *
+ * --------------------------------------------------------------------------------------------
+ *  5. 사용 예
+ * --------------------------------------------------------------------------------------------
+ *  if(IS_Ready_CANOPEN_STR_XX())
+ *  {
+ *      Ctrl_Set_Limit_CANOPEN_STR_XX(1500, 8000, 8000);
+ *      Ctrl_Set_Current_Limit_CANOPEN_STR_XX(500, 1000);          // 상한 5.00A, 변화율 10.00A/s
+ *
+ *      if(CANOPEN_STR_XX_PROC_DATA.IS_HOMED != true)
+ *      {
+ *          if(IS_Busy_CANOPEN_STR_XX() != true)  Ctrl_Home_CANOPEN_STR_XX();
+ *      }
+ *      else
+ *      {
+ *          Ctrl_Position_Mode_CANOPEN_STR_XX((int32_t)(CANOPEN_STR_XX_PROC_DATA.stroke / 2), 1000);
+ *      }
+ *  }
+ *  Ctrl_Stop_CANOPEN_STR_XX(STR_DRV_MODE_EMG_STOP);                // 비상 정지
+ * ============================================================================================
+ */
+
+ 
+ 
+
+#include "CANOPEN_STR_common.h"
+
+
+void Initialize_Active_CANOPEN_STR(void)
+{
+	Reset_Active_CANOPEN_STR_FL();
+	Reset_Active_CANOPEN_STR_FR();
+	Reset_Active_CANOPEN_STR_RL();
+	Reset_Active_CANOPEN_STR_RR();
+}
+
+
+// CAN1 Tx FIFO(3개)를 4채널이 공유하므로 매 루프 시작 채널을 바꿔 특정 채널의 송신 지연을 막는다.
+static uint8_t _start_ch_CANOPEN_STR = 0;
+void Processor_Active_CANOPEN_STR(void)
+{
+	uint8_t i;
+
+	for(i = 0; i < 4; i++)
+	{
+		switch((_start_ch_CANOPEN_STR + i) % 4)
+		{
+			case 0:	Processor_Active_CANOPEN_STR_FL();	break;
+			case 1:	Processor_Active_CANOPEN_STR_FR();	break;
+			case 2:	Processor_Active_CANOPEN_STR_RL();	break;
+			case 3:	Processor_Active_CANOPEN_STR_RR();	break;
+		}
+	}
+	_start_ch_CANOPEN_STR = (_start_ch_CANOPEN_STR + 1) % 4;
+}
+
+
+#if (CANOPEN_STR_BRAKE_USE == CANOPEN_STR_BRAKE_ENABLE)
+// 전원 OFF 시 조향 유지 브레이크 제어
+// 현재 모터/드라이버는 브레이크 타입이 아니므로 사용하지 않는다. (CANOPEN_STR_BRAKE_DISABLE)
+// 브레이크 타입 적용 시 드라이버 브레이크 출력 객체/레지스터 확인 후 구현.
+//
+// void Ctrl_CANOPEN_STR_Brake(uint8_t node, uint8_t brake_on)
+// {
+// }
+#endif

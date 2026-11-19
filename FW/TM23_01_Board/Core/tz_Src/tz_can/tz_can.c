@@ -1,0 +1,322 @@
+#include "tz_can.h"
+
+//Can_Tx_Header_Set
+FDCAN_TxHeaderTypeDef Can_Tx_Header;
+FDCAN_TxHeaderTypeDef Can_Tx_Header_can1;
+FDCAN_TxHeaderTypeDef Can_Tx_Header_can2;
+FDCAN_TxHeaderTypeDef Can_Tx_Header_can3;
+
+//Can_Rx_Header_Set
+FDCAN_RxHeaderTypeDef  Can_Rx_Header;
+FDCAN_RxHeaderTypeDef  Can_Rx_Header_can1;
+FDCAN_RxHeaderTypeDef  Can_Rx_Header_can2;
+FDCAN_RxHeaderTypeDef  Can_Rx_Header_can3;
+
+//Can_Filter_Set
+FDCAN_FilterTypeDef can1_filter;
+FDCAN_FilterTypeDef can2_filter;
+FDCAN_FilterTypeDef can3_filter;
+
+uint8_t rxdata1[8];
+uint8_t rxdata2[8];
+uint8_t rxdata3[8];
+
+uint8_t txdata1[8];
+uint8_t txdata2[8];
+uint8_t txdata3[8];
+
+uint8_t test_data1[8];
+uint8_t test_data2[8];
+uint8_t test_data3[8];
+
+uint8_t Auto_On_OFF;
+
+st_CanReceiveData can_rx;
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// CAN Filter Set
+
+void FDCAN_Filter_FIFO0_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *sFtCfg, uint32_t ft_idx, uint32_t ft_ty, uint32_t ft1, uint32_t ft2)
+{
+	//Can_filter
+	sFtCfg->IdType = FDCAN_STANDARD_ID;
+	sFtCfg->FilterIndex = ft_idx;
+	sFtCfg->FilterType = ft_ty;
+	sFtCfg->FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
+	sFtCfg->FilterID1 = ft1;
+	sFtCfg->FilterID2 = ft2;
+
+	//Can_Start
+	if(HAL_FDCAN_ConfigFilter(hfdcan, sFtCfg) != HAL_OK)
+	{
+		Error_Handler();
+	}
+
+	if(HAL_FDCAN_ConfigGlobalFilter(hfdcan, FDCAN_REJECT, FDCAN_REJECT, FDCAN_FILTER_REMOTE, FDCAN_FILTER_REMOTE) != HAL_OK)
+	{
+		Error_Handler();
+	}
+
+	if(HAL_FDCAN_ActivateNotification(hfdcan, FDCAN_IT_RX_FIFO0_NEW_MESSAGE|FDCAN_IT_RX_FIFO0_FULL|FDCAN_IT_RX_FIFO0_MESSAGE_LOST, 0) != HAL_OK)
+	{
+		Error_Handler();
+	}
+
+	if(HAL_FDCAN_Start(hfdcan) != HAL_OK)
+	{
+		Error_Handler();
+	}
+}
+void FDCAN_Filter_FIFO1_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *sFtCfg, uint32_t ft_idx, uint32_t ft_ty, uint32_t ft1, uint32_t ft2)
+{
+	//Can_filter
+	sFtCfg->IdType = FDCAN_STANDARD_ID;
+	sFtCfg->FilterIndex = ft_idx;
+	sFtCfg->FilterType = ft_ty;
+	sFtCfg->FilterConfig = FDCAN_FILTER_TO_RXFIFO1;
+	sFtCfg->FilterID1 = ft1;
+	sFtCfg->FilterID2 = ft2;
+
+	//Can_Start
+	if(HAL_FDCAN_ConfigFilter(hfdcan, sFtCfg) != HAL_OK)
+	{
+		Error_Handler();
+	}
+
+	if(HAL_FDCAN_ConfigGlobalFilter(hfdcan, FDCAN_REJECT, FDCAN_REJECT, FDCAN_FILTER_REMOTE, FDCAN_FILTER_REMOTE) != HAL_OK)
+	{
+		Error_Handler();
+	}
+
+	if(HAL_FDCAN_ActivateNotification(hfdcan, FDCAN_IT_RX_FIFO1_NEW_MESSAGE|FDCAN_IT_RX_FIFO1_FULL|FDCAN_IT_RX_FIFO1_MESSAGE_LOST, 0) != HAL_OK)
+	{
+		Error_Handler();
+	}
+
+	if(HAL_FDCAN_Start(hfdcan) != HAL_OK)
+	{
+		Error_Handler();
+	}
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// CAN Tx Header Set
+
+void FDCAN1_Classic_Header_Init()
+{
+	Can_Tx_Header_can1.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can1.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can1.FDFormat =FDCAN_CLASSIC_CAN;
+}
+void FDCAN2_Classic_Header_Init()
+{
+	Can_Tx_Header_can2.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can2.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can2.FDFormat =FDCAN_CLASSIC_CAN;
+}
+void FDCAN3_Classic_Header_Init()
+{
+	Can_Tx_Header_can3.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can3.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can3.FDFormat =FDCAN_CLASSIC_CAN;
+}
+
+void FDCAN1_FD_Header_Init()
+{
+	Can_Tx_Header_can1.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can1.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can1.FDFormat =FDCAN_FD_CAN;
+	Can_Tx_Header_can1.BitRateSwitch = FDCAN_BRS_OFF;
+	Can_Tx_Header_can1.TxEventFifoControl = FDCAN_STORE_TX_EVENTS;
+	Can_Tx_Header_can1.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+}
+void FDCAN2_FD_Header_Init()
+{
+	Can_Tx_Header_can2.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can2.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can2.FDFormat =FDCAN_FD_CAN;
+	Can_Tx_Header_can2.BitRateSwitch = FDCAN_BRS_OFF;
+	Can_Tx_Header_can2.TxEventFifoControl = FDCAN_STORE_TX_EVENTS;
+	Can_Tx_Header_can2.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+}
+void FDCAN3_FD_Header_Init()
+{
+	Can_Tx_Header_can3.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can3.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can3.FDFormat =FDCAN_FD_CAN;
+	Can_Tx_Header_can3.BitRateSwitch = FDCAN_BRS_OFF;
+	Can_Tx_Header_can3.TxEventFifoControl = FDCAN_STORE_TX_EVENTS;
+	Can_Tx_Header_can3.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+}
+
+void FDCAN1_FD_BRS_Header_Init()
+{
+	Can_Tx_Header_can1.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can1.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can1.FDFormat =FDCAN_FD_CAN;
+	Can_Tx_Header_can1.BitRateSwitch = FDCAN_BRS_ON;
+	Can_Tx_Header_can1.TxEventFifoControl = FDCAN_STORE_TX_EVENTS;
+	Can_Tx_Header_can1.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+}
+void FDCAN2_FD_BRS_Header_Init()
+{
+	Can_Tx_Header_can2.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can2.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can2.FDFormat =FDCAN_FD_CAN;
+	Can_Tx_Header_can2.BitRateSwitch = FDCAN_BRS_ON;
+	Can_Tx_Header_can2.TxEventFifoControl = FDCAN_STORE_TX_EVENTS;
+	Can_Tx_Header_can2.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+}
+void FDCAN3_FD_BRS_Header_Init()
+{
+	Can_Tx_Header_can3.IdType = FDCAN_STANDARD_ID;
+	Can_Tx_Header_can3.TxFrameType = FDCAN_DATA_FRAME;
+	Can_Tx_Header_can3.FDFormat =FDCAN_FD_CAN;
+	Can_Tx_Header_can3.BitRateSwitch = FDCAN_BRS_ON;
+	Can_Tx_Header_can3.TxEventFifoControl = FDCAN_STORE_TX_EVENTS;
+	Can_Tx_Header_can3.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// CAN
+uint8_t _txcan1_err_count = 0;
+uint8_t _txcan2_err_count = 0;
+uint8_t _txcan3_err_count = 0;
+uint8_t TXCAN1(uint32_t ID, uint32_t size, uint8_t *send)
+{
+	if (CAN_Recovery_CanTransmit(&hfdcan1) == 0U) { return false; }
+	HAL_StatusTypeDef result;
+	/* Function Description : Tx CAN Data (CAN1) */
+	//FDCAN1_Classic_Header_Init();
+	Can_Tx_Header_can1.Identifier = ID;
+	Can_Tx_Header_can1.DataLength = size;
+	result = HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &Can_Tx_Header_can1, send);
+	if(result != HAL_OK)
+	{
+		CanErrorCheck(&hfdcan1, &_txcan1_err_count);
+	}
+	return (result == HAL_OK ? true : false);
+}
+uint8_t TXCAN2(uint32_t ID, uint32_t size, uint8_t *send)
+{
+	if (CAN_Recovery_CanTransmit(&hfdcan2) == 0U) { return false; }
+	HAL_StatusTypeDef result;
+	/* Function Description : Tx CAN Data (CAN2) */
+	//FDCAN2_Classic_Header_Init();
+	Can_Tx_Header_can2.Identifier = ID;
+	Can_Tx_Header_can2.DataLength = size;
+	result = HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan2, &Can_Tx_Header_can2, send);
+	if(result != HAL_OK)
+	{
+		CanErrorCheck(&hfdcan2, &_txcan2_err_count);
+	}
+	return (result == HAL_OK ? true : false);
+}
+uint8_t TXCAN3(uint32_t ID, uint32_t size, uint8_t *send)
+{
+	if (CAN_Recovery_CanTransmit(&hfdcan3) == 0U) { return false; }
+	HAL_StatusTypeDef result;
+	/* Function Description : Tx CAN Data (CAN3) */
+	//FDCAN3_Classic_Header_Init();
+	Can_Tx_Header_can3.Identifier = ID;
+	Can_Tx_Header_can3.DataLength = size;
+	result = HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan3, &Can_Tx_Header_can3, send);
+	if(result != HAL_OK)
+	{
+		CanErrorCheck(&hfdcan3, &_txcan3_err_count);
+	}
+	return (result == HAL_OK ? true : false);
+}
+
+void RXCAN1(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
+{	/* Function Description : Rx CAN Data (CAN1) */
+	// 조향 모터 CANopen (Node 1~4)
+	RXCAN_CANOPEN_STR_FL(head, receive);
+	RXCAN_CANOPEN_STR_FR(head, receive);
+	RXCAN_CANOPEN_STR_RL(head, receive);
+	RXCAN_CANOPEN_STR_RR(head, receive);
+}
+void RXCAN2(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
+{	/* Function Description : Rx CAN Data (CAN2) */
+	RXCAN_W7_EPB_FRONT(head, receive);
+}
+void RXCAN3(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
+{	/* Function Description : Rx CAN Data (CAN3) */	
+	RXCAN_W7_EPB_REAR(head, receive);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
+{
+    if (RxFifo0ITs & FDCAN_IT_RX_FIFO0_NEW_MESSAGE)
+	{
+		if(hfdcan->Instance == FDCAN1)
+		{
+			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can1, rxdata1);
+			RXCAN1(&Can_Rx_Header_can1, rxdata1);
+		}
+	
+		/*************************************/
+		/* CAN2 Rx Interrupt  [ Shift-CAN ]  */
+		/*************************************/
+		if(hfdcan->Instance == FDCAN2)
+		{
+			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can2, rxdata2);
+			RXCAN2(&Can_Rx_Header_can2, rxdata2);
+		}
+	
+		/*************************************/
+		/* CAN3 Rx Interrupt  [ Motor-CAN ]  */
+		/*************************************/
+		if(hfdcan->Instance == FDCAN3)
+		{
+			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can3, rxdata3);
+			RXCAN3(&Can_Rx_Header_can3, rxdata3);
+		}
+	}
+}
+void HAL_FDCAN_RxFifo1Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo1ITs)
+{
+    if (RxFifo1ITs & FDCAN_IT_RX_FIFO1_NEW_MESSAGE)
+	{
+		/*************************************/
+		/* CAN1 Rx Interrupt  [ AD-CAN ]     */
+		/*************************************/
+		if(hfdcan->Instance == FDCAN1)
+		{
+			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can1, rxdata1);
+			RXCAN1(&Can_Rx_Header_can1, rxdata1);
+		}
+		/*************************************/
+		/* CAN2 Rx Interrupt  [ Shift-CAN ]  */
+		/*************************************/
+		if(hfdcan->Instance == FDCAN2)
+		{
+			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can2, rxdata2);
+			RXCAN2(&Can_Rx_Header_can2, rxdata2);
+		}
+	
+		/*************************************/
+		/* CAN3 Rx Interrupt  [ Motor-CAN ]  */
+		/*************************************/
+		if(hfdcan->Instance == FDCAN3)
+		{
+			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can3, rxdata3);
+			RXCAN3(&Can_Rx_Header_can3, rxdata3);
+		}
+	}
+}
+
+
+
+void CanErrorCheck(FDCAN_HandleTypeDef *hfdcan, uint8_t *error_count)
+{
+	(void)error_count;
+	CAN_Recovery_OnTxError(hfdcan);
+}
+

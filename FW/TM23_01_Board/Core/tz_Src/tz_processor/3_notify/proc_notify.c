@@ -1,0 +1,49 @@
+#include "proc_notify.h"
+
+#define NOTIFY_INTERVAL 2000  // Example interval, adjust as needed
+
+void Notify_Data_Initialize(void)
+{
+
+}
+
+uint32_t _time_tick_notify = 0;
+uint8_t  _is_notify_en = false;
+void Notify_Communication_Data(void)
+{
+	if(_is_notify_en == false)
+	{
+		if(_time_tick_notify == 0)
+		{
+			_time_tick_notify = HAL_GetTick();
+			return;
+		}
+		uint32_t diff_time = CAL_DIFF_TIMER_TICK(_time_tick_notify, HAL_GetTick());
+		if(diff_time < NOTIFY_INTERVAL)
+		{
+			return;
+		}
+		_is_notify_en = true;
+		_time_tick_notify = 0;
+	}
+
+	// VCU	 - 예제
+	// if(true != Notify_Data_VCU())
+	// {
+	// 	//Data Send Error//
+	// }
+
+
+	// CAN2,3 - W7_EPB
+	if(true != Notify_Data_W7_EPB_FRONT())
+	{
+		//Data Send Error//
+	}
+	if(true != Notify_Data_W7_EPB_REAR())
+	{
+		//Data Send Error//
+	}
+
+}
+
+

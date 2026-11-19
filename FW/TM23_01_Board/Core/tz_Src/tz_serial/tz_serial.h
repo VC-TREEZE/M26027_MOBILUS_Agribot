@@ -1,0 +1,130 @@
+#ifndef __COMM_SERIAL_H_
+#define __COMM_SERIAL_H_
+
+#include "common_ot_util.h"
+
+
+#define TASK_ENABLE_UART1		ENABLE			// PC ���� �����..
+#define UART1_Tx_PORT			GPIOA
+#define UART1_Tx_PIN			GPIO_PIN_9
+#define UART1_Rx_PORT			GPIOA
+#define UART1_Rx_PIN			GPIO_PIN_10
+
+#define TASK_ENABLE_UART2		ENABLE
+#define UART2_Tx_PORT			GPIOD
+#define UART2_Tx_PIN			GPIO_PIN_5
+#define UART2_Rx_PORT			GPIOD
+#define UART2_Rx_PIN			GPIO_PIN_6
+
+#define TASK_ENABLE_UART3		DISABLE			//
+#define UART3_Tx_PORT			0x00
+#define UART3_Tx_PIN			0x00
+#define UART3_Rx_PORT			0x00
+#define UART3_Rx_PIN			0x00
+
+#define TASK_ENABLE_UART4		DISABLE
+#define UART4_Tx_PORT			0x00
+#define UART4_Tx_PIN			0x00
+#define UART4_Rx_PORT			0x00
+#define UART4_Rx_PIN			0x00
+
+#define TASK_ENABLE_UART5		DISABLE
+#define UART5_Tx_PORT			0x00
+#define UART5_Tx_PIN			0x00
+#define UART5_Rx_PORT			0x00
+#define UART5_Rx_PIN			0x00
+
+#define TASK_ENABLE_UART6		DISABLE
+#define UART6_Tx_PORT			0x00
+#define UART6_Tx_PIN			0x00
+#define UART6_Rx_PORT			0x00
+#define UART6_Rx_PIN			0x00
+
+
+#define ISP_UART_CH		huart1
+#define UART_RCV_TYPE	OT_UART_TYPE_DMA
+
+
+
+
+#define OT_UART_TYPE_NONE	0
+#define OT_UART_TYPE_INT	1
+#define OT_UART_TYPE_DMA	2
+
+extern UART_HandleTypeDef *g_uart1 ;
+extern UART_HandleTypeDef *g_uart2 ;
+extern UART_HandleTypeDef *g_uart3 ;
+extern UART_HandleTypeDef *g_uart4 ;
+extern UART_HandleTypeDef *g_uart5 ;
+extern UART_HandleTypeDef *g_uart6 ;
+
+#define OT_UART1_ID		0
+#define OT_UART2_ID		1
+#define OT_UART3_ID		2
+#define OT_UART4_ID		3
+#define OT_UART5_ID		4
+#define OT_UART6_ID		5
+
+#define OT_UART_USED_MAX_NUM		6
+
+extern uint8_t _received_data[OT_UART_USED_MAX_NUM][5];
+
+void put_binary( uint16_t len, uint8_t *ptr);
+void put_char(uint8_t data);
+void put_hexa(uint8_t data);
+
+
+void set_uart_printf(UART_HandleTypeDef * p_uart);
+void printf_test(uint8_t b_loop);
+void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart);
+void change_uart_target(int UART_ID);
+
+void OT_UART_IRQHandler(UART_HandleTypeDef *huart);
+
+#define _UART_GET_DATA_MAX_LENGTH		0x1000
+
+#pragma pack(1)
+typedef struct tag_st_uart_get_data
+{
+	uint8_t data[_UART_GET_DATA_MAX_LENGTH+1];
+	uint32_t count;
+	uint8_t is_busy;
+}st_uart_get_data, *pst_uart_get_data;
+
+#pragma pack(8)
+
+#if(TASK_ENABLE_UART1 == ENABLE)
+extern UART_HandleTypeDef huart1;
+extern volatile st_uart_get_data g_uart1_get_data;
+#endif
+
+#if(TASK_ENABLE_UART2 == ENABLE)
+extern UART_HandleTypeDef huart2;
+extern volatile st_uart_get_data g_uart2_get_data;
+#endif
+
+#if(TASK_ENABLE_UART3 == ENABLE)
+extern UART_HandleTypeDef huart3;
+extern volatile st_uart_get_data g_uart3_get_data;
+#endif
+
+#if(TASK_ENABLE_UART4 == ENABLE)
+extern UART_HandleTypeDef huart4;
+extern volatile st_uart_get_data g_uart4_get_data;
+#endif
+
+#if(TASK_ENABLE_UART5 == ENABLE)
+extern UART_HandleTypeDef huart5;
+extern volatile st_uart_get_data g_uart5_get_data;
+#endif
+
+#if(TASK_ENABLE_UART6 == ENABLE)
+extern UART_HandleTypeDef huart6;
+extern volatile st_uart_get_data g_uart6_get_data;
+#endif
+
+
+#include "tz_serial_IMU/tz_serial_IMU.h"
+
+
+#endif // __COMM_SERIAL_H_
