@@ -151,6 +151,7 @@ uint8_t Data_Parsing_CANOPEN_STR_FR(void)
 	if(CANOPEN_STR_FR_PROC_DATA.IS_SET_MOT_INIT == false)
 	{
 		_STEP_CANOPEN_STR_FR = STEP0;
+		Proc_Parsing_Data_CANOPEN_STR_FR(false);
 		return false;
 	}
 

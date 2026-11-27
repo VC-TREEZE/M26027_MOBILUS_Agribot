@@ -70,8 +70,6 @@ static const un_STR_SDO INIT_SDO_CANOPEN_STR_RR[] =
 
 static uint8_t _init_idx_CANOPEN_STR_RR = 0;
 static uint8_t _init_retry_CANOPEN_STR_RR = 0;
-static uint16_t _stroke_h_CANOPEN_STR_RR = 0;
-static uint8_t _stroke_ok_CANOPEN_STR_RR = false;
 static uint8_t _alive_tpdo1_CANOPEN_STR_RR = 0;
 static uint8_t _alive_tpdo2_CANOPEN_STR_RR = 0;
 
@@ -79,7 +77,6 @@ void Reset_Initialize_CANOPEN_STR_RR(void)
 {
 	_init_idx_CANOPEN_STR_RR = 0;
 	_init_retry_CANOPEN_STR_RR = 0;
-	_stroke_h_CANOPEN_STR_RR = 0;
 }
 
 
@@ -124,15 +121,17 @@ static uint8_t Init_SDO_CANOPEN_STR_RR(const un_STR_SDO *req)
 }
 
 // 파라미터 SDO (제한값) : 0 최대속도 / 1 가속 / 2 감속 / 3 전류 제한(0이면 생략)
+//  0x2006~0x2008 SDO 쓰기는 4바이트(0x23) : 2바이트(0x2B)는 Abort 0x06070010 (FL 벤치 실측)
+//  0x4087 레지스터는 2바이트(0x2B) 유지
 static uint8_t Init_Param_Make_CANOPEN_STR_RR(uint8_t idx, un_STR_SDO *req)
 {
 	st_STR_limit_comm *l = &CANOPEN_STR_RR_PROC_DATA.set_limit;
 
 	switch(idx)
 	{
-		case 0:	CANOPEN_STR_SDO_Make(req, CANOPEN_STR_SDO_WRITE_2, STR_OBJ_MAX_SPEED, 0x00, l->MaxSpeed);	return true;
-		case 1:	CANOPEN_STR_SDO_Make(req, CANOPEN_STR_SDO_WRITE_2, STR_OBJ_ACC, 0x00, l->Acc);				return true;
-		case 2:	CANOPEN_STR_SDO_Make(req, CANOPEN_STR_SDO_WRITE_2, STR_OBJ_DEC, 0x00, l->Dec);				return true;
+		case 0:	CANOPEN_STR_SDO_Make(req, CANOPEN_STR_SDO_WRITE_4, STR_OBJ_MAX_SPEED, 0x00, l->MaxSpeed);	return true;
+		case 1:	CANOPEN_STR_SDO_Make(req, CANOPEN_STR_SDO_WRITE_4, STR_OBJ_ACC, 0x00, l->Acc);				return true;
+		case 2:	CANOPEN_STR_SDO_Make(req, CANOPEN_STR_SDO_WRITE_4, STR_OBJ_DEC, 0x00, l->Dec);				return true;
 		case 3:
 			if(l->CurrentLimit == 0)	{return false;}
 			CANOPEN_STR_SDO_Make(req, CANOPEN_STR_SDO_WRITE_2, STR_OBJ_REG_WORK_CURRENT, 0x00, l->CurrentLimit);
@@ -199,31 +198,20 @@ void Proc_Initialize_CANOPEN_STR_RR(void)
 					break;
 				}
 				_init_idx_CANOPEN_STR_RR = 0;
-				*step = STR_INIT_STEP_STROKE_H;
+				*step = STR_INIT_STEP_STROKE;
 			}
 			break;
-		case STR_INIT_STEP_STROKE_H:
+		case STR_INIT_STEP_STROKE:
 			{
-				CANOPEN_STR_SDO_Make(&req, CANOPEN_STR_SDO_READ, STR_OBJ_REG_STROKE_H, 0x00, 0);
+				// 0x40C2 읽기 1회로 32비트 전체 스트로크 수신 (응답 43 C2 40 00 64 71 02 00 = 160100, FL 벤치 실측)
+				CANOPEN_STR_SDO_Make(&req, CANOPEN_STR_SDO_READ, STR_OBJ_REG_STROKE, 0x00, 0);
 				result = Init_SDO_CANOPEN_STR_RR(&req);
 				if(result == CANOPEN_STR_SDO_BUSY)		{	break;	}
 				if(result == CANOPEN_STR_SDO_TIMEOUT)	{	Init_Fail_CANOPEN_STR_RR(STR_MOT_ERR_INIT_SDO_TIMEOUT);	break;	}
 
-				_stroke_ok_CANOPEN_STR_RR = (result == CANOPEN_STR_SDO_DONE) ? true : false;
-				_stroke_h_CANOPEN_STR_RR = (uint16_t)CANOPEN_STR_SDO_Get_Value(&p->sdo.resp);
-				*step = STR_INIT_STEP_STROKE_L;
-			}
-			break;
-		case STR_INIT_STEP_STROKE_L:
-			{
-				CANOPEN_STR_SDO_Make(&req, CANOPEN_STR_SDO_READ, STR_OBJ_REG_STROKE_L, 0x00, 0);
-				result = Init_SDO_CANOPEN_STR_RR(&req);
-				if(result == CANOPEN_STR_SDO_BUSY)		{	break;	}
-				if(result == CANOPEN_STR_SDO_TIMEOUT)	{	Init_Fail_CANOPEN_STR_RR(STR_MOT_ERR_INIT_SDO_TIMEOUT);	break;	}
-
-				if((_stroke_ok_CANOPEN_STR_RR == true) && (result == CANOPEN_STR_SDO_DONE))
+				if(result == CANOPEN_STR_SDO_DONE)
 				{
-					p->stroke = ((uint32_t)_stroke_h_CANOPEN_STR_RR << 16) | (CANOPEN_STR_SDO_Get_Value(&p->sdo.resp) & 0xFFFFU);
+					p->stroke = CANOPEN_STR_SDO_Get_Value(&p->sdo.resp);
 				}
 				else
 				{

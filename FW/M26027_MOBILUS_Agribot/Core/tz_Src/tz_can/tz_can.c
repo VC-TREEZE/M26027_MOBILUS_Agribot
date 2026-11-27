@@ -237,6 +237,13 @@ void RXCAN1(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 	RXCAN_CANOPEN_STR_FR(head, receive);
 	RXCAN_CANOPEN_STR_RL(head, receive);
 	RXCAN_CANOPEN_STR_RR(head, receive);
+	// 구동 모터 CANopen (Node 5~8)
+	RXCAN_CANOPEN_DRV_FL(head, receive);
+	RXCAN_CANOPEN_DRV_FR(head, receive);
+	RXCAN_CANOPEN_DRV_RL(head, receive);
+	RXCAN_CANOPEN_DRV_RR(head, receive);
+	// [UART_CMD 데모] 시험 명령 0x010 (검증 후 삭제)
+	RXCAN_UART_CMD(head, receive);
 }
 void RXCAN2(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 {	/* Function Description : Rx CAN Data (CAN2) */

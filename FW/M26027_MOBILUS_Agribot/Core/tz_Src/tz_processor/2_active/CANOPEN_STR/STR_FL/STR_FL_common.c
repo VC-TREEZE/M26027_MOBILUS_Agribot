@@ -3,7 +3,6 @@
 
 st_CANOPEN_STR_PROC CANOPEN_STR_FL_PROC_DATA;
 
-static uint8_t _limit_set_done_CANOPEN_STR_FL = false;
 static uint32_t _bootup_tick_CANOPEN_STR_FL = 0;
 
 
@@ -26,26 +25,23 @@ uint8_t Check_Wait_Time_Active_CANOPEN_STR_FL(void)
 }
 
 
-// 통신 단절/재연결 시 채널 상태 초기화. 제한값은 유지하고 Init에서 다시 송신한다.
+// 부팅 / 통신 단절 시 채널 상태 전체 초기화 (제한값 포함 기본값 복귀, 처음 부팅과 동일)
+//  -> 통신 확인(Heartbeat/Boot-up) -> Init -> 기본값 지령(Proc_Default) 순으로 다시 진행한다.
+//  상위에서 바꾼 제한값은 재연결 후 IS_Ready 시점에 다시 설정해야 한다.
 void Reset_Active_CANOPEN_STR_FL(void)
 {
 	pst_CANOPEN_STR_PROC p = &CANOPEN_STR_FL_PROC_DATA;
-	st_STR_limit_comm limit = p->set_limit;
 
 	memset(p, 0, sizeof(st_CANOPEN_STR_PROC));
 
-	if(_limit_set_done_CANOPEN_STR_FL == false)
-	{
-		limit.MaxSpeed = CANOPEN_STR_DEF_MAX_SPEED_RPM;
-		limit.Acc = CANOPEN_STR_DEF_ACC_RPM_S;
-		limit.Dec = CANOPEN_STR_DEF_DEC_RPM_S;
-		limit.CurrentLimit = CANOPEN_STR_DEF_CURRENT_LIMIT;
-		limit.CurrentRate = CANOPEN_STR_DEF_CURRENT_RATE;
-		_limit_set_done_CANOPEN_STR_FL = true;
-	}
-	limit.IS_SET_RPDO2 = false;
-	limit.IS_SET_CURRENT_LIMIT = false;
-	p->set_limit = limit;
+	p->set_limit.MaxSpeed = Str_Rpm_To_U16(Str_Dps_To_Rpm(0, CANOPEN_STR_DEF_MAX_SPEED_DPS));
+	p->set_limit.Acc = Str_Rpm_To_U16(Str_Dps2_To_Rpm_S(0, CANOPEN_STR_DEF_ACC_DPS2));
+	p->set_limit.Dec = Str_Rpm_To_U16(Str_Dps2_To_Rpm_S(0, CANOPEN_STR_DEF_DEC_DPS2));
+	p->set_limit.CurrentLimit = CANOPEN_STR_DEF_CURRENT_LIMIT;
+	p->set_limit.CurrentRate = CANOPEN_STR_DEF_CURRENT_RATE;
+	p->set_limit.IS_SET_RPDO2 = false;
+	p->set_limit.IS_SET_CURRENT_LIMIT = false;
+	p->default_step = STR_DEF_STEP_START;
 
 	p->IS_SET_MOT_INIT = false;
 	p->IS_HOMED = false;
@@ -160,6 +156,120 @@ static void Proc_Limit_CANOPEN_STR_FL(void)
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// 기본값 지령 (Init 완료 후 1회 : 부팅 / 통신 단절 후 재연결)
+//  1. 단절 전 원점 완료 + 재연결 후 위치가 같으면 원점 유지 (드라이버 재부팅 없음)
+//  2. 주행 중(proc_comm.is_vehicle_driving)이면 현재 위치 유지 (Init에서 정지 모드), 상위 명령 대기
+//  3. 정지 상태 : 원점(필요 시) -> 중앙(직진 = 스트로크/2 + OFS) 위치 이동
+//  상위 명령이 들어오면 기본값 처리를 끝낸다. 주행 상태는 proc_comm 변수만 사용한다.
+
+static int32_t _resume_pos_CANOPEN_STR_FL = 0;			// 원점 완료 상태의 마지막 위치 (단절 시에도 유지)
+static uint8_t _resume_valid_CANOPEN_STR_FL = false;
+
+static void Proc_Resume_Pos_CANOPEN_STR_FL(void)
+{
+	pst_CANOPEN_STR_PROC p = &CANOPEN_STR_FL_PROC_DATA;
+
+	if((p->IS_HOMED == true) && (p->IS_HOME_ACTIVE != true) && (CANOPEN_STR_FL_PARSING_DATA.IS_RD_tpdo1 == true))
+	{
+		_resume_pos_CANOPEN_STR_FL = CANOPEN_STR_FL_PARSING_DATA.tpdo1.CMD.position;
+		_resume_valid_CANOPEN_STR_FL = true;
+	}
+	else if(p->IS_HOMED != true)
+	{
+		_resume_valid_CANOPEN_STR_FL = false;
+	}
+}
+
+static void Proc_Default_CANOPEN_STR_FL(void)
+{
+	pst_CANOPEN_STR_PROC p = &CANOPEN_STR_FL_PROC_DATA;
+	uint8_t driving = (proc_comm.is_vehicle_driving != 0) ? true : false;
+
+	switch(p->default_step)
+	{
+		case STR_DEF_STEP_RESUME_CHECK:
+			{
+				if(_resume_valid_CANOPEN_STR_FL == true)
+				{
+					int32_t diff = CANOPEN_STR_FL_PARSING_DATA.tpdo1.CMD.position - _resume_pos_CANOPEN_STR_FL;
+					if(diff < 0)	{diff = -diff;}
+					if(diff <= CANOPEN_STR_RESUME_POS_TOL)	{p->IS_HOMED = true;}
+				}
+				_resume_valid_CANOPEN_STR_FL = false;
+				p->default_step = STR_DEF_STEP_START;
+			}
+			break;
+		case STR_DEF_STEP_START:
+			{
+				// 상위 명령 접수 -> 종료
+				if((p->mot_mode_comm != STR_MOT_MODE_NONE) && (p->default_hold != true))
+				{
+					p->default_step = STR_DEF_STEP_DONE;
+					break;
+				}
+#if (CANOPEN_STR_DEFAULT_CENTER == 1)
+				// 주행 중 : 현재 위치 유지
+				if(driving == true)	{break;}
+
+				if(p->IS_HOMED == true)
+				{
+					if(p->stroke == 0)
+					{
+						if(Ctrl_Stop_CANOPEN_STR_FL(STR_DRV_MODE_STOP) == true)	{p->default_step = STR_DEF_STEP_DONE;}
+						break;
+					}
+					int32_t center = (int32_t)(p->stroke / 2U) + CANOPEN_STR_CENTER_OFS_FL;
+					if(Ctrl_Position_Mode_CANOPEN_STR_FL(center, Str_Rpm_To_U16(Str_Dps_To_Rpm(p->stroke, CANOPEN_STR_DEF_SPEED_DPS))) == true)
+					{
+						p->default_step = STR_DEF_STEP_DONE;
+					}
+					break;
+				}
+				if(Ctrl_Home_CANOPEN_STR_FL() == true)
+				{
+					p->default_hold = false;
+					p->default_step = STR_DEF_STEP_HOME_WAIT;
+				}
+#else
+				(void)driving;
+				if(Ctrl_Stop_CANOPEN_STR_FL(STR_DRV_MODE_STOP) == true)	{p->default_step = STR_DEF_STEP_DONE;}
+#endif
+			}
+			break;
+		case STR_DEF_STEP_HOME_WAIT:
+			{
+				// 상위 정지 명령으로 원점 중단
+				if(p->mot_mode_comm != STR_MOT_MODE_HOME)	{p->default_step = STR_DEF_STEP_DONE;	break;}
+
+				// 원점 중 주행 시작 -> 원점 취소(정지) 후 차량 정지까지 대기
+				if(driving == true)
+				{
+					if(Ctrl_Stop_CANOPEN_STR_FL(STR_DRV_MODE_STOP) == true)
+					{
+						p->default_hold = true;
+						p->default_step = STR_DEF_STEP_START;
+					}
+					break;
+				}
+				// 원점 진행 중
+				if(p->IS_SET_COMM == true)	{break;}
+
+				// 원점 완료 -> START에서 중앙 이동, 실패(err_code 참조) -> 정지
+				if(p->IS_HOMED == true)
+				{
+					p->default_step = STR_DEF_STEP_START;
+					break;
+				}
+				if(Ctrl_Stop_CANOPEN_STR_FL(STR_DRV_MODE_STOP) == true)	{p->default_step = STR_DEF_STEP_DONE;}
+			}
+			break;
+		default:
+			break;
+	}
+}
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Processor
 
 void Processor_Active_CANOPEN_STR_FL(void)
@@ -188,6 +298,13 @@ void Processor_Active_CANOPEN_STR_FL(void)
 		Proc_Initialize_CANOPEN_STR_FL();
 		return;
 	}
+
+	// Default Command (Init 완료 후 1회)
+	if(p->default_step != STR_DEF_STEP_DONE)
+	{
+		Proc_Default_CANOPEN_STR_FL();
+	}
+	Proc_Resume_Pos_CANOPEN_STR_FL();
 
 	// Limit Set Processor
 	Proc_Limit_CANOPEN_STR_FL();
@@ -323,21 +440,20 @@ uint8_t Ctrl_Home_CANOPEN_STR_FL(void)
 	return true;
 }
 
-// RPDO2 : 최대 속도 / 가속 / 감속 (범위 1~65535, 0 입력 시 1)
-void Ctrl_Set_Limit_CANOPEN_STR_FL(uint16_t max_speed_rpm, uint16_t acc_rpm_s, uint16_t dec_rpm_s)
+// RPDO2 : 최대 각속도 deg/s / 각가속도 deg/s^2 / 각감속도 deg/s^2 -> 모터 RPM, RPM/s 변환 (드라이버 범위 제한)
+void Ctrl_Set_Limit_CANOPEN_STR_FL(float max_speed_dps, float acc_dps2, float dec_dps2)
 {
 	st_STR_limit_comm *l = &CANOPEN_STR_FL_PROC_DATA.set_limit;
-
-	if(max_speed_rpm == 0)	{max_speed_rpm = 1;}
-	if(acc_rpm_s == 0)		{acc_rpm_s = 1;}
-	if(dec_rpm_s == 0)		{dec_rpm_s = 1;}
+	uint32_t stroke = CANOPEN_STR_FL_PROC_DATA.stroke;
+	uint16_t max_speed_rpm = Str_Rpm_To_U16(Str_Dps_To_Rpm(stroke, max_speed_dps));
+	uint16_t acc_rpm_s = Str_Rpm_To_U16(Str_Dps2_To_Rpm_S(stroke, acc_dps2));
+	uint16_t dec_rpm_s = Str_Rpm_To_U16(Str_Dps2_To_Rpm_S(stroke, dec_dps2));
 
 	if((l->MaxSpeed == max_speed_rpm) && (l->Acc == acc_rpm_s) && (l->Dec == dec_rpm_s))	{return;}
 
 	l->MaxSpeed = max_speed_rpm;
 	l->Acc = acc_rpm_s;
 	l->Dec = dec_rpm_s;
-	_limit_set_done_CANOPEN_STR_FL = true;
 	l->IS_SET_RPDO2 = true;				// Init 완료 후 송신 (Init 중에는 파라미터 단계 SDO로도 송신됨)
 }
 
@@ -348,7 +464,6 @@ void Ctrl_Set_Current_Limit_CANOPEN_STR_FL(uint16_t current_limit_001A, uint16_t
 	st_STR_limit_comm *l = &CANOPEN_STR_FL_PROC_DATA.set_limit;
 
 	l->CurrentRate = current_rate_001A_s;
-	_limit_set_done_CANOPEN_STR_FL = true;
 
 	if(l->CurrentLimit == current_limit_001A)	{return;}
 

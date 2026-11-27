@@ -11,6 +11,13 @@ void Porsing_Data_Initialize(void)
 	Initialize_CANOPEN_STR_FR();
 	Initialize_CANOPEN_STR_RL();
 	Initialize_CANOPEN_STR_RR();
+
+	Initialize_CANOPEN_DRV_FL();
+	Initialize_CANOPEN_DRV_FR();
+	Initialize_CANOPEN_DRV_RL();
+	Initialize_CANOPEN_DRV_RR();
+
+	Initialize_UART_CMD();						// [UART_CMD 데모] 검증 후 삭제
 }
 
 
@@ -43,6 +50,30 @@ void Parsing_Communication_Data(void)
 		//Data Parsing Error//
 	}
 	if(true != Data_Parsing_CANOPEN_STR_RR())
+	{
+		//Data Parsing Error//
+	}
+
+	// CANOPEN_DRV - 구동 모터 (CAN1, Node 5~8)
+	if(true != Data_Parsing_CANOPEN_DRV_FL())
+	{
+		//Data Parsing Error//
+	}
+	if(true != Data_Parsing_CANOPEN_DRV_FR())
+	{
+		//Data Parsing Error//
+	}
+	if(true != Data_Parsing_CANOPEN_DRV_RL())
+	{
+		//Data Parsing Error//
+	}
+	if(true != Data_Parsing_CANOPEN_DRV_RR())
+	{
+		//Data Parsing Error//
+	}
+
+	// [UART_CMD 데모] 시험 명령 0x010 : 조향 FL 원점 / 조향 값 (검증 후 삭제)
+	if(true != Data_Parsing_UART_CMD())
 	{
 		//Data Parsing Error//
 	}

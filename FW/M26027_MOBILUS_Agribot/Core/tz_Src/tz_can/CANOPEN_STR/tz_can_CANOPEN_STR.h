@@ -102,14 +102,13 @@
 #define STR_OBJ_CTRL_VALUE				0x2001		// S16 지령값 (모드별 의미 상이)
 #define STR_OBJ_POS_REF					0x2002		// U8  위치 기준 0:절대 1:상대
 #define STR_OBJ_TARGET_POS				0x2003		// S32 목표 위치 (count)
-#define STR_OBJ_ACC						0x2006		// U16 가속도 RPM/s
-#define STR_OBJ_DEC						0x2007		// U16 감속도 RPM/s
-#define STR_OBJ_MAX_SPEED				0x2008		// U16 최대 속도 RPM
+#define STR_OBJ_ACC						0x2006		// U32(SDO 4바이트 쓰기) / RPDO2 16비트 매핑 가속도 RPM/s
+#define STR_OBJ_DEC						0x2007		// U32(SDO 4바이트 쓰기) / RPDO2 16비트 매핑 감속도 RPM/s
+#define STR_OBJ_MAX_SPEED				0x2008		// U32(SDO 4바이트 쓰기) / RPDO2 16비트 매핑 최대 속도 RPM
 #define STR_OBJ_REG_WORK_CURRENT		0x4087		// 레지스터 0x0087 작업(최대) 전류 0.01A
 #define STR_OBJ_REG_BRAKE_CURRENT		0x4088		// 레지스터 0x0088 제동 전류 0.01A
 #define STR_OBJ_REG_COMM_STOP_TIME		0x408E		// 레지스터 0x008E 통신 단절 정지 시간
-#define STR_OBJ_REG_STROKE_H			0x40C2		// 레지스터 0x00C2 전체 스트로크 상위 워드
-#define STR_OBJ_REG_STROKE_L			0x40C3		// 레지스터 0x00C3 전체 스트로크 하위 워드
+#define STR_OBJ_REG_STROKE				0x40C2		// 레지스터 0x00C2 전체 스트로크 (읽기 응답 4바이트 0x43, 32비트 한 번에)
 #define STR_OBJ_REG_RESET_CMD			0x40CF		// 레지스터 0x00CF 리셋(원점) 명령
 
 // 제어 모드 (0x2000)
@@ -167,7 +166,7 @@ typedef union tag_un_STR_SDO
 typedef struct tag_st_STR_TPDO1
 {
 	int32_t position;		// count
-	uint32_t speed_rpm;		// RPM (부호 없음)
+	int32_t speed_rpm;		// RPM (부호 있음, 역회전 음수 : FF FF FF 04 = -252)
 }st_STR_TPDO1;
 typedef union tag_un_STR_TPDO1
 {

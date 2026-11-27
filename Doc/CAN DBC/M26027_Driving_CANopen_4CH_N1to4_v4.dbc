@@ -1,0 +1,303 @@
+VERSION ""
+
+
+NS_ : 
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	CAT_DEF_
+	CAT_
+	FILTER
+	BA_DEF_DEF_
+	EV_DATA_
+	ENVVAR_DATA_
+	SGTYPE_
+	SGTYPE_VAL_
+	BA_DEF_SGTYPE_
+	BA_SGTYPE_
+	SIG_TYPE_REF_
+	VAL_TABLE_
+	SIG_GROUP_
+	SIG_VALTYPE_
+	SIGTYPE_VALTYPE_
+	BO_TX_BU_
+	BA_DEF_REL_
+	BA_REL_
+	BA_DEF_DEF_REL_
+	BU_SG_REL_
+	BU_EV_REL_
+	BU_BO_REL_
+	SG_MUL_VAL_
+
+BS_:
+
+BU_: VCU PWR_CH1_FL_N5 PWR_CH2_FR_N6 PWR_CH3_RL_N7 PWR_CH4_RR_N8
+
+
+BO_ 0 NMT_Control: 2 VCU
+ SG_ NMT_Command : 0|8@1+ (1,0) [0|255] "" PWR_CH1_FL_N5,PWR_CH2_FR_N6,PWR_CH3_RL_N7,PWR_CH4_RR_N8
+ SG_ NMT_NodeID : 8|8@1+ (1,0) [0|127] "" PWR_CH1_FL_N5,PWR_CH2_FR_N6,PWR_CH3_RL_N7,PWR_CH4_RR_N8
+
+BO_ 128 CANopen_SYNC: 0 VCU
+
+BO_ 1919 VCU_Master_Heartbeat: 1 VCU
+ SG_ Master_NMT_State : 0|8@1+ (1,0) [0|255] "" PWR_CH1_FL_N5,PWR_CH2_FR_N6,PWR_CH3_RL_N7,PWR_CH4_RR_N8
+
+BO_ 133 PWR_CH1_FL_EMCY: 8 PWR_CH1_FL_N5
+ SG_ EMCY_ErrorCode : 0|16@1+ (1,0) [0|65535] "" VCU
+ SG_ EMCY_ErrorReg : 16|8@1+ (1,0) [0|255] "" VCU
+ SG_ EMCY_MfgSpecific : 24|40@1+ (1,0) [0|1099511627775] "" VCU
+
+BO_ 389 PWR_CH1_FL_TPDO1_PosSpd: 8 PWR_CH1_FL_N5
+ SG_ FB_Position : 0|32@1- (1,0) [-2147483648|2147483647] "cnt" VCU
+ SG_ FB_CommFreq : 32|32@1- (0.1,0) [-214748364.8|214748364.7] "Hz" VCU
+
+BO_ 517 PWR_CH1_FL_RPDO1_Cmd: 8 VCU
+ SG_ Cmd_Mode : 0|8@1+ (1,0) [0|255] "" PWR_CH1_FL_N5
+ SG_ Cmd_Value : 8|16@1- (1,0) [-32768|32767] "" PWR_CH1_FL_N5
+ SG_ Cmd_PosRefType : 24|8@1+ (1,0) [0|1] "" PWR_CH1_FL_N5
+ SG_ Cmd_TargetPos : 32|32@1- (1,0) [-2147483648|2147483647] "cnt" PWR_CH1_FL_N5
+
+BO_ 645 PWR_CH1_FL_TPDO2_Current: 4 PWR_CH1_FL_N5
+ SG_ FB_PhaseCurrent : 0|16@1+ (0.01,0) [0|655.35] "A" VCU
+ SG_ FB_BusCurrent : 16|16@1+ (0.01,0) [0|655.35] "A" VCU
+
+BO_ 773 PWR_CH1_FL_RPDO2_Param: 6 VCU
+ SG_ Param_Accel : 0|16@1+ (0.1,0) [0|6553.5] "Hz/s" PWR_CH1_FL_N5
+ SG_ Param_Decel : 16|16@1+ (0.1,0) [0|6553.5] "Hz/s" PWR_CH1_FL_N5
+ SG_ Param_MaxSpeed : 32|16@1+ (0.1,0) [0|6553.5] "Hz" PWR_CH1_FL_N5
+
+BO_ 901 PWR_CH1_FL_TPDO3_Status: 4 PWR_CH1_FL_N5
+ SG_ FB_FaultStatus : 0|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_StallStatus : 8|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_ControlMode : 16|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_ErrorReg : 24|8@1+ (1,0) [0|255] "" VCU
+
+BO_ 1413 PWR_CH1_FL_SDO_Res: 8 PWR_CH1_FL_N5
+ SG_ SDO_Cmd : 0|8@1+ (1,0) [0|255] "" VCU
+ SG_ SDO_Index : 8|16@1+ (1,0) [0|65535] "" VCU
+ SG_ SDO_SubIndex : 24|8@1+ (1,0) [0|255] "" VCU
+ SG_ SDO_Data : 32|32@1+ (1,0) [0|4294967295] "" VCU
+
+BO_ 1541 PWR_CH1_FL_SDO_Req: 8 VCU
+ SG_ SDO_Cmd : 0|8@1+ (1,0) [0|255] "" PWR_CH1_FL_N5
+ SG_ SDO_Index : 8|16@1+ (1,0) [0|65535] "" PWR_CH1_FL_N5
+ SG_ SDO_SubIndex : 24|8@1+ (1,0) [0|255] "" PWR_CH1_FL_N5
+ SG_ SDO_Data : 32|32@1+ (1,0) [0|4294967295] "" PWR_CH1_FL_N5
+
+BO_ 1797 PWR_CH1_FL_Heartbeat: 1 PWR_CH1_FL_N5
+ SG_ NMT_State : 0|8@1+ (1,0) [0|255] "" VCU
+
+BO_ 134 PWR_CH2_FR_EMCY: 8 PWR_CH2_FR_N6
+ SG_ EMCY_ErrorCode : 0|16@1+ (1,0) [0|65535] "" VCU
+ SG_ EMCY_ErrorReg : 16|8@1+ (1,0) [0|255] "" VCU
+ SG_ EMCY_MfgSpecific : 24|40@1+ (1,0) [0|1099511627775] "" VCU
+
+BO_ 390 PWR_CH2_FR_TPDO1_PosSpd: 8 PWR_CH2_FR_N6
+ SG_ FB_Position : 0|32@1- (1,0) [-2147483648|2147483647] "cnt" VCU
+ SG_ FB_CommFreq : 32|32@1- (0.1,0) [-214748364.8|214748364.7] "Hz" VCU
+
+BO_ 518 PWR_CH2_FR_RPDO1_Cmd: 8 VCU
+ SG_ Cmd_Mode : 0|8@1+ (1,0) [0|255] "" PWR_CH2_FR_N6
+ SG_ Cmd_Value : 8|16@1- (1,0) [-32768|32767] "" PWR_CH2_FR_N6
+ SG_ Cmd_PosRefType : 24|8@1+ (1,0) [0|1] "" PWR_CH2_FR_N6
+ SG_ Cmd_TargetPos : 32|32@1- (1,0) [-2147483648|2147483647] "cnt" PWR_CH2_FR_N6
+
+BO_ 646 PWR_CH2_FR_TPDO2_Current: 4 PWR_CH2_FR_N6
+ SG_ FB_PhaseCurrent : 0|16@1+ (0.01,0) [0|655.35] "A" VCU
+ SG_ FB_BusCurrent : 16|16@1+ (0.01,0) [0|655.35] "A" VCU
+
+BO_ 774 PWR_CH2_FR_RPDO2_Param: 6 VCU
+ SG_ Param_Accel : 0|16@1+ (0.1,0) [0|6553.5] "Hz/s" PWR_CH2_FR_N6
+ SG_ Param_Decel : 16|16@1+ (0.1,0) [0|6553.5] "Hz/s" PWR_CH2_FR_N6
+ SG_ Param_MaxSpeed : 32|16@1+ (0.1,0) [0|6553.5] "Hz" PWR_CH2_FR_N6
+
+BO_ 902 PWR_CH2_FR_TPDO3_Status: 4 PWR_CH2_FR_N6
+ SG_ FB_FaultStatus : 0|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_StallStatus : 8|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_ControlMode : 16|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_ErrorReg : 24|8@1+ (1,0) [0|255] "" VCU
+
+BO_ 1414 PWR_CH2_FR_SDO_Res: 8 PWR_CH2_FR_N6
+ SG_ SDO_Cmd : 0|8@1+ (1,0) [0|255] "" VCU
+ SG_ SDO_Index : 8|16@1+ (1,0) [0|65535] "" VCU
+ SG_ SDO_SubIndex : 24|8@1+ (1,0) [0|255] "" VCU
+ SG_ SDO_Data : 32|32@1+ (1,0) [0|4294967295] "" VCU
+
+BO_ 1542 PWR_CH2_FR_SDO_Req: 8 VCU
+ SG_ SDO_Cmd : 0|8@1+ (1,0) [0|255] "" PWR_CH2_FR_N6
+ SG_ SDO_Index : 8|16@1+ (1,0) [0|65535] "" PWR_CH2_FR_N6
+ SG_ SDO_SubIndex : 24|8@1+ (1,0) [0|255] "" PWR_CH2_FR_N6
+ SG_ SDO_Data : 32|32@1+ (1,0) [0|4294967295] "" PWR_CH2_FR_N6
+
+BO_ 1798 PWR_CH2_FR_Heartbeat: 1 PWR_CH2_FR_N6
+ SG_ NMT_State : 0|8@1+ (1,0) [0|255] "" VCU
+
+BO_ 135 PWR_CH3_RL_EMCY: 8 PWR_CH3_RL_N7
+ SG_ EMCY_ErrorCode : 0|16@1+ (1,0) [0|65535] "" VCU
+ SG_ EMCY_ErrorReg : 16|8@1+ (1,0) [0|255] "" VCU
+ SG_ EMCY_MfgSpecific : 24|40@1+ (1,0) [0|1099511627775] "" VCU
+
+BO_ 391 PWR_CH3_RL_TPDO1_PosSpd: 8 PWR_CH3_RL_N7
+ SG_ FB_Position : 0|32@1- (1,0) [-2147483648|2147483647] "cnt" VCU
+ SG_ FB_CommFreq : 32|32@1- (0.1,0) [-214748364.8|214748364.7] "Hz" VCU
+
+BO_ 519 PWR_CH3_RL_RPDO1_Cmd: 8 VCU
+ SG_ Cmd_Mode : 0|8@1+ (1,0) [0|255] "" PWR_CH3_RL_N7
+ SG_ Cmd_Value : 8|16@1- (1,0) [-32768|32767] "" PWR_CH3_RL_N7
+ SG_ Cmd_PosRefType : 24|8@1+ (1,0) [0|1] "" PWR_CH3_RL_N7
+ SG_ Cmd_TargetPos : 32|32@1- (1,0) [-2147483648|2147483647] "cnt" PWR_CH3_RL_N7
+
+BO_ 647 PWR_CH3_RL_TPDO2_Current: 4 PWR_CH3_RL_N7
+ SG_ FB_PhaseCurrent : 0|16@1+ (0.01,0) [0|655.35] "A" VCU
+ SG_ FB_BusCurrent : 16|16@1+ (0.01,0) [0|655.35] "A" VCU
+
+BO_ 775 PWR_CH3_RL_RPDO2_Param: 6 VCU
+ SG_ Param_Accel : 0|16@1+ (0.1,0) [0|6553.5] "Hz/s" PWR_CH3_RL_N7
+ SG_ Param_Decel : 16|16@1+ (0.1,0) [0|6553.5] "Hz/s" PWR_CH3_RL_N7
+ SG_ Param_MaxSpeed : 32|16@1+ (0.1,0) [0|6553.5] "Hz" PWR_CH3_RL_N7
+
+BO_ 903 PWR_CH3_RL_TPDO3_Status: 4 PWR_CH3_RL_N7
+ SG_ FB_FaultStatus : 0|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_StallStatus : 8|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_ControlMode : 16|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_ErrorReg : 24|8@1+ (1,0) [0|255] "" VCU
+
+BO_ 1415 PWR_CH3_RL_SDO_Res: 8 PWR_CH3_RL_N7
+ SG_ SDO_Cmd : 0|8@1+ (1,0) [0|255] "" VCU
+ SG_ SDO_Index : 8|16@1+ (1,0) [0|65535] "" VCU
+ SG_ SDO_SubIndex : 24|8@1+ (1,0) [0|255] "" VCU
+ SG_ SDO_Data : 32|32@1+ (1,0) [0|4294967295] "" VCU
+
+BO_ 1543 PWR_CH3_RL_SDO_Req: 8 VCU
+ SG_ SDO_Cmd : 0|8@1+ (1,0) [0|255] "" PWR_CH3_RL_N7
+ SG_ SDO_Index : 8|16@1+ (1,0) [0|65535] "" PWR_CH3_RL_N7
+ SG_ SDO_SubIndex : 24|8@1+ (1,0) [0|255] "" PWR_CH3_RL_N7
+ SG_ SDO_Data : 32|32@1+ (1,0) [0|4294967295] "" PWR_CH3_RL_N7
+
+BO_ 1799 PWR_CH3_RL_Heartbeat: 1 PWR_CH3_RL_N7
+ SG_ NMT_State : 0|8@1+ (1,0) [0|255] "" VCU
+
+BO_ 136 PWR_CH4_RR_EMCY: 8 PWR_CH4_RR_N8
+ SG_ EMCY_ErrorCode : 0|16@1+ (1,0) [0|65535] "" VCU
+ SG_ EMCY_ErrorReg : 16|8@1+ (1,0) [0|255] "" VCU
+ SG_ EMCY_MfgSpecific : 24|40@1+ (1,0) [0|1099511627775] "" VCU
+
+BO_ 392 PWR_CH4_RR_TPDO1_PosSpd: 8 PWR_CH4_RR_N8
+ SG_ FB_Position : 0|32@1- (1,0) [-2147483648|2147483647] "cnt" VCU
+ SG_ FB_CommFreq : 32|32@1- (0.1,0) [-214748364.8|214748364.7] "Hz" VCU
+
+BO_ 520 PWR_CH4_RR_RPDO1_Cmd: 8 VCU
+ SG_ Cmd_Mode : 0|8@1+ (1,0) [0|255] "" PWR_CH4_RR_N8
+ SG_ Cmd_Value : 8|16@1- (1,0) [-32768|32767] "" PWR_CH4_RR_N8
+ SG_ Cmd_PosRefType : 24|8@1+ (1,0) [0|1] "" PWR_CH4_RR_N8
+ SG_ Cmd_TargetPos : 32|32@1- (1,0) [-2147483648|2147483647] "cnt" PWR_CH4_RR_N8
+
+BO_ 648 PWR_CH4_RR_TPDO2_Current: 4 PWR_CH4_RR_N8
+ SG_ FB_PhaseCurrent : 0|16@1+ (0.01,0) [0|655.35] "A" VCU
+ SG_ FB_BusCurrent : 16|16@1+ (0.01,0) [0|655.35] "A" VCU
+
+BO_ 776 PWR_CH4_RR_RPDO2_Param: 6 VCU
+ SG_ Param_Accel : 0|16@1+ (0.1,0) [0|6553.5] "Hz/s" PWR_CH4_RR_N8
+ SG_ Param_Decel : 16|16@1+ (0.1,0) [0|6553.5] "Hz/s" PWR_CH4_RR_N8
+ SG_ Param_MaxSpeed : 32|16@1+ (0.1,0) [0|6553.5] "Hz" PWR_CH4_RR_N8
+
+BO_ 904 PWR_CH4_RR_TPDO3_Status: 4 PWR_CH4_RR_N8
+ SG_ FB_FaultStatus : 0|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_StallStatus : 8|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_ControlMode : 16|8@1+ (1,0) [0|255] "" VCU
+ SG_ FB_ErrorReg : 24|8@1+ (1,0) [0|255] "" VCU
+
+BO_ 1416 PWR_CH4_RR_SDO_Res: 8 PWR_CH4_RR_N8
+ SG_ SDO_Cmd : 0|8@1+ (1,0) [0|255] "" VCU
+ SG_ SDO_Index : 8|16@1+ (1,0) [0|65535] "" VCU
+ SG_ SDO_SubIndex : 24|8@1+ (1,0) [0|255] "" VCU
+ SG_ SDO_Data : 32|32@1+ (1,0) [0|4294967295] "" VCU
+
+BO_ 1544 PWR_CH4_RR_SDO_Req: 8 VCU
+ SG_ SDO_Cmd : 0|8@1+ (1,0) [0|255] "" PWR_CH4_RR_N8
+ SG_ SDO_Index : 8|16@1+ (1,0) [0|65535] "" PWR_CH4_RR_N8
+ SG_ SDO_SubIndex : 24|8@1+ (1,0) [0|255] "" PWR_CH4_RR_N8
+ SG_ SDO_Data : 32|32@1+ (1,0) [0|4294967295] "" PWR_CH4_RR_N8
+
+BO_ 1800 PWR_CH4_RR_Heartbeat: 1 PWR_CH4_RR_N8
+ SG_ NMT_State : 0|8@1+ (1,0) [0|255] "" VCU
+
+
+CM_ BU_ VCU "Vehicle Control Unit (STM32G4 Master)";
+CM_ BU_ PWR_CH1_FL_N5 "Power Motor CH1 Front-Left (AQMD6030BLS-E2, Node ID 5)";
+CM_ BU_ PWR_CH2_FR_N6 "Power Motor CH2 Front-Right (AQMD6030BLS-E2, Node ID 6)";
+CM_ BU_ PWR_CH3_RL_N7 "Power Motor CH3 Rear-Left (AQMD6030BLS-E2, Node ID 7)";
+CM_ BU_ PWR_CH4_RR_N8 "Power Motor CH4 Rear-Right (AQMD6030BLS-E2, Node ID 8)";
+CM_ SG_ 517 Cmd_Value "Speed Mode: 0.1Hz (P=20, G=5: 1 = 0.02 wheel RPM) / Torque Mode: 0.01A / Duty: 0.1%";
+CM_ SG_ 389 FB_CommFreq "Commutation Frequency 0.1Hz (Signed, P=20, G=5: Wheel RPM = Value * 0.02)";
+CM_ SG_ 645 FB_PhaseCurrent "Motor Phase Current 0.01A (Unsigned)";
+CM_ SG_ 645 FB_BusCurrent "Power Supply / Battery Current 0.01A (Unsigned)";
+
+BA_DEF_ "BusType" STRING ;
+BA_DEF_ "ProtocolType" STRING ;
+BA_DEF_ "Baudrate" INT 0 1000000;
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_DEF_ "BusType" "CAN";
+BA_DEF_DEF_ "ProtocolType" "CANopen";
+BA_DEF_DEF_ "Baudrate" 500000;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+
+BA_ "GenMsgCycleTime" BO_ 389 10;
+BA_ "GenMsgCycleTime" BO_ 517 10;
+BA_ "GenMsgCycleTime" BO_ 645 10;
+BA_ "GenMsgCycleTime" BO_ 901 50;
+BA_ "GenMsgCycleTime" BO_ 1797 100;
+BA_ "GenMsgCycleTime" BO_ 390 10;
+BA_ "GenMsgCycleTime" BO_ 518 10;
+BA_ "GenMsgCycleTime" BO_ 646 10;
+BA_ "GenMsgCycleTime" BO_ 902 50;
+BA_ "GenMsgCycleTime" BO_ 1798 100;
+BA_ "GenMsgCycleTime" BO_ 391 10;
+BA_ "GenMsgCycleTime" BO_ 519 10;
+BA_ "GenMsgCycleTime" BO_ 647 10;
+BA_ "GenMsgCycleTime" BO_ 903 50;
+BA_ "GenMsgCycleTime" BO_ 1799 100;
+BA_ "GenMsgCycleTime" BO_ 392 10;
+BA_ "GenMsgCycleTime" BO_ 520 10;
+BA_ "GenMsgCycleTime" BO_ 648 10;
+BA_ "GenMsgCycleTime" BO_ 904 50;
+BA_ "GenMsgCycleTime" BO_ 1800 100;
+
+VAL_ 0 NMT_Command 1 "Start_Operational" 2 "Stop" 128 "Enter_Pre_Operational" 129 "Reset_Node" 130 "Reset_Communication" ;
+VAL_ 0 NMT_NodeID 0 "All_Nodes" 5 "CH1_FL_N5" 6 "CH2_FR_N6" 7 "CH3_RL_N7" 8 "CH4_RR_N8" ;
+VAL_ 1919 Master_NMT_State 0 "Boot_Up" 4 "Stopped" 5 "Operational" 127 "Pre_Operational" ;
+VAL_ 517 Cmd_Mode 0 "Duty_OpenLoop" 1 "Speed_ClosedLoop" 2 "Torque_Current" 3 "Position_ClosedLoop" 16 "Normal_Stop" 17 "Emergency_Brake" 18 "Free_Stop" ;
+VAL_ 517 Cmd_PosRefType 0 "Absolute" 1 "Relative" ;
+VAL_ 901 FB_FaultStatus 0 "Normal" 2 "Stall_Stop" 4 "Target_Speed_Unreached" 6 "Over_Current" 7 "Over_Temp" 8 "Over_Voltage" 9 "Under_Voltage" 10 "Short_Or_Brake_Current" ;
+VAL_ 901 FB_StallStatus 0 "No_Stall" 1 "Forward_Stall" 2 "Reverse_Stall" ;
+VAL_ 901 FB_ControlMode 0 "Duty_OpenLoop" 1 "Speed_ClosedLoop" 2 "Torque_Current" 3 "Position_ClosedLoop" 16 "Normal_Stop" 17 "Emergency_Brake" 18 "Free_Stop" ;
+VAL_ 1413 SDO_Cmd 67 "Read_4B_OK" 75 "Read_2B_OK" 79 "Read_1B_OK" 96 "Write_OK" 128 "SDO_Abort" ;
+VAL_ 1541 SDO_Cmd 35 "Write_4B" 43 "Write_2B" 47 "Write_1B" 64 "Read_Req" ;
+VAL_ 1797 NMT_State 0 "Boot_Up" 4 "Stopped" 5 "Operational" 127 "Pre_Operational" ;
+VAL_ 518 Cmd_Mode 0 "Duty_OpenLoop" 1 "Speed_ClosedLoop" 2 "Torque_Current" 3 "Position_ClosedLoop" 16 "Normal_Stop" 17 "Emergency_Brake" 18 "Free_Stop" ;
+VAL_ 518 Cmd_PosRefType 0 "Absolute" 1 "Relative" ;
+VAL_ 902 FB_FaultStatus 0 "Normal" 2 "Stall_Stop" 4 "Target_Speed_Unreached" 6 "Over_Current" 7 "Over_Temp" 8 "Over_Voltage" 9 "Under_Voltage" 10 "Short_Or_Brake_Current" ;
+VAL_ 902 FB_StallStatus 0 "No_Stall" 1 "Forward_Stall" 2 "Reverse_Stall" ;
+VAL_ 902 FB_ControlMode 0 "Duty_OpenLoop" 1 "Speed_ClosedLoop" 2 "Torque_Current" 3 "Position_ClosedLoop" 16 "Normal_Stop" 17 "Emergency_Brake" 18 "Free_Stop" ;
+VAL_ 1414 SDO_Cmd 67 "Read_4B_OK" 75 "Read_2B_OK" 79 "Read_1B_OK" 96 "Write_OK" 128 "SDO_Abort" ;
+VAL_ 1542 SDO_Cmd 35 "Write_4B" 43 "Write_2B" 47 "Write_1B" 64 "Read_Req" ;
+VAL_ 1798 NMT_State 0 "Boot_Up" 4 "Stopped" 5 "Operational" 127 "Pre_Operational" ;
+VAL_ 519 Cmd_Mode 0 "Duty_OpenLoop" 1 "Speed_ClosedLoop" 2 "Torque_Current" 3 "Position_ClosedLoop" 16 "Normal_Stop" 17 "Emergency_Brake" 18 "Free_Stop" ;
+VAL_ 519 Cmd_PosRefType 0 "Absolute" 1 "Relative" ;
+VAL_ 903 FB_FaultStatus 0 "Normal" 2 "Stall_Stop" 4 "Target_Speed_Unreached" 6 "Over_Current" 7 "Over_Temp" 8 "Over_Voltage" 9 "Under_Voltage" 10 "Short_Or_Brake_Current" ;
+VAL_ 903 FB_StallStatus 0 "No_Stall" 1 "Forward_Stall" 2 "Reverse_Stall" ;
+VAL_ 903 FB_ControlMode 0 "Duty_OpenLoop" 1 "Speed_ClosedLoop" 2 "Torque_Current" 3 "Position_ClosedLoop" 16 "Normal_Stop" 17 "Emergency_Brake" 18 "Free_Stop" ;
+VAL_ 1415 SDO_Cmd 67 "Read_4B_OK" 75 "Read_2B_OK" 79 "Read_1B_OK" 96 "Write_OK" 128 "SDO_Abort" ;
+VAL_ 1543 SDO_Cmd 35 "Write_4B" 43 "Write_2B" 47 "Write_1B" 64 "Read_Req" ;
+VAL_ 1799 NMT_State 0 "Boot_Up" 4 "Stopped" 5 "Operational" 127 "Pre_Operational" ;
+VAL_ 520 Cmd_Mode 0 "Duty_OpenLoop" 1 "Speed_ClosedLoop" 2 "Torque_Current" 3 "Position_ClosedLoop" 16 "Normal_Stop" 17 "Emergency_Brake" 18 "Free_Stop" ;
+VAL_ 520 Cmd_PosRefType 0 "Absolute" 1 "Relative" ;
+VAL_ 904 FB_FaultStatus 0 "Normal" 2 "Stall_Stop" 4 "Target_Speed_Unreached" 6 "Over_Current" 7 "Over_Temp" 8 "Over_Voltage" 9 "Under_Voltage" 10 "Short_Or_Brake_Current" ;
+VAL_ 904 FB_StallStatus 0 "No_Stall" 1 "Forward_Stall" 2 "Reverse_Stall" ;
+VAL_ 904 FB_ControlMode 0 "Duty_OpenLoop" 1 "Speed_ClosedLoop" 2 "Torque_Current" 3 "Position_ClosedLoop" 16 "Normal_Stop" 17 "Emergency_Brake" 18 "Free_Stop" ;
+VAL_ 1416 SDO_Cmd 67 "Read_4B_OK" 75 "Read_2B_OK" 79 "Read_1B_OK" 96 "Write_OK" 128 "SDO_Abort" ;
+VAL_ 1544 SDO_Cmd 35 "Write_4B" 43 "Write_2B" 47 "Write_1B" 64 "Read_Req" ;
+VAL_ 1800 NMT_State 0 "Boot_Up" 4 "Stopped" 5 "Operational" 127 "Pre_Operational" ;

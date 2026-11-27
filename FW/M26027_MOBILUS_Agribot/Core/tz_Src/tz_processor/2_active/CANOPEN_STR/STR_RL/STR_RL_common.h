@@ -27,7 +27,7 @@ uint8_t Ctrl_Velocity_Mode_CANOPEN_STR_RL(int16_t velocity_rpm);
 uint8_t Ctrl_Torque_Mode_CANOPEN_STR_RL(int16_t current_001A);
 uint8_t Ctrl_Stop_CANOPEN_STR_RL(uint8_t stop_mode);
 uint8_t Ctrl_Home_CANOPEN_STR_RL(void);
-void Ctrl_Set_Limit_CANOPEN_STR_RL(uint16_t max_speed_rpm, uint16_t acc_rpm_s, uint16_t dec_rpm_s);
+void Ctrl_Set_Limit_CANOPEN_STR_RL(float max_speed_dps, float acc_dps2, float dec_dps2);
 void Ctrl_Set_Current_Limit_CANOPEN_STR_RL(uint16_t current_limit_001A, uint16_t current_rate_001A_s);
 
 

@@ -15,5 +15,6 @@ void Active_Processor(void);
 #include "err_code/err_code.h"
 
 #include "CANOPEN_STR/CANOPEN_STR_common.h"
+#include "CANOPEN_DRV/CANOPEN_DRV_common.h"
 
 #endif // __PROC_ACTIVE_H_

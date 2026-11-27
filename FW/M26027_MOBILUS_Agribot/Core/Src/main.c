@@ -142,7 +142,7 @@ int main(void)
 	initialize_switch_key();
 	isr_io_output_initialize();
 
-	FDCAN_Filter_FIFO0_Init(&hfdcan1, &can1_filter, 0, FDCAN_FILTER_RANGE, 0x100, 0x7FF);
+	FDCAN_Filter_FIFO0_Init(&hfdcan1, &can1_filter, 0, FDCAN_FILTER_RANGE, 0x010, 0x7FF);	// [UART_CMD 데모] 0x010 수신 (삭제 시 0x100 복원)
 	FDCAN_Filter_FIFO0_Init(&hfdcan2, &can2_filter, 0, FDCAN_FILTER_RANGE, 0x100, 0x7FF);
 	FDCAN_Filter_FIFO0_Init(&hfdcan3, &can3_filter, 0, FDCAN_FILTER_RANGE, 0x100, 0x7FF);
 	FDCAN1_Classic_Header_Init();

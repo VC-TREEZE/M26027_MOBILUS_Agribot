@@ -75,6 +75,8 @@ void CanErrorCheck(FDCAN_HandleTypeDef *hfdcan, uint8_t *error_count);
 //#include "tz_can_Fardriver_can59/tz_can_Fardriver_can59.h"
 #include "tz_can_W7_EPB/tz_can_W7_EPB.h"
 #include "CANOPEN_STR/tz_can_CANOPEN_STR.h"
+#include "CANOPEN_DRV/tz_can_CANOPEN_DRV.h"
+#include "UART_CMD/tz_can_UART_CMD.h"			// [UART_CMD 데모] 검증 후 삭제
 
 
 #include "tz_can_recovery.h"

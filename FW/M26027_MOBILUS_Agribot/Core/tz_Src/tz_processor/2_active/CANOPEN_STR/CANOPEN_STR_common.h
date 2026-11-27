@@ -61,10 +61,22 @@
 #define CANOPEN_STR_HOME_MIN_MS			(500U)		// 원점 시작 후 완료 판정 최소 시간
 #define CANOPEN_STR_HOME_TIMEOUT_MS		(30000U)	// 원점 시간 초과 (1체배 기준 전 행정 약 9.6s)
 
-// Default 제한값 (docx 4.1)
-#define CANOPEN_STR_DEF_MAX_SPEED_RPM	(1500U)		// 0x2008 (정격 1800 이하)
-#define CANOPEN_STR_DEF_ACC_RPM_S		(8000U)		// 0x2006
-#define CANOPEN_STR_DEF_DEC_RPM_S		(8000U)		// 0x2007
+// ※ 사용자 입력 속도 매크로는 조향 각속도 deg/s, 각가감속도 deg/s^2.
+//    모터 RPM 변환은 Str_Dps_To_Rpm / Str_Rpm_To_Dps / Str_Dps2_To_Rpm_S / Str_Rpm_S_To_Dps2 함수로만 한다.
+//
+//  기구 : 스트로크 중심 기준 좌/우 약 90도 (전체 CANOPEN_STR_STROKE_DEG = 180도)
+//    모터 1회전 = 엔코더 PPR x 체배 [count]
+//    모터 1회전 각도 = STROKE_DEG x (PPR x 체배) / 스트로크 count  (160100 count 기준 약 1.124 deg)
+//    각속도 deg/s = RPM x 모터 1회전 각도 / 60   (1000 RPM = 약 18.7 deg/s)
+#define CANOPEN_STR_ENC_PPR				(1000.0f)	// 엔코더 회전당 펄스 (0x0069)
+#define CANOPEN_STR_ENC_MULT			(1.0f)		// 엔코더 체배 (1 또는 4, 문서 9.3 H8 실차 확인 필요)
+#define CANOPEN_STR_STROKE_NOMINAL_CNT	(160100U)	// 스트로크 미확인(Init 전) 시 변환 기준 count (FL 실측)
+
+// Default 각속도 / 각가감속도 (부팅 / 통신 재연결 시 기본값)
+#define CANOPEN_STR_DEF_MAX_SPEED_DPS	(28.0f)		// 0x2008 최대 각속도 deg/s (약 1500 RPM, 모터 정격 1800 RPM 이하)
+#define CANOPEN_STR_DEF_SPEED_DPS		(18.0f)		// 이동 각속도 deg/s (약 960 RPM, 원점 후 중앙 이동 포함)
+#define CANOPEN_STR_DEF_ACC_DPS2		(150.0f)	// 0x2006 각가속도 deg/s^2 (약 8000 RPM/s)
+#define CANOPEN_STR_DEF_DEC_DPS2		(150.0f)	// 0x2007 각감속도 deg/s^2
 #define CANOPEN_STR_DEF_CURRENT_LIMIT	(0U)		// 0x4087 0.01A, 0: PC 프로그램 설정값 유지 (SDO 미전송)
 #define CANOPEN_STR_DEF_CURRENT_RATE	(0U)		// 0.01A/s, 0: 변화율 제한 없음
 
@@ -80,6 +92,29 @@
 //  0x40CF 읽기 = 0 + 회전속도 0 + |위치| <= TOL
 #define CANOPEN_STR_HOME_POS_TOL		(100)
 
+// Init 완료 후 기본값 지령 (부팅 / 통신 단절 후 재연결 공통)
+//  1: 원점(SQ2) -> 중앙(직진) 위치 이동  ※ 원점 동작 중 바퀴가 한쪽 끝까지 꺾인다.
+//     주행 중(proc_comm.is_vehicle_driving = 1)에는 현재 위치 유지(정지 모드), 차량 정지 후 진행
+//  0: 정상 정지(0x10)만 송신 (현재 위치 유지)
+#ifndef CANOPEN_STR_DEFAULT_CENTER
+#define CANOPEN_STR_DEFAULT_CENTER		(1)
+#endif
+// 중앙(직진) 보정 count : 중앙 = 스트로크 / 2 + OFS (실차 정렬 후 입력)
+#define CANOPEN_STR_CENTER_OFS_FL		(0)
+#define CANOPEN_STR_CENTER_OFS_FR		(0)
+#define CANOPEN_STR_CENTER_OFS_RL		(0)
+#define CANOPEN_STR_CENTER_OFS_RR		(0)
+// 위치 -> 각도 변환 (파싱 PAR_CANOPEN_STR_PROC.c, 문서 10.1)
+//  각도 = (위치 - 중앙) x DIR / K,  중앙 = 스트로크/2 + OFS,  K = 스트로크 / CANOPEN_STR_STROKE_DEG
+#define CANOPEN_STR_STROKE_DEG			(180.0f)	// 전체 스트로크에 해당하는 조향 각도 (실차 확인 필요)
+#define CANOPEN_STR_ANGLE_DIR_FL		(+1)		// +각도 방향 (실차 확인 필요, 문서 9.3 H7)
+#define CANOPEN_STR_ANGLE_DIR_FR		(+1)
+#define CANOPEN_STR_ANGLE_DIR_RL		(+1)
+#define CANOPEN_STR_ANGLE_DIR_RR		(+1)
+// 재연결 시 원점 유지 판정 : 단절 전 위치와 재연결 후 위치 차이 이내면 원점 다시 안 함 (약 1도)
+//  드라이버가 재부팅되지 않았으면 위치 카운트가 유지된다. (실차 확인 필요)
+#define CANOPEN_STR_RESUME_POS_TOL		(900)
+
 
 // TPDO 송신 주기 (Event timer)
 #define CANOPEN_STR_TPDO1_EVENT_MS		(20U)		// 위치 / 회전속도
@@ -94,11 +129,10 @@
 #define STR_INIT_STEP_NMT_PRE_OPERATION	STEP1		// NMT Pre-Operational
 #define STR_INIT_STEP_SDO_TABLE			STEP2		// 감시 OFF / 정지 모드 / TPDO1~2 / RPDO1~2
 #define STR_INIT_STEP_PARAM				STEP3		// 최대속도 / 가속 / 감속 / 전류 제한
-#define STR_INIT_STEP_STROKE_H			STEP4		// 전체 스트로크 상위 워드 읽기
-#define STR_INIT_STEP_STROKE_L			STEP5		// 전체 스트로크 하위 워드 읽기
-#define STR_INIT_STEP_NMT_OPERATION		STEP6		// NMT Operational
-#define STR_INIT_STEP_OPERATION_WAIT		STEP7		// TPDO 수신 확인
-#define STR_INIT_STEP_END				STEP8
+#define STR_INIT_STEP_STROKE			STEP4		// 전체 스트로크 읽기 (0x40C2, 32비트)
+#define STR_INIT_STEP_NMT_OPERATION		STEP5		// NMT Operational
+#define STR_INIT_STEP_OPERATION_WAIT		STEP6		// TPDO 수신 확인
+#define STR_INIT_STEP_END				STEP7
 
 // position
 #define STR_PP_STEP_MODE_SET_SEND		STEP0		// RPDO1 (모드=위치 + 목표)
@@ -132,6 +166,12 @@
 #define STR_HM_STEP_POLL_READ			STEP4		// SDO 0x40CF 읽기 + 위치/속도 확인
 #define STR_HM_STEP_CANCEL				STEP5		// 시간 초과 시 리셋 취소 (0x40CF = 1)
 #define STR_HM_STEP_END					STEP6
+
+// default (Init 완료 후 기본값)
+#define STR_DEF_STEP_RESUME_CHECK		STEP0		// 단절 전 위치와 비교 -> 원점 유지 판정
+#define STR_DEF_STEP_START				STEP1		// 주행 중 대기 / 원점 명령 / 중앙 위치 명령
+#define STR_DEF_STEP_HOME_WAIT			STEP2		// 원점 완료 대기
+#define STR_DEF_STEP_DONE				STEP3
 
 
 #pragma pack(push, 1)
@@ -182,6 +222,8 @@ typedef struct tag_st_CANOPEN_STR_PROC
 	uint8_t test_step;
 	uint8_t retry;
 	uint8_t err_code;
+	uint8_t default_step;			// Init 완료 후 기본값 지령 진행 (STR_DEF_STEP_*)
+	uint8_t default_hold;			// 기본값 처리가 보낸 정지 (상위 명령과 구분)
 
 	uint32_t stroke;				// 전체 스트로크 count (Init에서 읽음)
 
@@ -208,10 +250,22 @@ typedef struct tag_st_CANOPEN_STR_PROC
 void Initialize_Active_CANOPEN_STR(void);
 void Processor_Active_CANOPEN_STR(void);
 
+int32_t Str_Angle_To_Position(uint32_t stroke, int32_t center_ofs, int8_t dir, float angle_deg);
+float Str_Position_To_Angle(uint32_t stroke, int32_t center_ofs, int8_t dir, int32_t position);
+
+// 각속도 / 각가감속도 <-> 모터 RPM (stroke = 0 이면 CANOPEN_STR_STROKE_NOMINAL_CNT 기준)
+float Str_Dps_To_Rpm(uint32_t stroke, float speed_dps);
+float Str_Rpm_To_Dps(uint32_t stroke, float speed_rpm);
+float Str_Dps2_To_Rpm_S(uint32_t stroke, float acc_dps2);
+float Str_Rpm_S_To_Dps2(uint32_t stroke, float acc_rpm_s);
+uint16_t Str_Rpm_To_U16(float rpm);
+
 
 #include "STR_FL/STR_FL_common.h"
 #include "STR_FR/STR_FR_common.h"
 #include "STR_RL/STR_RL_common.h"
 #include "STR_RR/STR_RR_common.h"
+
+#include "str_cmd/str_ch_cmd.h"
 
 #endif // __PROC_CANOPEN_STR_COMMON_H_

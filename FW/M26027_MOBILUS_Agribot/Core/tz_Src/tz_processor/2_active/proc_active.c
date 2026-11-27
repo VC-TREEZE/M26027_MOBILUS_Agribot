@@ -5,6 +5,7 @@
 void Active_Data_Initialize(void)
 {
 	Initialize_Active_CANOPEN_STR();
+	Initialize_Active_CANOPEN_DRV();
 }
 
 
@@ -19,6 +20,9 @@ void Active_Processor(void)
 
 	// 조향 모터 CANopen (CAN1, FL/FR/RL/RR)
 	Processor_Active_CANOPEN_STR();
+
+	// 구동 모터 CANopen (CAN1, FL/FR/RL/RR, Node 5~8) : 주행 제어기 -> 채널 처리
+	Processor_Active_CANOPEN_DRV();
 }
 
 

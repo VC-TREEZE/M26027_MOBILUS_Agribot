@@ -22,6 +22,74 @@ typedef struct tag_st_timer
 }st_timer, *pst_timer;
 
 
+// 모터 채널 번호 (proc_comm.drv_motor[] / str_motor[] 인덱스)
+#define PROC_CH_FL			0
+#define PROC_CH_FR			1
+#define PROC_CH_RL			2
+#define PROC_CH_RR			3
+#define PROC_CH_CNT			4
+
+/*
+ * 변수 이름 규칙
+ *  XXX_cmd : 송신(지령) 값    XXX_cmd_prev : 이전 송신 값 (계산 필요 시)
+ *  XXX_st  : 수신(읽은) 값    XXX_st_prev  : 이전 수신 값 (계산 필요 시)
+ *  XXX_tick: 송신/수신 시각 1ms (간격/미적분 계산용)
+ */
+
+// 구동 모터 채널 (proc_comm.drv_motor[PROC_CH_CNT])
+typedef struct tag_st_proc_drv_motor
+{
+	// 상위 입력 지령 (구동 프로세스는 읽기만)
+	uint8_t gear_cmd;						// 0:P(잠김), 1:R, 2:N, 3:D  (vcu_gear_mode 와 같은 값)
+	uint8_t mode_cmd;						// 0:속도 모드, 1:토크 모드
+	float speed_mps_cmd;					// 속도 모드 목표 m/s (크기만, 방향 = 기어, 내부에서 0.1Hz로 변환)
+	float max_speed_mps_cmd;				// 최대 속도 m/s   (0 = CANOPEN_DRV_DEF_MAX_SPEED_MPS)
+	float acc_mps2_cmd;						// 가속도 m/s^2    (0 = CANOPEN_DRV_DEF_ACC_MPS2)
+	float dec_mps2_cmd;						// 감속도 m/s^2    (0 = CANOPEN_DRV_DEF_DEC_MPS2)
+	uint16_t torque_001a_cmd;				// 토크 모드 목표 0.01A (크기만, 방향 = 기어)
+	float brake_pct_cmd;					// 브레이크 0 ~ 100%
+	uint8_t emg_cmd;						// 1: 긴급 정지 (최대 역토크 -> 정지 -> 잠김, 0 으로 해제할 때까지 유지)
+
+	// 구동 프로세스가 모터로 보낸 지령
+	uint8_t act_cmd;						// 지령 종류 0:미준비, 1:잠김, 2:주행, 3:제동(역토크), 4:대기(지령 0 / N)
+	int16_t brake_torque_001a_cmd;			// 계산된 역토크 0.01A (차량 전진 = +)
+	int8_t brake_dir_st_prev;				// 제동 시작 시 속도 방향 (+1/-1, 0 = 제동 아님) : 0 통과(역주행) 감지용
+
+	// 구동 모터에서 읽은 값 (파싱 PAR_CANOPEN_DRV_PROC.c 에서 가공/갱신)
+	uint8_t ready_st;						// 1: 통신 정상 + Init 완료
+	uint8_t fault_st;						// 드라이버 고장 DRV_HW_FAULT_* (0 = 정상)
+	int32_t speed_01hz_st;					// 현재 속도 0.1Hz 정류주파수 (차량 전진 = +)
+	float speed_mps_st;						// 현재 속도 m/s (차량 전진 = +)
+	int32_t position_st;					// 홀 위치 카운트 (차량 전진 = +)
+	float phase_curr_a_st;					// 모터 상전류 A (부호 없음)
+	float bus_curr_a_st;					// 전원(배터리) 전류 A (부호 없음)
+}st_proc_drv_motor, *pst_proc_drv_motor;
+
+// 조향 장치 채널 (proc_comm.str_motor[PROC_CH_CNT])
+typedef struct tag_st_proc_str_motor
+{
+	// 상위 입력 지령 (조향 프로세스는 읽기만, 원점 완료 후 적용)
+	float angle_deg_cmd;					// 목표 조향 각도 deg (직진 = 0, 부호 = CANOPEN_STR_ANGLE_DIR_xx)
+	float speed_dps_cmd;					// 이동 각속도 deg/s     (0 = CANOPEN_STR_DEF_SPEED_DPS, 상한 CANOPEN_STR_DEF_MAX_SPEED_DPS)
+	float acc_dps2_cmd;						// 각가속도 deg/s^2      (0 = CANOPEN_STR_DEF_ACC_DPS2)
+	float dec_dps2_cmd;						// 각감속도 deg/s^2      (0 = CANOPEN_STR_DEF_DEC_DPS2)
+
+	// 조향 프로세스가 모터로 보낸 지령
+	int32_t position_cmd;					// 송신한 목표 위치 count (소프트 리밋 전)
+
+	// 조향 모터에서 읽은 값 (파싱 PAR_CANOPEN_STR_PROC.c 에서 가공/갱신)
+	uint8_t ready_st;						// 1: 통신 정상 + Init 완료
+	uint8_t homed_st;						// 1: 원점 완료
+	uint8_t err_st;							// 마지막 에러 STR_MOT_ERR_*
+	int32_t position_st;					// 현재 위치 count (0 = SQ2 원점)
+	int32_t speed_rpm_st;					// 현재 모터 회전속도 RPM
+	float speed_dps_st;						// 현재 조향 각속도 deg/s (부호 = CANOPEN_STR_ANGLE_DIR_xx)
+	uint32_t stroke_st;						// 전체 스트로크 count (중앙 = stroke / 2)
+	uint8_t angle_valid_st;					// 1: 각도 유효 (원점 완료 + 스트로크 확인)
+	float angle_deg_st;						// 현재 조향 각도 deg (직진 = 0, 부호 = CANOPEN_STR_ANGLE_DIR_xx)
+}st_proc_str_motor, *pst_proc_str_motor;
+
+
 typedef struct tag_st_proc_common_set
 {
 	// User Variable
@@ -37,6 +105,7 @@ typedef struct tag_st_proc_common_set
 	uint8_t vcu_ctrl_mode;					// 0:bulk, 1:individual
 	uint8_t vcu_drive_mode;					// 0:Throttle, 1:Torque, 2:RPM
 	uint8_t vcu_gear_mode;					// 0:P, 1:R, 2:N, 3:D
+	uint8_t is_vehicle_driving;				// 0:정지, 1:주행 중 (통합 주행 프로세스에서 설정, 모터 프로세스는 읽기만)
 	uint8_t vcu_steer_mode;					// 0:Front(''), 1:Rear(..), 2:Crab(//), 3:Opposite(>>), 4:ZeroTurn(O), 5:Parking(X)
 	double vcu_brake_press_target;			// Bulk/Remote brake request, 0~100.0%
 	double vcu_brake_press_set;			// Bulk/Remote ramped brake request, 0~100.0%
@@ -71,6 +140,10 @@ typedef struct tag_st_proc_common_set
 	uint8_t remote_key_steer_md_cmd;		//0:front, 1:rear, 2:crab, 3:opp, 4:tankturn, 5:selfparking
 	uint8_t remote_key_steer_md_prev;
 
+
+	// 모터 채널 [PROC_CH_FL / FR / RL / RR]
+	st_proc_drv_motor drv_motor[PROC_CH_CNT];		// 구동 모터
+	st_proc_str_motor str_motor[PROC_CH_CNT];		// 조향 장치
 
 }st_proc_common_set, *pst_proc_common_set;
 extern st_proc_common_set proc_comm;

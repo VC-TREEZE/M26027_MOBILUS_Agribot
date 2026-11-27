@@ -63,9 +63,10 @@
  * --------------------------------------------------------------------------------------------
  *  3. 제한값 (반환 없음, Init 전 설정 가능 / 통신 재초기화 시에도 유지)
  * --------------------------------------------------------------------------------------------
- *  Ctrl_Set_Limit_CANOPEN_STR_XX(uint16_t max_speed_rpm, uint16_t acc_rpm_s, uint16_t dec_rpm_s)
- *      최대 속도 RPM / 가속 RPM/s / 감속 RPM/s (1~65535) -> RPDO2, 값 변경 시에만 송신
- *      Default : 1500 / 8000 / 8000
+ *  Ctrl_Set_Limit_CANOPEN_STR_XX(float max_speed_dps, float acc_dps2, float dec_dps2)
+ *      최대 각속도 deg/s / 각가속도 deg/s^2 / 각감속도 deg/s^2 -> 모터 RPM 변환 후 RPDO2 (값 변경 시에만 송신)
+ *      Default : CANOPEN_STR_DEF_MAX_SPEED_DPS 28 / CANOPEN_STR_DEF_ACC_DPS2 150 / CANOPEN_STR_DEF_DEC_DPS2 150
+ *      ※ 조향 채널 명령(proc_comm.str_motor[].acc_dps2_cmd 등) 사용 중에는 채널 명령 값이 우선
  *
  *  Ctrl_Set_Current_Limit_CANOPEN_STR_XX(uint16_t current_limit_001A, uint16_t current_rate_001A_s)
  *      current_limit_001A  : 최대(작업) 전류 0.01A -> SDO 0x4087 (0 = 송신 안 함, PC 설정값 유지)
@@ -80,7 +81,7 @@
  *
  *  TPDO1 (0x180+N, 20ms)
  *  .tpdo1.CMD.position       int32_t   위치 count (0x2105)
- *  .tpdo1.CMD.speed_rpm      uint32_t  모터 회전속도 RPM (0x210A, 부호 없음)
+ *  .tpdo1.CMD.speed_rpm      int32_t   모터 회전속도 RPM (0x210A, 부호 있음 : 역회전 음수)
  *
  *  TPDO2 (0x280+N, 50ms)
  *  .tpdo2.CMD.current        uint16_t  모터 상전류 0.01A (0x2100)
@@ -100,7 +101,7 @@
  * --------------------------------------------------------------------------------------------
  *  if(IS_Ready_CANOPEN_STR_XX())
  *  {
- *      Ctrl_Set_Limit_CANOPEN_STR_XX(1500, 8000, 8000);
+ *      Ctrl_Set_Limit_CANOPEN_STR_XX(28.0f, 150.0f, 150.0f);       // 최대 28 deg/s, 가감속 150 deg/s^2
  *      Ctrl_Set_Current_Limit_CANOPEN_STR_XX(500, 1000);          // 상한 5.00A, 변화율 10.00A/s
  *
  *      if(CANOPEN_STR_XX_PROC_DATA.IS_HOMED != true)
@@ -128,6 +129,71 @@ void Initialize_Active_CANOPEN_STR(void)
 	Reset_Active_CANOPEN_STR_FR();
 	Reset_Active_CANOPEN_STR_RL();
 	Reset_Active_CANOPEN_STR_RR();
+
+	Initialize_Ch_Cmd_CANOPEN_STR();
+}
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// 각도 <-> 위치 변환 (문서 10.1)
+//  K = 스트로크 / CANOPEN_STR_STROKE_DEG (count/deg), 중앙 = 스트로크/2 + center_ofs, 직진 = 0 deg
+
+int32_t Str_Angle_To_Position(uint32_t stroke, int32_t center_ofs, int8_t dir, float angle_deg)
+{
+	float k = (float)stroke / CANOPEN_STR_STROKE_DEG;
+	float pos = (float)((int32_t)(stroke / 2U) + center_ofs) + (angle_deg * (float)dir * k);
+
+	return (pos >= 0.0f) ? (int32_t)(pos + 0.5f) : (int32_t)(pos - 0.5f);
+}
+
+// 모터 1회전 각도 deg (스트로크 미확인 시 기준 count 사용)
+static float Str_Deg_Per_Rev(uint32_t stroke)
+{
+	if(stroke == 0U)	{stroke = CANOPEN_STR_STROKE_NOMINAL_CNT;}
+	return CANOPEN_STR_STROKE_DEG * (CANOPEN_STR_ENC_PPR * CANOPEN_STR_ENC_MULT) / (float)stroke;
+}
+
+// 각속도 deg/s -> 모터 RPM
+float Str_Dps_To_Rpm(uint32_t stroke, float speed_dps)
+{
+	return speed_dps * 60.0f / Str_Deg_Per_Rev(stroke);
+}
+
+// 모터 RPM -> 각속도 deg/s
+float Str_Rpm_To_Dps(uint32_t stroke, float speed_rpm)
+{
+	return speed_rpm * Str_Deg_Per_Rev(stroke) / 60.0f;
+}
+
+// 각가감속도 deg/s^2 -> 모터 RPM/s
+float Str_Dps2_To_Rpm_S(uint32_t stroke, float acc_dps2)
+{
+	return Str_Dps_To_Rpm(stroke, acc_dps2);
+}
+
+// 모터 RPM/s -> 각가감속도 deg/s^2
+float Str_Rpm_S_To_Dps2(uint32_t stroke, float acc_rpm_s)
+{
+	return Str_Rpm_To_Dps(stroke, acc_rpm_s);
+}
+
+// RPM -> 드라이버 지령/레지스터 범위 (1 ~ 32767, 반올림)
+uint16_t Str_Rpm_To_U16(float rpm)
+{
+	if(rpm < 0.0f)		{rpm = -rpm;}
+	rpm += 0.5f;
+	if(rpm < 1.0f)		{return 1;}
+	if(rpm > 32767.0f)	{return 32767;}
+	return (uint16_t)rpm;
+}
+
+float Str_Position_To_Angle(uint32_t stroke, int32_t center_ofs, int8_t dir, int32_t position)
+{
+	float k = (float)stroke / CANOPEN_STR_STROKE_DEG;
+	int32_t center = (int32_t)(stroke / 2U) + center_ofs;
+
+	if(stroke == 0U)	{return 0.0f;}
+	return (float)(position - center) * (float)dir / k;
 }
 
 
@@ -136,6 +202,9 @@ static uint8_t _start_ch_CANOPEN_STR = 0;
 void Processor_Active_CANOPEN_STR(void)
 {
 	uint8_t i;
+
+	// 채널 명령 : proc_comm.str_motor[].angle_deg_cmd -> 위치 지령
+	Proc_Ch_Cmd_CANOPEN_STR();
 
 	for(i = 0; i < 4; i++)
 	{
