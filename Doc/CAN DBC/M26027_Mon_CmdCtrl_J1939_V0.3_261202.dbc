@@ -1,0 +1,678 @@
+VERSION "M26027_J1939_V0.3"
+
+
+NS_ :
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	CAT_DEF_
+	CAT_
+	FILTER
+	BA_DEF_DEF_
+	EV_DATA_
+	ENVVAR_DATA_
+	SGTYPE_
+	SGTYPE_VAL_
+	BA_DEF_SGTYPE_
+	BA_SGTYPE_
+	SIG_TYPE_REF_
+	VAL_TABLE_
+	SIG_GROUP_
+	SIG_VALTYPE_
+	SIGTYPE_VALTYPE_
+	BO_TX_BU_
+	BA_DEF_REL_
+	BA_REL_
+	BA_DEF_DEF_REL_
+	BU_SG_REL_
+	BU_EV_REL_
+	BU_BO_REL_
+	SG_MUL_VAL_
+
+BS_:
+
+BU_: VCU CMD_CTRL
+
+
+BO_ 2365522049 VCU_SYS_CMD: 8 CMD_CTRL
+ SG_ Request_Cmd_Ctrl_Md : 0|2@1+ (1,0) [0|3] "" VCU
+ SG_ Emergency : 2|2@1+ (1,0) [0|3] "" VCU
+ SG_ Control_Mode : 4|2@1+ (1,0) [0|3] "" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365523329 VCU_BULK_DRV_CMD: 8 CMD_CTRL
+ SG_ DrvMot_Mode : 0|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot_Gear : 2|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot_Throttle : 8|16@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot_Brake : 24|16@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot_Speed : 40|16@1+ (0.001,0) [0|64.255] "m/s" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365523585 VCU_BULK_STR_CMD: 8 CMD_CTRL
+ SG_ StrCtrl_Mode : 0|4@1+ (1,0) [0|15] "" VCU
+ SG_ Str_AngVel_En : 4|2@1+ (1,0) [0|3] "" VCU
+ SG_ Steering_Cmd : 8|16@1+ (0.01,-320) [-100|100] "%" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2566850433 VCU_BULK_PARAM_CMD: 8 CMD_CTRL
+ SG_ DrvMot_Speed_Limit : 0|16@1+ (0.001,0) [0|64.255] "m/s" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365524609 VCU_DRV_MOT1_CMD: 8 CMD_CTRL
+ SG_ DrvMot1_Mode : 0|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot1_Gear : 2|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot2_Mode : 4|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot2_Gear : 6|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot1_Speed_Cmd : 8|8@1+ (0.02,0) [0|5] "m/s" VCU
+ SG_ DrvMot2_Speed_Cmd : 16|8@1+ (0.02,0) [0|5] "m/s" VCU
+ SG_ DrvMot1_Torque_Cmd : 24|16@1+ (0.01,-320) [-100|100] "%" VCU
+ SG_ DrvMot2_Torque_Cmd : 40|16@1+ (0.01,-320) [-100|100] "%" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365524865 VCU_DRV_MOT2_CMD: 8 CMD_CTRL
+ SG_ DrvMot3_Mode : 0|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot3_Gear : 2|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot4_Mode : 4|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot4_Gear : 6|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot3_Speed_Cmd : 8|8@1+ (0.02,0) [0|5] "m/s" VCU
+ SG_ DrvMot4_Speed_Cmd : 16|8@1+ (0.02,0) [0|5] "m/s" VCU
+ SG_ DrvMot3_Torque_Cmd : 24|16@1+ (0.01,-320) [-100|100] "%" VCU
+ SG_ DrvMot4_Torque_Cmd : 40|16@1+ (0.01,-320) [-100|100] "%" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365526145 VCU_STEER_FL_CMD: 8 CMD_CTRL
+ SG_ StrMot1_Target_Deg : 0|16@1+ (0.01,-320) [-180|180] "deg" VCU
+ SG_ StrMot1_AngVel : 16|16@1+ (0.1,0) [0|6425.5] "deg/s" VCU
+ SG_ StrMot1_AngAcc : 32|16@1+ (0.1,0) [0|6425.5] "deg/s^2" VCU
+ SG_ StrMot1_AngVel_En : 48|2@1+ (1,0) [0|3] "" VCU
+ SG_ StrMot1_Home_Req : 50|2@1+ (1,0) [0|3] "" VCU
+ SG_ StrMot1_Fault_Reset : 52|2@1+ (1,0) [0|3] "" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365526401 VCU_STEER_FR_CMD: 8 CMD_CTRL
+ SG_ StrMot2_Target_Deg : 0|16@1+ (0.01,-320) [-180|180] "deg" VCU
+ SG_ StrMot2_AngVel : 16|16@1+ (0.1,0) [0|6425.5] "deg/s" VCU
+ SG_ StrMot2_AngAcc : 32|16@1+ (0.1,0) [0|6425.5] "deg/s^2" VCU
+ SG_ StrMot2_AngVel_En : 48|2@1+ (1,0) [0|3] "" VCU
+ SG_ StrMot2_Home_Req : 50|2@1+ (1,0) [0|3] "" VCU
+ SG_ StrMot2_Fault_Reset : 52|2@1+ (1,0) [0|3] "" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365526657 VCU_STEER_RL_CMD: 8 CMD_CTRL
+ SG_ StrMot3_Target_Deg : 0|16@1+ (0.01,-320) [-180|180] "deg" VCU
+ SG_ StrMot3_AngVel : 16|16@1+ (0.1,0) [0|6425.5] "deg/s" VCU
+ SG_ StrMot3_AngAcc : 32|16@1+ (0.1,0) [0|6425.5] "deg/s^2" VCU
+ SG_ StrMot3_AngVel_En : 48|2@1+ (1,0) [0|3] "" VCU
+ SG_ StrMot3_Home_Req : 50|2@1+ (1,0) [0|3] "" VCU
+ SG_ StrMot3_Fault_Reset : 52|2@1+ (1,0) [0|3] "" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365526913 VCU_STEER_RR_CMD: 8 CMD_CTRL
+ SG_ StrMot4_Target_Deg : 0|16@1+ (0.01,-320) [-180|180] "deg" VCU
+ SG_ StrMot4_AngVel : 16|16@1+ (0.1,0) [0|6425.5] "deg/s" VCU
+ SG_ StrMot4_AngAcc : 32|16@1+ (0.1,0) [0|6425.5] "deg/s^2" VCU
+ SG_ StrMot4_AngVel_En : 48|2@1+ (1,0) [0|3] "" VCU
+ SG_ StrMot4_Home_Req : 50|2@1+ (1,0) [0|3] "" VCU
+ SG_ StrMot4_Fault_Reset : 52|2@1+ (1,0) [0|3] "" VCU
+ SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
+ SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
+
+BO_ 2365534336 VCU_SYS_ST: 8 VCU
+ SG_ ControlUnit : 0|4@1+ (1,0) [0|15] "" CMD_CTRL
+ SG_ Remote_Link : 4|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ CmdCtrl_Request : 6|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ Control_Mode : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ EMS_Vehicle : 16|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ EMS_Remote : 18|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ EMS_CmdCtrl : 20|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ EMS_VCU : 22|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ Alive_Counter : 56|4@1+ (1,0) [0|15] "" CMD_CTRL
+
+BO_ 2566861184 VCU_COMMUNICATION_ST: 8 VCU
+ SG_ Remote_Comm_St : 0|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ CmdCtrl_Comm_St : 2|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ DrvMot1_Comm_St : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ DrvMot2_Comm_St : 10|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ DrvMot3_Comm_St : 12|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ DrvMot4_Comm_St : 14|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ SteerMot1_Comm_St : 16|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ SteerMot2_Comm_St : 18|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ SteerMot3_Comm_St : 20|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ SteerMot4_Comm_St : 22|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ IMU_Comm_St : 40|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ Battery_Comm_St : 42|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ VCU_Error_Level : 48|3@1+ (1,0) [0|7] "" CMD_CTRL
+ SG_ VCU_Error_Code : 51|13@1+ (1,0) [0|8191] "" CMD_CTRL
+
+BO_ 2365535616 VCU_BULK_DRV_ST: 8 VCU
+ SG_ Drive_State : 0|4@1+ (1,0) [0|15] "" CMD_CTRL
+ SG_ DrvMot_Mode : 4|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ Vehicle_Gear : 6|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ Throttle_Applied : 8|16@1+ (0.1,0) [0|100] "%" CMD_CTRL
+ SG_ Brake_Applied : 24|16@1+ (0.1,0) [0|100] "%" CMD_CTRL
+ SG_ Vehicle_Speed : 40|16@1+ (0.001,-32) [-32|32.255] "m/s" CMD_CTRL
+
+BO_ 2365535872 VCU_BULK_STR_ST: 8 VCU
+ SG_ StrCtrl_Mode : 0|4@1+ (1,0) [0|15] "" CMD_CTRL
+ SG_ Steer_State : 4|4@1+ (1,0) [0|15] "" CMD_CTRL
+ SG_ Str_AngVel_En : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ Steering_Applied : 16|16@1+ (0.01,-320) [-100|100] "%" CMD_CTRL
+ SG_ Steer_Deg : 32|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
+
+BO_ 2566863488 VCU_DRV_MOT_ST: 8 VCU
+ SG_ DrvMot1_Torque_Cmd : 0|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
+ SG_ DrvMot2_Torque_Cmd : 16|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
+ SG_ DrvMot3_Torque_Cmd : 32|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
+ SG_ DrvMot4_Torque_Cmd : 48|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
+
+BO_ 2566863744 VCU_DRV_MOT_ST2: 8 VCU
+ SG_ DrvMot1_RPM : 0|16@1+ (1,-32000) [-32000|32255] "rpm" CMD_CTRL
+ SG_ DrvMot2_RPM : 16|16@1+ (1,-32000) [-32000|32255] "rpm" CMD_CTRL
+ SG_ DrvMot3_RPM : 32|16@1+ (1,-32000) [-32000|32255] "rpm" CMD_CTRL
+ SG_ DrvMot4_RPM : 48|16@1+ (1,-32000) [-32000|32255] "rpm" CMD_CTRL
+
+BO_ 2566864000 VCU_DRV_MOT_ST3: 8 VCU
+ SG_ DrvMot1_Speed : 0|16@1+ (0.001,-32) [-32|32.255] "m/s" CMD_CTRL
+ SG_ DrvMot2_Speed : 16|16@1+ (0.001,-32) [-32|32.255] "m/s" CMD_CTRL
+ SG_ DrvMot3_Speed : 32|16@1+ (0.001,-32) [-32|32.255] "m/s" CMD_CTRL
+ SG_ DrvMot4_Speed : 48|16@1+ (0.001,-32) [-32|32.255] "m/s" CMD_CTRL
+
+BO_ 2566864256 VCU_DRV_MOT_ST4: 8 VCU
+ SG_ DrvMot1_Curr : 0|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
+ SG_ DrvMot2_Curr : 16|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
+ SG_ DrvMot3_Curr : 32|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
+ SG_ DrvMot4_Curr : 48|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
+
+BO_ 2566865024 VCU_STEER_MOT_ST: 8 VCU
+ SG_ StrMot1_Deg : 0|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
+ SG_ StrMot2_Deg : 16|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
+ SG_ StrMot3_Deg : 32|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
+ SG_ StrMot4_Deg : 48|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
+
+BO_ 2566865280 VCU_STEER_MOT_ST2: 8 VCU
+ SG_ StrMot1_Home_Done : 0|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot1_Pos_Mode : 2|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot1_In_Target : 4|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot1_Fault : 6|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot2_Home_Done : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot2_Pos_Mode : 10|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot2_In_Target : 12|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot2_Fault : 14|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot3_Home_Done : 16|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot3_Pos_Mode : 18|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot3_In_Target : 20|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot3_Fault : 22|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot4_Home_Done : 24|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot4_Pos_Mode : 26|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot4_In_Target : 28|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ StrMot4_Fault : 30|2@1+ (1,0) [0|3] "" CMD_CTRL
+
+BO_ 2566866304 VCU_BAT_ST: 8 VCU
+ SG_ HV_BAT_SOC : 0|16@1+ (0.1,0) [0|100] "%" CMD_CTRL
+ SG_ HV_BAT_VOL : 16|16@1+ (0.01,0) [0|642.55] "V" CMD_CTRL
+ SG_ HV_BAT_CURR : 32|16@1+ (0.1,-3200) [-3200|3225.5] "A" CMD_CTRL
+ SG_ LV_BAT_VOL : 48|16@1+ (0.01,0) [0|642.55] "V" CMD_CTRL
+
+
+CM_ "M26027 Agribot J1939 (Prop B). Intel, unsigned+offset, 2-bit states (00 off/01 on/10 err/11 N/A), unused bits=1.";
+CM_ BU_ VCU "M26027 VCU (STM32G474). J1939 SA 0x80 (proposal, to be confirmed with customer)";
+CM_ BU_ CMD_CTRL "External command controller. J1939 SA 0x81 (proposal). VCU accepts 0xFF00~0xFF08 only from this SA";
+CM_ BO_ 2365522049 "PGN 0xFF00 (Prop B), Prio 3, SA 0x81, 20ms, timeout 100ms. [System] Control request / EMS / Control mode. Always valid (Bulk & Individual). Also used as CmdCtrl heartbeat. Unused bits = 1";
+CM_ SG_ 2365522049 Request_Cmd_Ctrl_Md "Control request, level signal (01 while requesting). Other = release";
+CM_ SG_ 2365522049 Emergency "EMS, regardless of owner/mode. VCU treats any value != 00 as EMS (fail-safe)";
+CM_ SG_ 2365522049 Control_Mode "0: Bulk (0xFF05~07), 1: Individual (0xFF0A~0B, 0xFF10~13)";
+CM_ SG_ 2365522049 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365522049 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365523329 "PGN 0xFF05 (Prop B), Prio 3, SA 0x81, 20ms, timeout 100ms. [Bulk] Drive command. Valid when Control_Mode=0";
+CM_ SG_ 2365523329 DrvMot_Mode "Drive control mode";
+CM_ SG_ 2365523329 DrvMot_Gear "P top priority, standstill only. P = drive self-lock + steer X";
+CM_ SG_ 2365523329 DrvMot_Throttle "Accel 0.0~100.0% (raw 0~1000). R/D only. >=0xFE00 -> 0";
+CM_ SG_ 2365523329 DrvMot_Brake "Reverse-torque brake 0.0~100.0% (raw 0~1000). No brake HW";
+CM_ SG_ 2365523329 DrvMot_Speed "Target speed in Speed mode (raw 0~64255)";
+CM_ SG_ 2365523329 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365523329 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365523585 "PGN 0xFF06 (Prop B), Prio 3, SA 0x81, 20ms, timeout 100ms. [Bulk] Steering command. Valid when Control_Mode=0. Bytes 3..6 reserved";
+CM_ SG_ 2365523585 StrCtrl_Mode "4WS steering mode. 14 Error, 15 N/A";
+CM_ SG_ 2365523585 Str_AngVel_En "0: default steer limit (60deg/s, 120deg/s^2), 1: limit release";
+CM_ SG_ 2365523585 Steering_Cmd "Steering (curvature) input -100.00~+100.00% (0% = raw 32000). + = left (to be confirmed)";
+CM_ SG_ 2365523585 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365523585 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2566850433 "PGN 0xFF07 (Prop B), Prio 6, SA 0x81, 100ms, timeout 500ms -> VCU default. [Bulk] Drive parameters. Bytes 2..6 reserved";
+CM_ SG_ 2566850433 DrvMot_Speed_Limit "Vehicle speed limit. 0xFFFF N/A = VCU default limit";
+CM_ SG_ 2566850433 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2566850433 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365524609 "PGN 0xFF0A (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive FL(1) & FR(2). Active when Control_Mode=1. Speed limit from 0xFF07";
+CM_ SG_ 2365524609 DrvMot1_Mode "FL drive mode";
+CM_ SG_ 2365524609 DrvMot1_Gear "FL gear. P standstill only";
+CM_ SG_ 2365524609 DrvMot2_Mode "FR drive mode";
+CM_ SG_ 2365524609 DrvMot2_Gear "FR gear. P standstill only";
+CM_ SG_ 2365524609 DrvMot1_Speed_Cmd "FL target speed (Speed mode)";
+CM_ SG_ 2365524609 DrvMot2_Speed_Cmd "FR target speed (Speed mode)";
+CM_ SG_ 2365524609 DrvMot1_Torque_Cmd "FL torque % (+ accel, - reverse-torque brake)";
+CM_ SG_ 2365524609 DrvMot2_Torque_Cmd "FR torque % (+ accel, - reverse-torque brake)";
+CM_ SG_ 2365524609 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365524609 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365524865 "PGN 0xFF0B (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive RL(3) & RR(4). Active when Control_Mode=1. Speed limit from 0xFF07";
+CM_ SG_ 2365524865 DrvMot3_Mode "RL drive mode";
+CM_ SG_ 2365524865 DrvMot3_Gear "RL gear. P standstill only";
+CM_ SG_ 2365524865 DrvMot4_Mode "RR drive mode";
+CM_ SG_ 2365524865 DrvMot4_Gear "RR gear. P standstill only";
+CM_ SG_ 2365524865 DrvMot3_Speed_Cmd "RL target speed (Speed mode)";
+CM_ SG_ 2365524865 DrvMot4_Speed_Cmd "RR target speed (Speed mode)";
+CM_ SG_ 2365524865 DrvMot3_Torque_Cmd "RL torque % (+ accel, - reverse-torque brake)";
+CM_ SG_ 2365524865 DrvMot4_Torque_Cmd "RR torque % (+ accel, - reverse-torque brake)";
+CM_ SG_ 2365524865 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365524865 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365526145 "PGN 0xFF10 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering FL(1). Active when Control_Mode=1";
+CM_ SG_ 2365526145 StrMot1_Target_Deg "FL target angle (+ = left, to be confirmed)";
+CM_ SG_ 2365526145 StrMot1_AngVel "FL angular velocity (AngVel_En=1)";
+CM_ SG_ 2365526145 StrMot1_AngAcc "FL angular acceleration (AngVel_En=1)";
+CM_ SG_ 2365526145 StrMot1_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
+CM_ SG_ 2365526145 StrMot1_Home_Req "FL homing request";
+CM_ SG_ 2365526145 StrMot1_Fault_Reset "FL fault reset";
+CM_ SG_ 2365526145 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365526145 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365526401 "PGN 0xFF11 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering FR(2). Active when Control_Mode=1";
+CM_ SG_ 2365526401 StrMot2_Target_Deg "FR target angle (+ = left, to be confirmed)";
+CM_ SG_ 2365526401 StrMot2_AngVel "FR angular velocity (AngVel_En=1)";
+CM_ SG_ 2365526401 StrMot2_AngAcc "FR angular acceleration (AngVel_En=1)";
+CM_ SG_ 2365526401 StrMot2_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
+CM_ SG_ 2365526401 StrMot2_Home_Req "FR homing request";
+CM_ SG_ 2365526401 StrMot2_Fault_Reset "FR fault reset";
+CM_ SG_ 2365526401 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365526401 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365526657 "PGN 0xFF12 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering RL(3). Active when Control_Mode=1";
+CM_ SG_ 2365526657 StrMot3_Target_Deg "RL target angle (+ = left, to be confirmed)";
+CM_ SG_ 2365526657 StrMot3_AngVel "RL angular velocity (AngVel_En=1)";
+CM_ SG_ 2365526657 StrMot3_AngAcc "RL angular acceleration (AngVel_En=1)";
+CM_ SG_ 2365526657 StrMot3_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
+CM_ SG_ 2365526657 StrMot3_Home_Req "RL homing request";
+CM_ SG_ 2365526657 StrMot3_Fault_Reset "RL fault reset";
+CM_ SG_ 2365526657 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365526657 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365526913 "PGN 0xFF13 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering RR(4). Active when Control_Mode=1";
+CM_ SG_ 2365526913 StrMot4_Target_Deg "RR target angle (+ = left, to be confirmed)";
+CM_ SG_ 2365526913 StrMot4_AngVel "RR angular velocity (AngVel_En=1)";
+CM_ SG_ 2365526913 StrMot4_AngAcc "RR angular acceleration (AngVel_En=1)";
+CM_ SG_ 2365526913 StrMot4_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
+CM_ SG_ 2365526913 StrMot4_Home_Req "RR homing request";
+CM_ SG_ 2365526913 StrMot4_Fault_Reset "RR fault reset";
+CM_ SG_ 2365526913 Msg_Counter "Message counter 0..15 (rolling)";
+CM_ SG_ 2365526913 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
+CM_ BO_ 2365534336 "PGN 0xFF30 (Prop B), Prio 3, SA 0x80, 20ms. [System] Control owner / EMS / mode. Bytes 3..6 reserved, unused bits = 1";
+CM_ SG_ 2365534336 ControlUnit "Current control owner. 14 Error, 15 N/A";
+CM_ SG_ 2365534336 Remote_Link "Remote (CRSF) link OK";
+CM_ SG_ 2365534336 CmdCtrl_Request "CmdCtrl is requesting control (waits while Remote owns control)";
+CM_ SG_ 2365534336 Control_Mode "Applied control mode";
+CM_ SG_ 2365534336 EMS_Vehicle "EMS source: vehicle switch";
+CM_ SG_ 2365534336 EMS_Remote "EMS source: remote";
+CM_ SG_ 2365534336 EMS_CmdCtrl "EMS source: command controller (EMS field != 00)";
+CM_ SG_ 2365534336 EMS_VCU "EMS source: VCU internal (command timeout, fault) - proposal";
+CM_ SG_ 2365534336 Alive_Counter "VCU alive counter 0..15";
+CM_ BO_ 2566861184 "PGN 0xFF31, Prio 6, SA 0x80, 100ms. [System] Comm status & VCU error. Index 1~4 = FL/FR/RL/RR. Unused bits = 1";
+CM_ SG_ 2566861184 VCU_Error_Code "0 = no error, 8191 = N/A";
+CM_ BO_ 2365535616 "PGN 0xFF35 (Prop B), Prio 3, SA 0x80, 20ms. [Bulk] Vehicle drive state. Byte 7 reserved";
+CM_ SG_ 2365535616 Drive_State "Drive state machine";
+CM_ SG_ 2365535616 DrvMot_Mode "Applied drive mode";
+CM_ SG_ 2365535616 Vehicle_Gear "Gear actually applied";
+CM_ SG_ 2365535616 Throttle_Applied "Throttle actually applied (raw 0~1000)";
+CM_ SG_ 2365535616 Brake_Applied "Reverse-torque brake actually applied (raw 0~1000)";
+CM_ SG_ 2365535616 Vehicle_Speed "Vehicle speed, + forward / - backward (0 = raw 32000)";
+CM_ BO_ 2365535872 "PGN 0xFF36 (Prop B), Prio 3, SA 0x80, 20ms. [Bulk] Vehicle steering state. Bytes 6..7 reserved";
+CM_ SG_ 2365535872 StrCtrl_Mode "Steering mode actually applied (5 in P)";
+CM_ SG_ 2365535872 Steer_State "Steering state";
+CM_ SG_ 2365535872 Str_AngVel_En "Applied steer limit setting";
+CM_ SG_ 2365535872 Steering_Applied "Steering input actually applied (same scale as Steering_Cmd)";
+CM_ SG_ 2365535872 Steer_Deg "Representative steering angle";
+CM_ BO_ 2566863488 "PGN 0xFF3A, Prio 6, SA 0x80, 50ms. [Drive motor] Torque(current) command. Index 1~4 = FL/FR/RL/RR";
+CM_ BO_ 2566863744 "PGN 0xFF3B, Prio 6, SA 0x80, 50ms. [Drive motor] RPM. Index 1~4 = FL/FR/RL/RR";
+CM_ BO_ 2566864000 "PGN 0xFF3C, Prio 6, SA 0x80, 50ms. [Drive motor] Wheel speed. Index 1~4 = FL/FR/RL/RR";
+CM_ BO_ 2566864256 "PGN 0xFF3D, Prio 6, SA 0x80, 50ms. [Drive motor] Measured current. Index 1~4 = FL/FR/RL/RR";
+CM_ BO_ 2566865024 "PGN 0xFF40, Prio 6, SA 0x80, 50ms. [Steering motor] Angle. Index 1~4 = FL/FR/RL/RR";
+CM_ BO_ 2566865280 "PGN 0xFF41, Prio 6, SA 0x80, 100ms. [Steering motor] State, 1 byte per wheel (FL/FR/RL/RR). Bytes 4..7 = 0xFF";
+CM_ BO_ 2566866304 "PGN 0xFF45, Prio 6, SA 0x80, 100ms. [Battery] 48V battery & LV voltage";
+CM_ SG_ 2566866304 HV_BAT_SOC "SOC (raw 0~1000)";
+CM_ SG_ 2566866304 HV_BAT_VOL "Pack voltage";
+CM_ SG_ 2566866304 HV_BAT_CURR "Pack current, + discharge (sign to be confirmed)";
+CM_ SG_ 2566866304 LV_BAT_VOL "LV voltage";
+
+BA_DEF_ "BusType" STRING ;
+BA_DEF_ "ProtocolType" STRING ;
+BA_DEF_ "DBName" STRING ;
+BA_DEF_ "Baudrate" INT 0 1000000;
+BA_DEF_ BU_ "NmStationAddress" HEX 0 255;
+BA_DEF_ BU_ "NmJ1939AAC" INT 0 1;
+BA_DEF_ BU_ "NmJ1939IndustryGroup" INT 0 7;
+BA_DEF_ BU_ "NmJ1939System" INT 0 127;
+BA_DEF_ BU_ "NmJ1939SystemInstance" INT 0 15;
+BA_DEF_ BU_ "NmJ1939Function" INT 0 255;
+BA_DEF_ BU_ "NmJ1939FunctionInstance" INT 0 7;
+BA_DEF_ BU_ "NmJ1939ECUInstance" INT 0 3;
+BA_DEF_ BU_ "NmJ1939Manufacturer" INT 0 2047;
+BA_DEF_ BU_ "NmJ1939IdentityNumber" INT 0 2097151;
+BA_DEF_ BO_ "VFrameFormat" ENUM "StandardCAN","ExtendedCAN","reserved","J1939PG";
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ BO_ "GenMsgSendType" ENUM "Cyclic","NotUsed","NotUsed","NotUsed","NotUsed","NotUsed","NotUsed","IfActive","NoMsgSendType";
+BA_DEF_ SG_ "SPN" INT 0 524287;
+BA_DEF_DEF_ "BusType" "CAN";
+BA_DEF_DEF_ "ProtocolType" "J1939";
+BA_DEF_DEF_ "DBName" "";
+BA_DEF_DEF_ "Baudrate" 500000;
+BA_DEF_DEF_ "NmStationAddress" 254;
+BA_DEF_DEF_ "NmJ1939AAC" 0;
+BA_DEF_DEF_ "NmJ1939IndustryGroup" 2;
+BA_DEF_DEF_ "NmJ1939System" 0;
+BA_DEF_DEF_ "NmJ1939SystemInstance" 0;
+BA_DEF_DEF_ "NmJ1939Function" 0;
+BA_DEF_DEF_ "NmJ1939FunctionInstance" 0;
+BA_DEF_DEF_ "NmJ1939ECUInstance" 0;
+BA_DEF_DEF_ "NmJ1939Manufacturer" 0;
+BA_DEF_DEF_ "NmJ1939IdentityNumber" 0;
+BA_DEF_DEF_ "VFrameFormat" "J1939PG";
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_DEF_DEF_ "GenMsgSendType" "Cyclic";
+BA_DEF_DEF_ "SPN" 0;
+BA_ "BusType" "CAN";
+BA_ "ProtocolType" "J1939";
+BA_ "DBName" "M26027_J1939";
+BA_ "Baudrate" 500000;
+BA_ "NmStationAddress" BU_ VCU 128;
+BA_ "NmJ1939IndustryGroup" BU_ VCU 2;
+BA_ "NmJ1939AAC" BU_ VCU 0;
+BA_ "NmStationAddress" BU_ CMD_CTRL 129;
+BA_ "NmJ1939IndustryGroup" BU_ CMD_CTRL 2;
+BA_ "NmJ1939AAC" BU_ CMD_CTRL 0;
+
+BA_ "VFrameFormat" BO_ 2365522049 3;
+BA_ "VFrameFormat" BO_ 2365523329 3;
+BA_ "VFrameFormat" BO_ 2365523585 3;
+BA_ "VFrameFormat" BO_ 2566850433 3;
+BA_ "VFrameFormat" BO_ 2365524609 3;
+BA_ "VFrameFormat" BO_ 2365524865 3;
+BA_ "VFrameFormat" BO_ 2365526145 3;
+BA_ "VFrameFormat" BO_ 2365526401 3;
+BA_ "VFrameFormat" BO_ 2365526657 3;
+BA_ "VFrameFormat" BO_ 2365526913 3;
+BA_ "VFrameFormat" BO_ 2365534336 3;
+BA_ "VFrameFormat" BO_ 2566861184 3;
+BA_ "VFrameFormat" BO_ 2365535616 3;
+BA_ "VFrameFormat" BO_ 2365535872 3;
+BA_ "VFrameFormat" BO_ 2566863488 3;
+BA_ "VFrameFormat" BO_ 2566863744 3;
+BA_ "VFrameFormat" BO_ 2566864000 3;
+BA_ "VFrameFormat" BO_ 2566864256 3;
+BA_ "VFrameFormat" BO_ 2566865024 3;
+BA_ "VFrameFormat" BO_ 2566865280 3;
+BA_ "VFrameFormat" BO_ 2566866304 3;
+
+BA_ "GenMsgCycleTime" BO_ 2365522049 20;
+BA_ "GenMsgCycleTime" BO_ 2365523329 20;
+BA_ "GenMsgCycleTime" BO_ 2365523585 20;
+BA_ "GenMsgCycleTime" BO_ 2566850433 100;
+BA_ "GenMsgCycleTime" BO_ 2365524609 20;
+BA_ "GenMsgCycleTime" BO_ 2365524865 20;
+BA_ "GenMsgCycleTime" BO_ 2365526145 20;
+BA_ "GenMsgCycleTime" BO_ 2365526401 20;
+BA_ "GenMsgCycleTime" BO_ 2365526657 20;
+BA_ "GenMsgCycleTime" BO_ 2365526913 20;
+BA_ "GenMsgCycleTime" BO_ 2365534336 20;
+BA_ "GenMsgCycleTime" BO_ 2566861184 100;
+BA_ "GenMsgCycleTime" BO_ 2365535616 20;
+BA_ "GenMsgCycleTime" BO_ 2365535872 20;
+BA_ "GenMsgCycleTime" BO_ 2566863488 50;
+BA_ "GenMsgCycleTime" BO_ 2566863744 50;
+BA_ "GenMsgCycleTime" BO_ 2566864000 50;
+BA_ "GenMsgCycleTime" BO_ 2566864256 50;
+BA_ "GenMsgCycleTime" BO_ 2566865024 50;
+BA_ "GenMsgCycleTime" BO_ 2566865280 100;
+BA_ "GenMsgCycleTime" BO_ 2566866304 100;
+
+BA_ "SPN" SG_ 2365522049 Request_Cmd_Ctrl_Md 520192;
+BA_ "SPN" SG_ 2365522049 Emergency 520193;
+BA_ "SPN" SG_ 2365522049 Control_Mode 520194;
+BA_ "SPN" SG_ 2365522049 Msg_Counter 520195;
+BA_ "SPN" SG_ 2365522049 Msg_Checksum 520196;
+BA_ "SPN" SG_ 2365523329 DrvMot_Mode 520197;
+BA_ "SPN" SG_ 2365523329 DrvMot_Gear 520198;
+BA_ "SPN" SG_ 2365523329 DrvMot_Throttle 520199;
+BA_ "SPN" SG_ 2365523329 DrvMot_Brake 520200;
+BA_ "SPN" SG_ 2365523329 DrvMot_Speed 520201;
+BA_ "SPN" SG_ 2365523329 Msg_Counter 520202;
+BA_ "SPN" SG_ 2365523329 Msg_Checksum 520203;
+BA_ "SPN" SG_ 2365523585 StrCtrl_Mode 520204;
+BA_ "SPN" SG_ 2365523585 Str_AngVel_En 520205;
+BA_ "SPN" SG_ 2365523585 Steering_Cmd 520206;
+BA_ "SPN" SG_ 2365523585 Msg_Counter 520207;
+BA_ "SPN" SG_ 2365523585 Msg_Checksum 520208;
+BA_ "SPN" SG_ 2566850433 DrvMot_Speed_Limit 520209;
+BA_ "SPN" SG_ 2566850433 Msg_Counter 520210;
+BA_ "SPN" SG_ 2566850433 Msg_Checksum 520211;
+BA_ "SPN" SG_ 2365524609 DrvMot1_Mode 520212;
+BA_ "SPN" SG_ 2365524609 DrvMot1_Gear 520213;
+BA_ "SPN" SG_ 2365524609 DrvMot2_Mode 520214;
+BA_ "SPN" SG_ 2365524609 DrvMot2_Gear 520215;
+BA_ "SPN" SG_ 2365524609 DrvMot1_Speed_Cmd 520216;
+BA_ "SPN" SG_ 2365524609 DrvMot2_Speed_Cmd 520217;
+BA_ "SPN" SG_ 2365524609 DrvMot1_Torque_Cmd 520218;
+BA_ "SPN" SG_ 2365524609 DrvMot2_Torque_Cmd 520219;
+BA_ "SPN" SG_ 2365524609 Msg_Counter 520220;
+BA_ "SPN" SG_ 2365524609 Msg_Checksum 520221;
+BA_ "SPN" SG_ 2365524865 DrvMot3_Mode 520222;
+BA_ "SPN" SG_ 2365524865 DrvMot3_Gear 520223;
+BA_ "SPN" SG_ 2365524865 DrvMot4_Mode 520224;
+BA_ "SPN" SG_ 2365524865 DrvMot4_Gear 520225;
+BA_ "SPN" SG_ 2365524865 DrvMot3_Speed_Cmd 520226;
+BA_ "SPN" SG_ 2365524865 DrvMot4_Speed_Cmd 520227;
+BA_ "SPN" SG_ 2365524865 DrvMot3_Torque_Cmd 520228;
+BA_ "SPN" SG_ 2365524865 DrvMot4_Torque_Cmd 520229;
+BA_ "SPN" SG_ 2365524865 Msg_Counter 520230;
+BA_ "SPN" SG_ 2365524865 Msg_Checksum 520231;
+BA_ "SPN" SG_ 2365526145 StrMot1_Target_Deg 520232;
+BA_ "SPN" SG_ 2365526145 StrMot1_AngVel 520233;
+BA_ "SPN" SG_ 2365526145 StrMot1_AngAcc 520234;
+BA_ "SPN" SG_ 2365526145 StrMot1_AngVel_En 520235;
+BA_ "SPN" SG_ 2365526145 StrMot1_Home_Req 520236;
+BA_ "SPN" SG_ 2365526145 StrMot1_Fault_Reset 520237;
+BA_ "SPN" SG_ 2365526145 Msg_Counter 520238;
+BA_ "SPN" SG_ 2365526145 Msg_Checksum 520239;
+BA_ "SPN" SG_ 2365526401 StrMot2_Target_Deg 520240;
+BA_ "SPN" SG_ 2365526401 StrMot2_AngVel 520241;
+BA_ "SPN" SG_ 2365526401 StrMot2_AngAcc 520242;
+BA_ "SPN" SG_ 2365526401 StrMot2_AngVel_En 520243;
+BA_ "SPN" SG_ 2365526401 StrMot2_Home_Req 520244;
+BA_ "SPN" SG_ 2365526401 StrMot2_Fault_Reset 520245;
+BA_ "SPN" SG_ 2365526401 Msg_Counter 520246;
+BA_ "SPN" SG_ 2365526401 Msg_Checksum 520247;
+BA_ "SPN" SG_ 2365526657 StrMot3_Target_Deg 520248;
+BA_ "SPN" SG_ 2365526657 StrMot3_AngVel 520249;
+BA_ "SPN" SG_ 2365526657 StrMot3_AngAcc 520250;
+BA_ "SPN" SG_ 2365526657 StrMot3_AngVel_En 520251;
+BA_ "SPN" SG_ 2365526657 StrMot3_Home_Req 520252;
+BA_ "SPN" SG_ 2365526657 StrMot3_Fault_Reset 520253;
+BA_ "SPN" SG_ 2365526657 Msg_Counter 520254;
+BA_ "SPN" SG_ 2365526657 Msg_Checksum 520255;
+BA_ "SPN" SG_ 2365526913 StrMot4_Target_Deg 520256;
+BA_ "SPN" SG_ 2365526913 StrMot4_AngVel 520257;
+BA_ "SPN" SG_ 2365526913 StrMot4_AngAcc 520258;
+BA_ "SPN" SG_ 2365526913 StrMot4_AngVel_En 520259;
+BA_ "SPN" SG_ 2365526913 StrMot4_Home_Req 520260;
+BA_ "SPN" SG_ 2365526913 StrMot4_Fault_Reset 520261;
+BA_ "SPN" SG_ 2365526913 Msg_Counter 520262;
+BA_ "SPN" SG_ 2365526913 Msg_Checksum 520263;
+BA_ "SPN" SG_ 2365534336 ControlUnit 520264;
+BA_ "SPN" SG_ 2365534336 Remote_Link 520265;
+BA_ "SPN" SG_ 2365534336 CmdCtrl_Request 520266;
+BA_ "SPN" SG_ 2365534336 Control_Mode 520267;
+BA_ "SPN" SG_ 2365534336 EMS_Vehicle 520268;
+BA_ "SPN" SG_ 2365534336 EMS_Remote 520269;
+BA_ "SPN" SG_ 2365534336 EMS_CmdCtrl 520270;
+BA_ "SPN" SG_ 2365534336 EMS_VCU 520271;
+BA_ "SPN" SG_ 2365534336 Alive_Counter 520272;
+BA_ "SPN" SG_ 2566861184 Remote_Comm_St 520273;
+BA_ "SPN" SG_ 2566861184 CmdCtrl_Comm_St 520274;
+BA_ "SPN" SG_ 2566861184 DrvMot1_Comm_St 520275;
+BA_ "SPN" SG_ 2566861184 DrvMot2_Comm_St 520276;
+BA_ "SPN" SG_ 2566861184 DrvMot3_Comm_St 520277;
+BA_ "SPN" SG_ 2566861184 DrvMot4_Comm_St 520278;
+BA_ "SPN" SG_ 2566861184 SteerMot1_Comm_St 520279;
+BA_ "SPN" SG_ 2566861184 SteerMot2_Comm_St 520280;
+BA_ "SPN" SG_ 2566861184 SteerMot3_Comm_St 520281;
+BA_ "SPN" SG_ 2566861184 SteerMot4_Comm_St 520282;
+BA_ "SPN" SG_ 2566861184 IMU_Comm_St 520283;
+BA_ "SPN" SG_ 2566861184 Battery_Comm_St 520284;
+BA_ "SPN" SG_ 2566861184 VCU_Error_Level 520285;
+BA_ "SPN" SG_ 2566861184 VCU_Error_Code 520286;
+BA_ "SPN" SG_ 2365535616 Drive_State 520287;
+BA_ "SPN" SG_ 2365535616 DrvMot_Mode 520288;
+BA_ "SPN" SG_ 2365535616 Vehicle_Gear 520289;
+BA_ "SPN" SG_ 2365535616 Throttle_Applied 520290;
+BA_ "SPN" SG_ 2365535616 Brake_Applied 520291;
+BA_ "SPN" SG_ 2365535616 Vehicle_Speed 520292;
+BA_ "SPN" SG_ 2365535872 StrCtrl_Mode 520293;
+BA_ "SPN" SG_ 2365535872 Steer_State 520294;
+BA_ "SPN" SG_ 2365535872 Str_AngVel_En 520295;
+BA_ "SPN" SG_ 2365535872 Steering_Applied 520296;
+BA_ "SPN" SG_ 2365535872 Steer_Deg 520297;
+BA_ "SPN" SG_ 2566863488 DrvMot1_Torque_Cmd 520298;
+BA_ "SPN" SG_ 2566863488 DrvMot2_Torque_Cmd 520299;
+BA_ "SPN" SG_ 2566863488 DrvMot3_Torque_Cmd 520300;
+BA_ "SPN" SG_ 2566863488 DrvMot4_Torque_Cmd 520301;
+BA_ "SPN" SG_ 2566863744 DrvMot1_RPM 520302;
+BA_ "SPN" SG_ 2566863744 DrvMot2_RPM 520303;
+BA_ "SPN" SG_ 2566863744 DrvMot3_RPM 520304;
+BA_ "SPN" SG_ 2566863744 DrvMot4_RPM 520305;
+BA_ "SPN" SG_ 2566864000 DrvMot1_Speed 520306;
+BA_ "SPN" SG_ 2566864000 DrvMot2_Speed 520307;
+BA_ "SPN" SG_ 2566864000 DrvMot3_Speed 520308;
+BA_ "SPN" SG_ 2566864000 DrvMot4_Speed 520309;
+BA_ "SPN" SG_ 2566864256 DrvMot1_Curr 520310;
+BA_ "SPN" SG_ 2566864256 DrvMot2_Curr 520311;
+BA_ "SPN" SG_ 2566864256 DrvMot3_Curr 520312;
+BA_ "SPN" SG_ 2566864256 DrvMot4_Curr 520313;
+BA_ "SPN" SG_ 2566865024 StrMot1_Deg 520314;
+BA_ "SPN" SG_ 2566865024 StrMot2_Deg 520315;
+BA_ "SPN" SG_ 2566865024 StrMot3_Deg 520316;
+BA_ "SPN" SG_ 2566865024 StrMot4_Deg 520317;
+BA_ "SPN" SG_ 2566865280 StrMot1_Home_Done 520318;
+BA_ "SPN" SG_ 2566865280 StrMot1_Pos_Mode 520319;
+BA_ "SPN" SG_ 2566865280 StrMot1_In_Target 520320;
+BA_ "SPN" SG_ 2566865280 StrMot1_Fault 520321;
+BA_ "SPN" SG_ 2566865280 StrMot2_Home_Done 520322;
+BA_ "SPN" SG_ 2566865280 StrMot2_Pos_Mode 520323;
+BA_ "SPN" SG_ 2566865280 StrMot2_In_Target 520324;
+BA_ "SPN" SG_ 2566865280 StrMot2_Fault 520325;
+BA_ "SPN" SG_ 2566865280 StrMot3_Home_Done 520326;
+BA_ "SPN" SG_ 2566865280 StrMot3_Pos_Mode 520327;
+BA_ "SPN" SG_ 2566865280 StrMot3_In_Target 520328;
+BA_ "SPN" SG_ 2566865280 StrMot3_Fault 520329;
+BA_ "SPN" SG_ 2566865280 StrMot4_Home_Done 520330;
+BA_ "SPN" SG_ 2566865280 StrMot4_Pos_Mode 520331;
+BA_ "SPN" SG_ 2566865280 StrMot4_In_Target 520332;
+BA_ "SPN" SG_ 2566865280 StrMot4_Fault 520333;
+BA_ "SPN" SG_ 2566866304 HV_BAT_SOC 520334;
+BA_ "SPN" SG_ 2566866304 HV_BAT_VOL 520335;
+BA_ "SPN" SG_ 2566866304 HV_BAT_CURR 520336;
+BA_ "SPN" SG_ 2566866304 LV_BAT_VOL 520337;
+
+VAL_ 2365522049 Request_Cmd_Ctrl_Md 0 "Release" 1 "Request" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365522049 Emergency 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365522049 Control_Mode 0 "Bulk" 1 "Individual" 2 "Error" 3 "Not_Available" ;
+
+VAL_ 2365523329 DrvMot_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365523329 DrvMot_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
+
+VAL_ 2365523585 StrCtrl_Mode 0 "Front" 1 "Rear" 2 "Crab" 3 "4Wheel_Counter" 4 "ZeroTurn_O" 5 "SelfParking_X" 14 "Error" 15 "Not_Available" ;
+VAL_ 2365523585 Str_AngVel_En 0 "Default_Limit" 1 "Release_Limit" 2 "Error" 3 "Not_Available" ;
+
+
+VAL_ 2365524609 DrvMot1_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365524609 DrvMot1_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
+VAL_ 2365524609 DrvMot2_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365524609 DrvMot2_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
+
+VAL_ 2365524865 DrvMot3_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365524865 DrvMot3_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
+VAL_ 2365524865 DrvMot4_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365524865 DrvMot4_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
+
+VAL_ 2365526145 StrMot1_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365526145 StrMot1_Home_Req 0 "Normal" 1 "Home_Req" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365526145 StrMot1_Fault_Reset 0 "Normal" 1 "Fault_Reset" 2 "Error" 3 "Not_Available" ;
+
+VAL_ 2365526401 StrMot2_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365526401 StrMot2_Home_Req 0 "Normal" 1 "Home_Req" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365526401 StrMot2_Fault_Reset 0 "Normal" 1 "Fault_Reset" 2 "Error" 3 "Not_Available" ;
+
+VAL_ 2365526657 StrMot3_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365526657 StrMot3_Home_Req 0 "Normal" 1 "Home_Req" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365526657 StrMot3_Fault_Reset 0 "Normal" 1 "Fault_Reset" 2 "Error" 3 "Not_Available" ;
+
+VAL_ 2365526913 StrMot4_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365526913 StrMot4_Home_Req 0 "Normal" 1 "Home_Req" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365526913 StrMot4_Fault_Reset 0 "Normal" 1 "Fault_Reset" 2 "Error" 3 "Not_Available" ;
+
+VAL_ 2365534336 ControlUnit 0 "None" 1 "Remote" 2 "CmdCtrl" 14 "Error" 15 "Not_Available" ;
+VAL_ 2365534336 Remote_Link 0 "No_Link" 1 "Link_OK" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365534336 CmdCtrl_Request 0 "None" 1 "Requesting" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365534336 Control_Mode 0 "Bulk" 1 "Individual" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365534336 EMS_Vehicle 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365534336 EMS_Remote 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365534336 EMS_CmdCtrl 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365534336 EMS_VCU 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
+
+VAL_ 2566861184 Remote_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 CmdCtrl_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 DrvMot1_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 DrvMot2_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 DrvMot3_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 DrvMot4_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 SteerMot1_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 SteerMot2_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 SteerMot3_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 SteerMot4_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 IMU_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 Battery_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566861184 VCU_Error_Level 0 "Alarm" 1 "Warning1" 2 "Warning2" 3 "Warning3" 4 "Emergency" 7 "Not_Available" ;
+
+VAL_ 2365535616 Drive_State 0 "NOT_READY" 1 "LOCK" 2 "READY" 3 "DRIVE" 4 "BRAKE" 5 "ROLLBACK" 6 "NEUTRAL" 7 "EMG" 8 "PARK" 9 "TRQ_LACK" 14 "Error" 15 "Not_Available" ;
+VAL_ 2365535616 DrvMot_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365535616 Vehicle_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
+
+VAL_ 2365535872 StrCtrl_Mode 0 "Front" 1 "Rear" 2 "Crab" 3 "4Wheel_Counter" 4 "ZeroTurn_O" 5 "SelfParking_X" 14 "Error" 15 "Not_Available" ;
+VAL_ 2365535872 Steer_State 0 "Aligned" 1 "Moving" 2 "ModeChangeWait" 14 "Error" 15 "Not_Available" ;
+VAL_ 2365535872 Str_AngVel_En 0 "Default_Limit" 1 "Release_Limit" 2 "Error" 3 "Not_Available" ;
+
+
+
+
+
+
+VAL_ 2566865280 StrMot1_Home_Done 0 "Not_Done" 1 "Done" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot1_Pos_Mode 0 "Off" 1 "Pos_Mode" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot1_In_Target 0 "Moving" 1 "In_Target" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot1_Fault 0 "Normal" 1 "Fault" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot2_Home_Done 0 "Not_Done" 1 "Done" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot2_Pos_Mode 0 "Off" 1 "Pos_Mode" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot2_In_Target 0 "Moving" 1 "In_Target" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot2_Fault 0 "Normal" 1 "Fault" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot3_Home_Done 0 "Not_Done" 1 "Done" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot3_Pos_Mode 0 "Off" 1 "Pos_Mode" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot3_In_Target 0 "Moving" 1 "In_Target" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot3_Fault 0 "Normal" 1 "Fault" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot4_Home_Done 0 "Not_Done" 1 "Done" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot4_Pos_Mode 0 "Off" 1 "Pos_Mode" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot4_In_Target 0 "Moving" 1 "In_Target" 2 "Error" 3 "Not_Available" ;
+VAL_ 2566865280 StrMot4_Fault 0 "Normal" 1 "Fault" 2 "Error" 3 "Not_Available" ;
+
+
