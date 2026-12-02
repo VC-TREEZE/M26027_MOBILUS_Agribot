@@ -66,4 +66,5 @@ desktop.ini
 # ===== Logs =====
 *.log
 
-# ===== Reference code : artifacts/refs/20261119_참고코드 로 이동 (artifacts/ 로 제외) =====
+# ===== Reference code (개발 참고용, 로컬에만 두고 끝나면 삭제) =====
+/참고코드/

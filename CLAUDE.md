@@ -27,7 +27,8 @@ Co-Authored-By: ...
 
 ## 3. 파일 보관 (VC 공통 2·4·6절)
 
-- Git에 넣지 않는 자료(참고 코드, 수신 원본, 로그, 10MB 초과 파일)는 `artifacts/` 아래에 두고 Drive `github_gdrive/M26027_MOBILUS_Agribot/artifacts/`에 같은 경로로 올린다. 목록은 `Doc/artifacts.md`.
+- 리포 최상위 `참고코드/`는 개발 참고용으로 로컬에만 둔다(Git·Drive 제외, 개발이 끝나면 삭제).
+- Git에 넣지 않는 보관 자료(수신 원본, 로그, 10MB 초과 파일)는 `artifacts/` 아래에 두고 Drive `github_gdrive/M26027_MOBILUS_Agribot/artifacts/`에 같은 경로로 올린다. 목록은 `Doc/artifacts.md`.
 - 올리기: `..\vc-guidelines\scripts\gdrive-sync.ps1 push` (파일 500개 이상 폴더는 `<폴더>.dirpack.tar`로 묶어 먼저 올림).
 - 이 PC는 `github_gdrive`가 공유 바로가기라 `-DriveRoot 'G:\.shortcut-targets-by-id\1zY_iOk3TznYVa-JcelK5fBZ90DWdfJYW\github_gdrive'`를 붙인다.
 - 관리 기록은 `Doc/` 아래(`issues.md`, `decisions.md`, `artifacts.md`, `worklogs/`, `revisions/`).

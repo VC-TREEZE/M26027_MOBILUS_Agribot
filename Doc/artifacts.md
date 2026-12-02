@@ -16,4 +16,4 @@
 
 | 경로 (`artifacts/` 아래) | 날짜 | 크기 | 내용 | 쓰는 곳 (문서·코드) |
 | --- | --- | --- | --- | --- |
-| `refs/20261119_참고코드/` | 2026-11-19 | 386 MB (Drive: 파일 216개 29 MB + `.dirpack.tar` 2개 354 MB) | 참고 과제 코드(M26016 ECU_CTRL·VCU, M26021), 참고 문서, J1939 DBC V0.3 생성 코드. 상세는 폴더 `README.md` | `FW/.../tz_can/MOBILUS_CMD`, `FW/.../tz_can/MOBILUS_MON` |
+|  | YYYY-MM-DD |  |  |  |
