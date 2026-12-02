@@ -60,10 +60,6 @@ void Error_Handler(void);
 #define EXT_RCV_6_Pin GPIO_PIN_13
 #define EXT_RCV_6_GPIO_Port GPIOC
 #define EXT_RCV_6_EXTI_IRQn EXTI15_10_IRQn
-#define DIO_SP_1_Pin GPIO_PIN_0
-#define DIO_SP_1_GPIO_Port GPIOC
-#define DIO_SP_2_Pin GPIO_PIN_1
-#define DIO_SP_2_GPIO_Port GPIOC
 #define DIO_SP_3_Pin GPIO_PIN_2
 #define DIO_SP_3_GPIO_Port GPIOC
 #define DIO_SP_4_Pin GPIO_PIN_3

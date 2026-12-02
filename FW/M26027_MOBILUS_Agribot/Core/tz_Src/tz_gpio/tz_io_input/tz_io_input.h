@@ -100,8 +100,8 @@
 #define	GPIO_PORT_IO_IN_19		EXT_RCV_4_GPIO_Port
 #define	GPIO_PORT_IO_IN_20		EXT_RCV_5_GPIO_Port
 #define	GPIO_PORT_IO_IN_21		EXT_RCV_6_GPIO_Port
-#define	GPIO_PORT_IO_IN_22		DIO_SP_1_GPIO_Port
-#define	GPIO_PORT_IO_IN_23		DIO_SP_2_GPIO_Port
+#define	GPIO_PORT_IO_IN_22		0x00				// PC0 : LPUART1_RX (CRSF) 로 사용 -> 입력 미사용
+#define	GPIO_PORT_IO_IN_23		0x00				// PC1 : LPUART1_TX (CRSF) 로 사용 -> 입력 미사용
 #define	GPIO_PORT_IO_IN_24		DIO_SP_3_GPIO_Port
 #define	GPIO_PORT_IO_IN_25		DIO_SP_4_GPIO_Port
 #define	GPIO_PORT_IO_IN_26		DIO_SP_5_GPIO_Port
@@ -131,8 +131,8 @@
 #define	PIN_IO_IN_19		EXT_RCV_4_Pin
 #define	PIN_IO_IN_20		EXT_RCV_5_Pin
 #define	PIN_IO_IN_21		EXT_RCV_6_Pin
-#define	PIN_IO_IN_22		DIO_SP_1_Pin
-#define	PIN_IO_IN_23		DIO_SP_2_Pin
+#define	PIN_IO_IN_22		0x00
+#define	PIN_IO_IN_23		0x00
 #define	PIN_IO_IN_24		DIO_SP_3_Pin
 #define	PIN_IO_IN_25		DIO_SP_4_Pin
 #define	PIN_IO_IN_26		DIO_SP_5_Pin
