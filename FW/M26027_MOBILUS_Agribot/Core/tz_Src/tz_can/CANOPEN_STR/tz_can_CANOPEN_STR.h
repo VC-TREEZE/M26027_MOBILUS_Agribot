@@ -12,7 +12,7 @@
  * 조향 모터 드라이버 CANopen 공통 정의 (4채널 공용)
  *  - 드라이버 : AKELC AQMD6008NS-TBE (CiA301 제한 지원, CiA402 미지원)
  *  - 근거     : 20261113_M26027_조향모터_CAN통신정리.docx
- *  - 통신     : CAN1, 500kbps, 11bit 표준 ID
+ *  - 통신     : CAN2(전륜 FL/FR) / CAN3(후륜 RL/RR), 500kbps, 11bit 표준 ID
  *  - 제어     : RPDO1(모드/지령값/위치기준/목표위치), RPDO2(가속/감속/최대속도)
  *               TPDO1(위치/회전속도), TPDO2(전류/위치완료/스톨/고장/리밋/모드/오류)
  */
@@ -28,10 +28,15 @@
 
 
 /* ---------------------------------------------------------------------------
- * CAN 채널 : CAN1
+ * CAN 채널 : 축별 분리 (전륜 FL/FR = CAN2, 후륜 RL/RR = CAN3)
+ *  - 같은 축의 구동(Node 5~8)과 버스 공유 -> 송신 전 Tx FIFO 여유 확인
+ *  - 송신 함수는 node 로 버스를 고른다 (호출 측 변경 없음)
  * ------------------------------------------------------------------------- */
-#define CANOPEN_STR_CAN_HANDLE			hfdcan1
-#define CANOPEN_STR_CAN_WRITE(ID, LEN, DT)	TXCAN1(ID, LEN, DT)
+#define CANOPEN_STR_FRONT_CAN_HANDLE		hfdcan2
+#define CANOPEN_STR_FRONT_CAN_WRITE(ID, LEN, DT)	TXCAN2(ID, LEN, DT)
+#define CANOPEN_STR_REAR_CAN_HANDLE			hfdcan3
+#define CANOPEN_STR_REAR_CAN_WRITE(ID, LEN, DT)	TXCAN3(ID, LEN, DT)
+#define CANOPEN_STR_IS_FRONT(node)			(((node) == CANOPEN_STR_FL) || ((node) == CANOPEN_STR_FR))
 
 
 /* ---------------------------------------------------------------------------
@@ -278,7 +283,7 @@ void RXCAN_CANOPEN_STR_RR(FDCAN_RxHeaderTypeDef *head, uint8_t *receive);
 /* ---------------------------------------------------------------------------
  * 송신 공통 함수 (TX FIFO 여유 없으면 false -> 호출 측에서 다음 루프 재시도)
  * ------------------------------------------------------------------------- */
-uint8_t CANOPEN_STR_Tx_Ready(void);
+uint8_t CANOPEN_STR_Tx_Ready(uint8_t node);
 uint8_t CANOPEN_STR_NMT_Write(uint8_t node, uint8_t nmt_cmd);
 uint8_t CANOPEN_STR_SDO_Write(uint8_t node, const un_STR_SDO *cmd);
 uint8_t CANOPEN_STR_RPDO1_Write(uint8_t node, const un_STR_RPDO1 *pdo);

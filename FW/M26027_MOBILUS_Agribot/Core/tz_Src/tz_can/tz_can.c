@@ -68,6 +68,22 @@ void FDCAN_Filter_FIFO0_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *s
 		Error_Handler();
 	}
 }
+// 확장 ID(29-bit) 필터 추가 : FDCAN_Filter_FIFOx_Init(Start) 보다 먼저 호출
+//  - 필터 수는 MX_FDCANx_Init 의 ExtFiltersNbr 이내 (ft_idx 0 부터)
+void FDCAN_Filter_EXT_FIFO0_Add(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *sFtCfg, uint32_t ft_idx, uint32_t ft_ty, uint32_t ft1, uint32_t ft2)
+{
+	sFtCfg->IdType = FDCAN_EXTENDED_ID;
+	sFtCfg->FilterIndex = ft_idx;
+	sFtCfg->FilterType = ft_ty;
+	sFtCfg->FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
+	sFtCfg->FilterID1 = ft1;
+	sFtCfg->FilterID2 = ft2;
+
+	if(HAL_FDCAN_ConfigFilter(hfdcan, sFtCfg) != HAL_OK)
+	{
+		Error_Handler();
+	}
+}
 void FDCAN_Filter_FIFO1_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *sFtCfg, uint32_t ft_idx, uint32_t ft_ty, uint32_t ft1, uint32_t ft2)
 {
 	//Can_filter
@@ -199,6 +215,22 @@ uint8_t TXCAN1(uint32_t ID, uint32_t size, uint8_t *send)
 	}
 	return (result == HAL_OK ? true : false);
 }
+// CAN1 확장 ID(29-bit) 송신 : J1939 모니터링 (헤더 복사본 사용 -> TXCAN1 표준 ID 헤더는 그대로)
+uint8_t TXCAN1_EXT(uint32_t ID, uint32_t size, uint8_t *send)
+{
+	if (CAN_Recovery_CanTransmit(&hfdcan1) == 0U) { return false; }
+	HAL_StatusTypeDef result;
+	FDCAN_TxHeaderTypeDef head = Can_Tx_Header_can1;
+	head.IdType = FDCAN_EXTENDED_ID;
+	head.Identifier = ID & 0x1FFFFFFFUL;
+	head.DataLength = size;
+	result = HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &head, send);
+	if(result != HAL_OK)
+	{
+		CanErrorCheck(&hfdcan1, &_txcan1_err_count);
+	}
+	return (result == HAL_OK ? true : false);
+}
 uint8_t TXCAN2(uint32_t ID, uint32_t size, uint8_t *send)
 {
 	if (CAN_Recovery_CanTransmit(&hfdcan2) == 0U) { return false; }
@@ -231,26 +263,34 @@ uint8_t TXCAN3(uint32_t ID, uint32_t size, uint8_t *send)
 }
 
 void RXCAN1(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
-{	/* Function Description : Rx CAN Data (CAN1) */
-	// 조향 모터 CANopen (Node 1~4)
-	RXCAN_CANOPEN_STR_FL(head, receive);
-	RXCAN_CANOPEN_STR_FR(head, receive);
-	RXCAN_CANOPEN_STR_RL(head, receive);
-	RXCAN_CANOPEN_STR_RR(head, receive);
-	// 구동 모터 CANopen (Node 5~8)
-	RXCAN_CANOPEN_DRV_FL(head, receive);
-	RXCAN_CANOPEN_DRV_FR(head, receive);
-	RXCAN_CANOPEN_DRV_RL(head, receive);
-	RXCAN_CANOPEN_DRV_RR(head, receive);
-	// [UART_CMD 데모] 시험 명령 0x010 (검증 후 삭제)
-	RXCAN_UART_CMD(head, receive);
+{	/* Function Description : Rx CAN Data (CAN1) : 모니터링 / 유저 명령 */
+	// [USER_CMD 데모] 시험 명령 0x010 (검증 후 삭제)
+	RXCAN_USER_CMD(head, receive);
+
+	// 유저 명령 J1939 (확장 ID, SA 0x81)
+	RXCAN_MOBILUS_CMD(head, receive);
 }
 void RXCAN2(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
-{	/* Function Description : Rx CAN Data (CAN2) */
+{	/* Function Description : Rx CAN Data (CAN2) : 전륜 */
+	// 조향 모터 CANopen (Node 1, 2)
+	RXCAN_CANOPEN_STR_FL(head, receive);
+	RXCAN_CANOPEN_STR_FR(head, receive);
+	// 구동 모터 CANopen (Node 5, 6)
+	RXCAN_CANOPEN_DRV_FL(head, receive);
+	RXCAN_CANOPEN_DRV_FR(head, receive);
+	// 배터리 : 추후 추가
+
 	RXCAN_W7_EPB_FRONT(head, receive);
 }
 void RXCAN3(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
-{	/* Function Description : Rx CAN Data (CAN3) */	
+{	/* Function Description : Rx CAN Data (CAN3) : 후륜 */
+	// 조향 모터 CANopen (Node 3, 4)
+	RXCAN_CANOPEN_STR_RL(head, receive);
+	RXCAN_CANOPEN_STR_RR(head, receive);
+	// 구동 모터 CANopen (Node 7, 8)
+	RXCAN_CANOPEN_DRV_RL(head, receive);
+	RXCAN_CANOPEN_DRV_RR(head, receive);
+
 	RXCAN_W7_EPB_REAR(head, receive);
 }
 

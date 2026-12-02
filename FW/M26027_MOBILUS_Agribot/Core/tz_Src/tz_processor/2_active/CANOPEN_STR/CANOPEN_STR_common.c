@@ -1,6 +1,6 @@
 /*
  * ============================================================================================
- *  CANOPEN_STR : 조향 모터 CANopen 제어 (CAN1, AKELC AQMD6008NS-TBE)
+ *  CANOPEN_STR : 조향 모터 CANopen 제어 (CAN2 전륜 / CAN3 후륜, AKELC AQMD6008NS-TBE)
  * ============================================================================================
  *  - 채널     : XX = FL / FR / RL / RR  (Node ID 1 / 2 / 3 / 4)
  *  - 아래 함수/변수 이름의 XX를 채널명으로 바꿔서 사용한다.
@@ -19,19 +19,19 @@
  *      .IS_SET_MOT_INIT  uint8_t   Init 완료
  *      .IS_HOMED         uint8_t   원점(SQ2) 완료 (통신 재초기화 시 false -> 원점 재실행 필요)
  *      .IS_HOME_ACTIVE   uint8_t   원점 동작 중
- *      .mot_mode_comm    uint8_t   요청 모드  STR_MOT_MODE_NONE / POSITION / VELOCITY / TORQUE / HOME / STOP
+ *      .mot_mode_comm    uint8_t   요청 모드  STR_MOT_MODE_NONE / POSITION / VELOCITY / TORQUE / HOME / STROKE / STOP
  *      .mot_state        uint8_t   STR_MOT_STATE_IDLE / START / OPERATION / ERROR
  *      .err_code         uint8_t   STR_MOT_ERR_* (마지막 에러)
  *      .sdo_err_index    uint16_t  마지막 SDO 실패 객체
  *      .sdo_err_sub      uint8_t
  *      .sdo_err_abort    uint32_t  Abort 중단코드 (0x06040041 : PDO 매핑 불가)
- *      .stroke           uint32_t  전체 스트로크 count (Init에서 읽음, 0 = 미확인)
+ *      .stroke           uint32_t  전체 스트로크 count (Init / 스트로크 측정에서 읽음, 0 = 미확인)
  *
  * --------------------------------------------------------------------------------------------
  *  2. 모드 변경 + 지령값 (반환 uint8_t : true = 접수, false = 거부)
  *     - 모드 함수를 호출하면 RPDO1 한 프레임으로 모드와 지령값이 함께 전송된다. (별도 모드 전환 불필요)
  *     - 주기 호출 가능 : 값이 바뀌면 송신(최소 10ms), 같은 값은 100ms 이후 호출 시 재송신
- *     - 원점 동작 중에는 Stop / Home 만 접수
+ *     - 원점 / 스트로크 측정 중에는 Stop / Home / Stroke 만 접수
  *     - ※ 서로 다른 모드 명령을 동시에(같은 루프/번갈아) 넣지 말 것 : 마지막 명령만 적용되며
  *          번갈아 들어오면 모드 전환이 반복된다.
  * --------------------------------------------------------------------------------------------
@@ -59,6 +59,14 @@
  *
  *  Ctrl_Home_CANOPEN_STR_XX(void)
  *      원점 (SQ2 리셋, 원점 = SQ2 끝 = 위치 0) -> 완료 시 IS_HOMED = true
+ *
+ *  Ctrl_Stroke_CANOPEN_STR_XX(void)
+ *      스트로크 측정 (모드 STR_MOT_MODE_STROKE, 좌/우 리미트 왕복)
+ *      정지 -> 0x40CF = 4 (드라이버 측정) -> 0x40CF = 0 + 속도 0 대기 -> 0x40C2 읽기 -> .stroke 갱신
+ *      -> 원점 모드로 자동 전환 -> 완료 시 IS_HOMED = true
+ *      - 측정값은 드라이버 0x40C2 에 저장되어 다음 부팅 Init 에서도 읽힌다.
+ *      - 실패 : err_code = STR_MOT_ERR_STROKE_SDO / STROKE_TIMEOUT(CANOPEN_STR_STROKE_TIMEOUT_MS) / STROKE_INVALID
+ *      - 정지 명령 시 측정 취소 (0x40CF = 1)
  *
  * --------------------------------------------------------------------------------------------
  *  3. 제한값 (반환 없음, Init 전 설정 가능 / 통신 재초기화 시에도 유지)
@@ -197,7 +205,7 @@ float Str_Position_To_Angle(uint32_t stroke, int32_t center_ofs, int8_t dir, int
 }
 
 
-// CAN1 Tx FIFO(3개)를 4채널이 공유하므로 매 루프 시작 채널을 바꿔 특정 채널의 송신 지연을 막는다.
+// 축별 버스(CAN2/CAN3) Tx FIFO(3개)를 같은 축의 조향 2채널 + 구동 2채널이 공유하므로 매 루프 시작 채널을 바꿔 특정 채널의 송신 지연을 막는다.
 static uint8_t _start_ch_CANOPEN_STR = 0;
 void Processor_Active_CANOPEN_STR(void)
 {

@@ -60,6 +60,7 @@ void Reset_Active_CANOPEN_STR_FR(void)
 	Reset_Velocity_State_CANOPEN_STR_FR();
 	Reset_Torque_State_CANOPEN_STR_FR();
 	Reset_Home_State_CANOPEN_STR_FR();
+	Reset_Stroke_State_CANOPEN_STR_FR();
 	Reset_Stop_State_CANOPEN_STR_FR();
 
 	Set_Wait_Time_Active_CANOPEN_STR_FR(CANOPEN_STR_INIT_DELAY_MS);
@@ -326,6 +327,7 @@ void Processor_Active_CANOPEN_STR_FR(void)
 		case STR_MOT_MODE_VELOCITY:	Proc_Velocity_CANOPEN_STR_FR();	break;
 		case STR_MOT_MODE_TORQUE:	Proc_Torque_CANOPEN_STR_FR();	break;
 		case STR_MOT_MODE_HOME:		Proc_Home_CANOPEN_STR_FR();		break;
+		case STR_MOT_MODE_STROKE:	Proc_Stroke_CANOPEN_STR_FR();	break;
 		case STR_MOT_MODE_STOP:		Proc_Stop_CANOPEN_STR_FR();		break;
 		default:
 			{
@@ -350,15 +352,15 @@ uint8_t IS_Busy_CANOPEN_STR_FR(void)
 	return ((st == STR_MOT_STATE_START) || (st == STR_MOT_STATE_OPERATION)) ? true : false;
 }
 
-// 원점 동작 중에는 정지/원점 명령만 받는다.
+// 원점 / 스트로크 측정 중에는 정지 / 원점 / 스트로크 명령만 받는다.
 static uint8_t Cmd_Accept_CANOPEN_STR_FR(uint8_t mode)
 {
 	pst_CANOPEN_STR_PROC p = &CANOPEN_STR_FR_PROC_DATA;
 
 	if(IS_Ready_CANOPEN_STR_FR() != true)	{return false;}
 
-	if((p->mot_mode_comm == STR_MOT_MODE_HOME) && (p->IS_SET_COMM == true) &&
-	   (mode != STR_MOT_MODE_STOP) && (mode != STR_MOT_MODE_HOME))
+	if(((p->mot_mode_comm == STR_MOT_MODE_HOME) || (p->mot_mode_comm == STR_MOT_MODE_STROKE)) && (p->IS_SET_COMM == true) &&
+	   (mode != STR_MOT_MODE_STOP) && (mode != STR_MOT_MODE_HOME) && (mode != STR_MOT_MODE_STROKE))
 	{
 		return false;
 	}
@@ -437,6 +439,18 @@ uint8_t Ctrl_Home_CANOPEN_STR_FR(void)
 	CANOPEN_STR_FR_PROC_DATA.test_step = STEP0;
 	CANOPEN_STR_FR_PROC_DATA.retry = 0;
 	Cmd_Start_CANOPEN_STR_FR(STR_MOT_MODE_HOME);
+	return true;
+}
+
+// 스트로크 측정 (0x40CF = 4 -> 0x40C2 읽기 -> stroke 갱신) -> 원점(SQ2) 모드로 이어서 진행
+//  완료 시 IS_HOMED = true (mot_mode_comm = HOME), 실패 시 err_code = STR_MOT_ERR_STROKE_*
+uint8_t Ctrl_Stroke_CANOPEN_STR_FR(void)
+{
+	if(Cmd_Accept_CANOPEN_STR_FR(STR_MOT_MODE_STROKE) != true)	{return false;}
+
+	CANOPEN_STR_FR_PROC_DATA.test_step = STEP0;
+	CANOPEN_STR_FR_PROC_DATA.retry = 0;
+	Cmd_Start_CANOPEN_STR_FR(STR_MOT_MODE_STROKE);
 	return true;
 }
 

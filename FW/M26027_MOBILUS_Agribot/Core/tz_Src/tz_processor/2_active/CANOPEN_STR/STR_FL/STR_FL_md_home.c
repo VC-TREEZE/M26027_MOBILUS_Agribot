@@ -30,13 +30,15 @@ static void Home_Fail_CANOPEN_STR_FL(uint8_t err, const un_STR_SDO *req, uint8_t
 }
 
 // 원점 완료 판정 (매뉴얼 미명시, docx 5.1 후보 조건 - 실차 확인 후 조정)
-//  0x40CF 읽기 = 0 + 회전속도 0 + |위치| <= CANOPEN_STR_HOME_POS_TOL
+//  0x40CF 읽기 = 0 + 회전속도 0 + (SQ2 눌림 또는 |위치| <= CANOPEN_STR_HOME_POS_TOL)
+//  SQ2 감지 순간 위치 0 리셋 후 감속 정지 -> 정지 위치가 0을 지나침 (FL 실측 -205)
 static uint8_t IS_Home_Done_CANOPEN_STR_FL(uint16_t reset_reg)
 {
 	int32_t pos = CANOPEN_STR_FL_PARSING_DATA.tpdo1.CMD.position;
 
 	if(reset_reg != 0)									{return false;}
 	if(CANOPEN_STR_FL_PARSING_DATA.tpdo1.CMD.speed_rpm != 0)			{return false;}
+	if((CANOPEN_STR_FL_PARSING_DATA.tpdo2.CMD.limit & CANOPEN_STR_LIMIT_SQ2_BIT) == 0U)	{return true;}		// SQ2 눌림 (Low)
 	if((pos > CANOPEN_STR_HOME_POS_TOL) || (pos < -CANOPEN_STR_HOME_POS_TOL))	{return false;}
 	return true;
 }

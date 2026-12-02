@@ -45,6 +45,7 @@ typedef struct tag_CanReceiveData {
 extern st_CanReceiveData can_rx;
 
 uint8_t TXCAN1(uint32_t ID, uint32_t size, uint8_t *send);
+uint8_t TXCAN1_EXT(uint32_t ID, uint32_t size, uint8_t *send);	// CAN1 확장 ID (J1939)
 uint8_t TXCAN2(uint32_t ID, uint32_t size, uint8_t *send);
 uint8_t TXCAN3(uint32_t ID, uint32_t size, uint8_t *send);
 
@@ -54,6 +55,7 @@ void RXCAN3(FDCAN_RxHeaderTypeDef *head, uint8_t *receive);
 
 
 void FDCAN_Filter_FIFO0_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *sFtCfg, uint32_t ft_idx, uint32_t ft_ty, uint32_t ft_min, uint32_t ft_max);
+void FDCAN_Filter_EXT_FIFO0_Add(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *sFtCfg, uint32_t ft_idx, uint32_t ft_ty, uint32_t ft1, uint32_t ft2);
 void FDCAN_Filter_FIFO1_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *sFtCfg, uint32_t ft_idx, uint32_t ft_ty, uint32_t ft_min, uint32_t ft_max);
 
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs);
@@ -76,7 +78,9 @@ void CanErrorCheck(FDCAN_HandleTypeDef *hfdcan, uint8_t *error_count);
 #include "tz_can_W7_EPB/tz_can_W7_EPB.h"
 #include "CANOPEN_STR/tz_can_CANOPEN_STR.h"
 #include "CANOPEN_DRV/tz_can_CANOPEN_DRV.h"
-#include "UART_CMD/tz_can_UART_CMD.h"			// [UART_CMD 데모] 검증 후 삭제
+#include "USER_CMD/tz_can_USER_CMD.h"			// [USER_CMD 데모] 검증 후 삭제
+#include "MOBILUS_CMD/tz_can_MOBILUS_CMD.h"		// J1939 명령제어 -> VCU (수신)
+#include "MOBILUS_MON/tz_can_MOBILUS_MON.h"		// J1939 VCU -> 모니터링 (송신)
 
 
 #include "tz_can_recovery.h"

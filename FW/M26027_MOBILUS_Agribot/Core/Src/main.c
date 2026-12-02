@@ -142,9 +142,10 @@ int main(void)
 	initialize_switch_key();
 	isr_io_output_initialize();
 
-	FDCAN_Filter_FIFO0_Init(&hfdcan1, &can1_filter, 0, FDCAN_FILTER_RANGE, 0x010, 0x7FF);	// [UART_CMD 데모] 0x010 수신 (삭제 시 0x100 복원)
-	FDCAN_Filter_FIFO0_Init(&hfdcan2, &can2_filter, 0, FDCAN_FILTER_RANGE, 0x100, 0x7FF);
-	FDCAN_Filter_FIFO0_Init(&hfdcan3, &can3_filter, 0, FDCAN_FILTER_RANGE, 0x100, 0x7FF);
+	FDCAN_Filter_EXT_FIFO0_Add(&hfdcan1, &can1_filter, 0, FDCAN_FILTER_MASK, 0x00FF0081, 0x00FF00FF);	// J1939 유저 명령 : PF 0xFF, SA 0x81
+	FDCAN_Filter_FIFO0_Init(&hfdcan1, &can1_filter, 0, FDCAN_FILTER_RANGE, 0x000, 0x7FF);	// [USER_CMD 데모] 0x010 수신 (삭제 시 0x100 복원)
+	FDCAN_Filter_FIFO0_Init(&hfdcan2, &can2_filter, 0, FDCAN_FILTER_RANGE, 0x000, 0x7FF);
+	FDCAN_Filter_FIFO0_Init(&hfdcan3, &can3_filter, 0, FDCAN_FILTER_RANGE, 0x000, 0x7FF);
 	FDCAN1_Classic_Header_Init();
 	FDCAN2_Classic_Header_Init();
 	FDCAN3_Classic_Header_Init();
@@ -253,7 +254,7 @@ static void MX_FDCAN1_Init(void)
   hfdcan1.Init.DataTimeSeg1 = 1;
   hfdcan1.Init.DataTimeSeg2 = 1;
   hfdcan1.Init.StdFiltersNbr = 1;
-  hfdcan1.Init.ExtFiltersNbr = 0;
+  hfdcan1.Init.ExtFiltersNbr = 1;
   hfdcan1.Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
   if (HAL_FDCAN_Init(&hfdcan1) != HAL_OK)
   {

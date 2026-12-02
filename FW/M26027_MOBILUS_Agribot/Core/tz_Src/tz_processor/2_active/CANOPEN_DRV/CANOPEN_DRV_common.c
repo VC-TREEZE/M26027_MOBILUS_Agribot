@@ -1,6 +1,6 @@
 /*
  * ============================================================================================
- *  CANOPEN_DRV : 구동 모터 CANopen 제어 (CAN1, AKELC AQMD6030BLS-E2, Node 5~8)
+ *  CANOPEN_DRV : 구동 모터 CANopen 제어 (CAN2 전륜 / CAN3 후륜, AKELC AQMD6030BLS-E2, Node 5~8)
  * ============================================================================================
  *  - 채널     : XX = FL / FR / RL / RR  (Node ID 5 / 6 / 7 / 8)
  *  - 아래 함수/변수 이름의 XX를 채널명으로 바꿔서 사용한다.
@@ -174,7 +174,7 @@ void Initialize_Active_CANOPEN_DRV(void)
 }
 
 
-// CAN1 Tx FIFO(3개)를 조향 4채널 + 구동 4채널이 공유하므로 매 루프 시작 채널을 바꿔 특정 채널의 송신 지연을 막는다.
+// 축별 버스(CAN2/CAN3) Tx FIFO(3개)를 같은 축의 조향 2채널 + 구동 2채널이 공유하므로 매 루프 시작 채널을 바꿔 특정 채널의 송신 지연을 막는다.
 static uint8_t _start_ch_CANOPEN_DRV = 0;
 void Processor_Active_CANOPEN_DRV(void)
 {

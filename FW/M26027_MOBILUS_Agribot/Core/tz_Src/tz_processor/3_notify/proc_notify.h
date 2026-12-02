@@ -9,5 +9,6 @@ void Notify_Communication_Data(void);
 
 
 #include "w7_epb/proc_notify_w7_epb.h"
+#include "MOBILUS_MON/proc_notify_MOBILUS_MON.h"
 
 #endif // __PROC_NOTIFY_H_

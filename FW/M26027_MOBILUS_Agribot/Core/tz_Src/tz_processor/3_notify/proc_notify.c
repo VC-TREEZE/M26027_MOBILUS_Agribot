@@ -4,7 +4,7 @@
 
 void Notify_Data_Initialize(void)
 {
-
+	Initialize_Notify_MOBILUS_MON();
 }
 
 uint32_t _time_tick_notify = 0;
@@ -40,6 +40,12 @@ void Notify_Communication_Data(void)
 		//Data Send Error//
 	}
 	if(true != Notify_Data_W7_EPB_REAR())
+	{
+		//Data Send Error//
+	}
+
+	// CAN1 - MOBILUS_MON (J1939 VCU -> 모니터링)
+	if(true != Notify_Data_MOBILUS_MON())
 	{
 		//Data Send Error//
 	}

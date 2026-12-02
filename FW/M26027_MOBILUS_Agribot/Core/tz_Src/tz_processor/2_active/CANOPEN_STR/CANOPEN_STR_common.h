@@ -18,6 +18,7 @@
 #define STR_MOT_MODE_VELOCITY			0x03
 #define STR_MOT_MODE_TORQUE				0x04
 #define STR_MOT_MODE_HOME				0x06
+#define STR_MOT_MODE_STROKE				0x07		// 스트로크 측정 (SQ1/SQ2 왕복) -> 원점
 #define STR_MOT_MODE_STOP				0x10
 
 // 명령 상태 (mot_state)
@@ -35,6 +36,9 @@
 #define STR_MOT_ERR_HOME_SDO			5		// 원점 SDO 실패
 #define STR_MOT_ERR_HOME_TIMEOUT		6		// 원점 완료 시간 초과
 #define STR_MOT_ERR_LIMIT_SDO			7		// 전류 제한 SDO 실패
+#define STR_MOT_ERR_STROKE_SDO			8		// 스트로크 측정 SDO 실패 (0x40CF / 0x40C2)
+#define STR_MOT_ERR_STROKE_TIMEOUT		9		// 스트로크 측정 시간 초과
+#define STR_MOT_ERR_STROKE_INVALID		10		// 측정 후 0x40C2 = 0
 
 // SDO 사용 주체 (채널당 SDO 1건만 진행)
 #define STR_SDO_OWNER_NONE				0
@@ -60,6 +64,7 @@
 #define CANOPEN_STR_HOME_POLL_MS		(100U)		// 원점 상태 조회 주기
 #define CANOPEN_STR_HOME_MIN_MS			(500U)		// 원점 시작 후 완료 판정 최소 시간
 #define CANOPEN_STR_HOME_TIMEOUT_MS		(30000U)	// 원점 시간 초과 (1체배 기준 전 행정 약 9.6s)
+#define CANOPEN_STR_STROKE_TIMEOUT_MS	(90000U)	// 스트로크 측정 시간 초과 (원점 속도 전 행정 약 16.4s FL 실측, 왕복 + 여유)
 
 // ※ 사용자 입력 속도 매크로는 조향 각속도 deg/s, 각가감속도 deg/s^2.
 //    모터 RPM 변환은 Str_Dps_To_Rpm / Str_Rpm_To_Dps / Str_Dps2_To_Rpm_S / Str_Rpm_S_To_Dps2 함수로만 한다.
@@ -89,8 +94,11 @@
 #define CANOPEN_STR_POS_MARGIN			(500)		// 소프트 리밋 [MARGIN, STROKE-MARGIN] count (약 0.56도)
 
 // 원점 완료 판정 (매뉴얼 미명시 - 실차 확인 후 조정)
-//  0x40CF 읽기 = 0 + 회전속도 0 + |위치| <= TOL
+//  0x40CF 읽기 = 0 + 회전속도 0 + (SQ2 눌림 또는 |위치| <= TOL)
+//  드라이버는 SQ2 감지 순간 위치를 0으로 리셋하고 감속 정지하므로 정지 위치가 0을 지나친다.
+//  (FL 실측 : 정지 위치 -205, TPDO2 limit 0x03 -> 0x01) -> SQ2 눌림으로 판정, TOL은 보조 조건
 #define CANOPEN_STR_HOME_POS_TOL		(100)
+#define CANOPEN_STR_LIMIT_SQ2_BIT		(0x02U)		// TPDO2 limit bit1 = SQ2 레벨 (Low = 눌림)
 
 // Init 완료 후 기본값 지령 (부팅 / 통신 단절 후 재연결 공통)
 //  1: 원점(SQ2) -> 중앙(직진) 위치 이동  ※ 원점 동작 중 바퀴가 한쪽 끝까지 꺾인다.
@@ -166,6 +174,16 @@
 #define STR_HM_STEP_POLL_READ			STEP4		// SDO 0x40CF 읽기 + 위치/속도 확인
 #define STR_HM_STEP_CANCEL				STEP5		// 시간 초과 시 리셋 취소 (0x40CF = 1)
 #define STR_HM_STEP_END					STEP6
+
+// stroke (측정 완료 후 원점 모드로 이어서 진행 -> 위치 기준 0 = SQ2)
+#define STR_SK_STEP_STOP_SEND			STEP0		// RPDO1 정상 정지
+#define STR_SK_STEP_STOP_WAIT			STEP1
+#define STR_SK_STEP_MEASURE_SEND		STEP2		// SDO 0x40CF = 4 (스트로크 측정)
+#define STR_SK_STEP_POLL_WAIT			STEP3
+#define STR_SK_STEP_POLL_READ			STEP4		// SDO 0x40CF 읽기 = 0 + 속도 0 -> 측정 종료
+#define STR_SK_STEP_STROKE_READ			STEP5		// SDO 0x40C2 읽기 -> stroke 갱신
+#define STR_SK_STEP_CANCEL				STEP6		// 실패 / 시간 초과 시 리셋 취소 (0x40CF = 1)
+#define STR_SK_STEP_END					STEP7		// 원점 모드로 전환
 
 // default (Init 완료 후 기본값)
 #define STR_DEF_STEP_RESUME_CHECK		STEP0		// 단절 전 위치와 비교 -> 원점 유지 판정

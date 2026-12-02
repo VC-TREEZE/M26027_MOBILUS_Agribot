@@ -13,7 +13,7 @@ st_CANOPEN_DRV_RCV CANOPEN_DRV_RR_PARSING_DATA;
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// Rx (CAN1, Node 5~8)
+// Rx (Node 5~8 : 전륜 FL/FR = CAN2, 후륜 RL/RR = CAN3)
 
 static void RXCAN_CANOPEN_DRV(volatile st_CANOPEN_DRV_RCV *rcv, uint8_t node, FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 {
@@ -93,44 +93,53 @@ void RXCAN_CANOPEN_DRV_RR(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// Tx (CAN1, 조향과 Tx FIFO 공유)
+// Tx (전륜 FL/FR = CAN2, 후륜 RL/RR = CAN3 : 같은 축 조향과 Tx FIFO 공유)
 
-// STM32G4 FDCAN Tx FIFO는 3개. 4채널이 동시에 송신하므로 여유가 없으면 송신하지 않고 재시도한다.
-// (FIFO Full로 TXCAN1이 실패하면 CAN 에러 카운트가 증가하므로 사전 확인)
-uint8_t CANOPEN_DRV_Tx_Ready(void)
+// node 로 버스 선택
+static uint8_t CANOPEN_DRV_CAN_Write(uint8_t node, uint32_t id, uint32_t len, uint8_t *dt)
 {
-	return (HAL_FDCAN_GetTxFifoFreeLevel(&CANOPEN_DRV_CAN_HANDLE) > 0U) ? true : false;
+	if(CANOPEN_DRV_IS_FRONT(node))	{return CANOPEN_DRV_FRONT_CAN_WRITE(id, len, dt);}
+	return CANOPEN_DRV_REAR_CAN_WRITE(id, len, dt);
 }
 
+// STM32G4 FDCAN Tx FIFO는 3개. 같은 축의 조향/구동이 동시에 송신하므로 여유가 없으면 송신하지 않고 재시도한다.
+// (FIFO Full로 TXCANx가 실패하면 CAN 에러 카운트가 증가하므로 사전 확인)
+uint8_t CANOPEN_DRV_Tx_Ready(uint8_t node)
+{
+	FDCAN_HandleTypeDef *hfdcan = CANOPEN_DRV_IS_FRONT(node) ? &CANOPEN_DRV_FRONT_CAN_HANDLE : &CANOPEN_DRV_REAR_CAN_HANDLE;
+	return (HAL_FDCAN_GetTxFifoFreeLevel(hfdcan) > 0U) ? true : false;
+}
+
+// NMT 는 노드 지정 송신만 사용 (node 0 = 전체 송신 금지 : 한쪽 버스에만 나감)
 uint8_t CANOPEN_DRV_NMT_Write(uint8_t node, uint8_t nmt_cmd)
 {
 	uint8_t dt[2] = {nmt_cmd, node};
-	if(CANOPEN_DRV_Tx_Ready() != true)	{return false;}
-	return CANOPEN_DRV_CAN_WRITE(CANOPEN_DRV_COB_NMT, FDCAN_DLC_BYTES_2, dt);
+	if(CANOPEN_DRV_Tx_Ready(node) != true)	{return false;}
+	return CANOPEN_DRV_CAN_Write(node, CANOPEN_DRV_COB_NMT, FDCAN_DLC_BYTES_2, dt);
 }
 
 uint8_t CANOPEN_DRV_SDO_Write(uint8_t node, const un_DRV_SDO *cmd)
 {
 	uint8_t dt[8];
-	if(CANOPEN_DRV_Tx_Ready() != true)	{return false;}
+	if(CANOPEN_DRV_Tx_Ready(node) != true)	{return false;}
 	memcpy(dt, cmd->b8, 8);
-	return CANOPEN_DRV_CAN_WRITE(CANOPEN_DRV_COB_SDO_REQ + node, FDCAN_DLC_BYTES_8, dt);
+	return CANOPEN_DRV_CAN_Write(node, CANOPEN_DRV_COB_SDO_REQ + node, FDCAN_DLC_BYTES_8, dt);
 }
 
 uint8_t CANOPEN_DRV_RPDO1_Write(uint8_t node, const un_DRV_RPDO1 *pdo)
 {
 	uint8_t dt[8];
-	if(CANOPEN_DRV_Tx_Ready() != true)	{return false;}
+	if(CANOPEN_DRV_Tx_Ready(node) != true)	{return false;}
 	memcpy(dt, pdo->b8, 8);
-	return CANOPEN_DRV_CAN_WRITE(CANOPEN_DRV_COB_RPDO1 + node, FDCAN_DLC_BYTES_8, dt);
+	return CANOPEN_DRV_CAN_Write(node, CANOPEN_DRV_COB_RPDO1 + node, FDCAN_DLC_BYTES_8, dt);
 }
 
 uint8_t CANOPEN_DRV_RPDO2_Write(uint8_t node, const un_DRV_RPDO2 *pdo)
 {
 	uint8_t dt[6];
-	if(CANOPEN_DRV_Tx_Ready() != true)	{return false;}
+	if(CANOPEN_DRV_Tx_Ready(node) != true)	{return false;}
 	memcpy(dt, pdo->b8, 6);
-	return CANOPEN_DRV_CAN_WRITE(CANOPEN_DRV_COB_RPDO2 + node, FDCAN_DLC_BYTES_6, dt);
+	return CANOPEN_DRV_CAN_Write(node, CANOPEN_DRV_COB_RPDO2 + node, FDCAN_DLC_BYTES_6, dt);
 }
 
 

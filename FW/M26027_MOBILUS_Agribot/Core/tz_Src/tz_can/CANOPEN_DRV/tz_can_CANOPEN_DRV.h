@@ -14,7 +14,7 @@
  *  - 기구     : 극수 P = 20, 감속비 G = 5:1  ->  지령 1 = 0.1Hz = 모터 0.1RPM = 바퀴 0.02RPM
  *  - 근거     : 20261113_M26027_구동모터_CAN통신정리.md, 구동모터_CAN_명령_시퀀스_2.md (v0.3),
  *               M26027_Driving_CANopen_4CH_N5to8.dbc
- *  - 통신     : CAN1 (조향 Node 1~4와 같은 버스), 500kbps, 11bit 표준 ID, Node 5~8
+ *  - 통신     : CAN2(전륜 FL/FR) / CAN3(후륜 RL/RR), 같은 축 조향과 같은 버스, 500kbps, 11bit 표준 ID, Node 5~8
  *  - 제어     : RPDO1(모드/지령값/위치기준/목표위치), RPDO2(가속/감속/최대속도)
  *               TPDO1(위치/정류주파수), TPDO2(상전류/전원전류), TPDO3(고장/스톨/모드/오류)
  */
@@ -30,11 +30,16 @@
 
 
 /* ---------------------------------------------------------------------------
- * CAN 채널 : CAN1 (조향과 Tx FIFO 3개 공유 -> 송신 전 여유 확인)
- *  - 별도 버스로 분리할 경우 아래 2줄과 tz_can.c RXCANx 호출 위치만 바꾼다.
+ * CAN 채널 : 축별 분리 (전륜 FL/FR = CAN2, 후륜 RL/RR = CAN3)
+ *  - 같은 축의 조향(Node 1~4)과 Tx FIFO 3개 공유 -> 송신 전 여유 확인
+ *  - 송신 함수는 node 로 버스를 고른다 (호출 측 변경 없음)
+ *  - 채널 변경 시 아래 정의와 tz_can.c RXCANx 호출 위치만 바꾼다.
  * ------------------------------------------------------------------------- */
-#define CANOPEN_DRV_CAN_HANDLE			hfdcan1
-#define CANOPEN_DRV_CAN_WRITE(ID, LEN, DT)	TXCAN1(ID, LEN, DT)
+#define CANOPEN_DRV_FRONT_CAN_HANDLE		hfdcan2
+#define CANOPEN_DRV_FRONT_CAN_WRITE(ID, LEN, DT)	TXCAN2(ID, LEN, DT)
+#define CANOPEN_DRV_REAR_CAN_HANDLE			hfdcan3
+#define CANOPEN_DRV_REAR_CAN_WRITE(ID, LEN, DT)	TXCAN3(ID, LEN, DT)
+#define CANOPEN_DRV_IS_FRONT(node)			(((node) == CANOPEN_DRV_FL) || ((node) == CANOPEN_DRV_FR))
 
 
 /* ---------------------------------------------------------------------------
@@ -303,7 +308,7 @@ void RXCAN_CANOPEN_DRV_RR(FDCAN_RxHeaderTypeDef *head, uint8_t *receive);
 /* ---------------------------------------------------------------------------
  * 송신 공통 함수 (TX FIFO 여유 없으면 false -> 호출 측에서 다음 루프 재시도)
  * ------------------------------------------------------------------------- */
-uint8_t CANOPEN_DRV_Tx_Ready(void);
+uint8_t CANOPEN_DRV_Tx_Ready(uint8_t node);
 uint8_t CANOPEN_DRV_NMT_Write(uint8_t node, uint8_t nmt_cmd);
 uint8_t CANOPEN_DRV_SDO_Write(uint8_t node, const un_DRV_SDO *cmd);
 uint8_t CANOPEN_DRV_RPDO1_Write(uint8_t node, const un_DRV_RPDO1 *pdo);

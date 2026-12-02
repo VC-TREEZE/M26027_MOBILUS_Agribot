@@ -17,7 +17,9 @@ void Porsing_Data_Initialize(void)
 	Initialize_CANOPEN_DRV_RL();
 	Initialize_CANOPEN_DRV_RR();
 
-	Initialize_UART_CMD();						// [UART_CMD 데모] 검증 후 삭제
+	Initialize_USER_CMD();						// [USER_CMD 데모] 검증 후 삭제
+
+	Initialize_MOBILUS_CMD();
 }
 
 
@@ -72,8 +74,14 @@ void Parsing_Communication_Data(void)
 		//Data Parsing Error//
 	}
 
-	// [UART_CMD 데모] 시험 명령 0x010 : 조향 FL 원점 / 조향 값 (검증 후 삭제)
-	if(true != Data_Parsing_UART_CMD())
+	// [USER_CMD 데모] 시험 명령 0x010 : 조향 FL 원점 / 조향 값 (검증 후 삭제)
+	if(true != Data_Parsing_USER_CMD())
+	{
+		//Data Parsing Error//
+	}
+
+	// MOBILUS_CMD - J1939 명령제어 -> VCU (CAN1)
+	if(true != Data_Parsing_MOBILUS_CMD())
 	{
 		//Data Parsing Error//
 	}
