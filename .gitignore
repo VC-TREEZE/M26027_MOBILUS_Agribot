@@ -1,3 +1,6 @@
+# VC 공통: Git에 넣지 않는 데이터는 artifacts/ 에 두고 Google Drive github_gdrive/<리포>/artifacts/ 에 같은 경로로 올린다.
+artifacts/
+
 # ===== STM32CubeIDE build output =====
 **/Debug/
 **/Release/
@@ -35,6 +38,7 @@ subdir.mk
 # ===== STM32CubeIDE / Eclipse workspace (machine-specific) =====
 .metadata/
 **/.settings/language.settings.xml
+**/.settings/com.st.stm32cube.ide.mcu.sfrview.prefs
 RemoteSystemsTempFiles/
 .externalToolBuilders/
 *.tmp
@@ -62,5 +66,4 @@ desktop.ini
 # ===== Logs =====
 *.log
 
-# ===== Reference code (not part of this project) =====
-/참고코드/
+# ===== Reference code : artifacts/refs/20261119_참고코드 로 이동 (artifacts/ 로 제외) =====
