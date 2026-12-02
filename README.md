@@ -28,7 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
-- 261202 [수정] CRSF 수신 UART를 LPUART1(PC0/PC1, 420000bps)로 변경 (TREEZE_PJJ)
+- 261202 [수정] CRSF 수신을 LPUART1(PC0/PC1, 420000bps) 전용 채널로 분리, USART1은 RS232로 유지 (TREEZE_PJJ)
 - 261202 [수정] VC 공통 지침 적용 (TREEZE_PJJ)
 - 261202 [작성] 제어 설계·J1939 통신·DBC 문서와 시스템 구성도(2안) 추가 (TREEZE_PJJ)
 - 261202 [개발] CAN 축별 분리와 J1939 명령·모니터링 적용 (TREEZE_PJJ)

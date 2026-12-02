@@ -16,6 +16,7 @@ UART_HandleTypeDef *g_uart3 = 0x00;
 UART_HandleTypeDef *g_uart4 = 0x00;
 UART_HandleTypeDef *g_uart5 = 0x00;
 UART_HandleTypeDef *g_uart6 = 0x00;
+UART_HandleTypeDef *g_lpuart1 = 0x00;
 
 
 #if(TASK_ENABLE_UART1 == ENABLE)
@@ -42,6 +43,10 @@ volatile st_uart_get_data g_uart5_get_data;
 volatile st_uart_get_data g_uart6_get_data;
 #endif
 
+#if(TASK_ENABLE_LPUART1 == ENABLE)
+volatile st_uart_get_data g_lpuart1_get_data;
+#endif
+
 
 
 void set_uart_printf(UART_HandleTypeDef * p_uart)
@@ -56,8 +61,10 @@ void uart_rx_proc(uint8_t uart_id, uint8_t data)
 {
 	switch(uart_id)
 	{
-	case OT_UART1_ID:
+	case OT_UART1_ID:		// RS232 (MAX232) : 프로토콜 미정
 		//IMU_WT61C_Received_data(data);
+		break;
+	case OT_LPUART1_ID:	// CRSF 수신기
 		CRSF_Received_data(data);
 		break;
 	default:
@@ -69,7 +76,7 @@ void uart_rx_reset(uint8_t uart_id)
 {
 	switch(uart_id)
 	{
-	case OT_UART1_ID:
+	case OT_LPUART1_ID:
 		CRSF_Reset_Receiver();
 		break;
 	default:
@@ -94,6 +101,7 @@ static UART_HandleTypeDef *get_uart_handle(uint8_t uart_id)
 	case OT_UART4_ID: return g_uart4;
 	case OT_UART5_ID: return g_uart5;
 	case OT_UART6_ID: return g_uart6;
+	case OT_LPUART1_ID: return g_lpuart1;
 	default: break;
 	}
 	return 0x00;
@@ -109,6 +117,7 @@ static uint8_t get_uart_rx_mode(uint8_t uart_id)
 	case OT_UART4_ID: return UART4_RX_MODE;
 	case OT_UART5_ID: return UART5_RX_MODE;
 	case OT_UART6_ID: return UART6_RX_MODE;
+	case OT_LPUART1_ID: return LPUART1_RX_MODE;
 	default: break;
 	}
 	return OT_UART_MODE_BYTE;
@@ -153,6 +162,9 @@ static void push_get_data(uint8_t uart_id, uint8_t data)
 #endif
 #if(TASK_ENABLE_UART6 == ENABLE)
 	case OT_UART6_ID: p_get = &g_uart6_get_data; break;
+#endif
+#if(TASK_ENABLE_LPUART1 == ENABLE)
+	case OT_LPUART1_ID: p_get = &g_lpuart1_get_data; break;
 #endif
 	default: break;
 	}
@@ -266,6 +278,17 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #endif
 		break;
 #endif
+
+#if(TASK_ENABLE_LPUART1 == ENABLE)
+	case OT_LPUART1_ID:
+		g_lpuart1 = p_uart;
+#if(UART_RCV_TYPE == OT_UART_TYPE_INT)
+		__HAL_UART_ENABLE_IT(g_lpuart1, UART_IT_RXNE);
+#elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
+		start_uart_rx_dma(OT_LPUART1_ID);
+#endif
+		break;
+#endif
 	}
 }
 
@@ -290,6 +313,9 @@ void change_uart_target(int UART_ID)
 		break;
 	case OT_UART6_ID:
 		g_current_uart = g_uart6;
+		break;
+	case OT_LPUART1_ID:
+		g_current_uart = g_lpuart1;
 		break;
 	}
 }
@@ -418,6 +444,16 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	}
 #endif
 
+#if(TASK_ENABLE_LPUART1 == ENABLE)
+	if (huart->Instance == g_lpuart1->Instance)
+	{
+		if(g_lpuart1_get_data.count+1>=_UART_GET_DATA_MAX_LENGTH) {g_lpuart1_get_data.count = 0;}
+		g_lpuart1_get_data.data[g_lpuart1_get_data.count++] = _received_data[OT_LPUART1_ID][0];
+		uart_rx_proc(OT_LPUART1_ID, _received_data[OT_LPUART1_ID][0]);
+		return;
+	}
+#endif
+
 	//__enable_irq();
 }
 
@@ -527,6 +563,14 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 		return;
 	}
 #endif
+
+#if(TASK_ENABLE_LPUART1 == ENABLE)
+	if (huart->Instance == g_lpuart1->Instance)
+	{
+		g_lpuart1_get_data.is_busy = false;
+		return;
+	}
+#endif
 	
 }
 
@@ -584,6 +628,13 @@ void OT_UART_IRQHandler(UART_HandleTypeDef *huart)
 		{
 			if(g_uart6_get_data.count+1>=_UART_GET_DATA_MAX_LENGTH) {g_uart6_get_data.count = 0;}
 			g_uart6_get_data.data[g_uart6_get_data.count++] = pivot;
+		}
+#endif
+#if(TASK_ENABLE_LPUART1 == ENABLE)
+		if(huart->Instance == g_lpuart1->Instance)
+		{
+			if(g_lpuart1_get_data.count+1>=_UART_GET_DATA_MAX_LENGTH) {g_lpuart1_get_data.count = 0;}
+			g_lpuart1_get_data.data[g_lpuart1_get_data.count++] = pivot;
 		}
 #endif
 	}

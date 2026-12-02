@@ -141,7 +141,8 @@ int main(void)
   MX_LPUART1_UART_Init();
   /* USER CODE BEGIN 2 */
 	HAL_TIM_Base_Start_IT(&htim6);
-	set_uart_target(OT_UART1_ID, &hlpuart1);		// CRSF 수신기 : LPUART1 (PC0 RX / PC1 TX, 420000bps)
+	set_uart_target(OT_UART1_ID, &huart1);			// RS232 (MAX232) : USART1 (PA9 TX / PA10 RX, 115200bps)
+	set_uart_target(OT_LPUART1_ID, &hlpuart1);		// CRSF 수신기 : LPUART1 (PC0 RX / PC1 TX, 420000bps)
 	set_uart_target(OT_UART2_ID, &huart2);
 	set_uart_printf(&huart2);
 	initialize_switch_key();
