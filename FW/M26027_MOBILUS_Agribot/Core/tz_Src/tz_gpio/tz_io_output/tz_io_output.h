@@ -293,7 +293,7 @@ typedef struct tag_st_io_output_port
 	uint8_t mode;
 	st_io_output_flicker flicker;
 }st_io_output_port, *pst_io_output_port;
-#pragma pack(8)
+#pragma pack(0)
 
 extern un_st_bitfield g_io_output_pin[_IO_OUTPUT_INDEX_USED_PIN_in_BYTE];
 

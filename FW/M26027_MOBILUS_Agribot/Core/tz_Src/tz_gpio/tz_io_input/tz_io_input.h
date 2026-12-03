@@ -198,6 +198,7 @@ typedef struct tag_st_io_input_port
 	uint8_t is_done;
 }tag_st_io_input_port, *ptag_st_io_input_port;
 extern tag_st_io_input_port g_io_input[];
+#pragma pack(0)
 
 extern volatile unsigned char g_io_input_chattering_count[_IO_INPUT_INDEX_MAX_COUNT];
 extern volatile unsigned char g_io_input_pressed_info[_IO_INPUT_INDEX_MAX_COUNT];

@@ -158,7 +158,7 @@ extern volatile st_uart_get_data g_lpuart1_get_data;
 
 
 #include "tz_serial_IMU/tz_serial_IMU.h"
-#include "tz_serial_CRSF/tz_serial_CRSF.h"
+//#include "tz_serial_CRSF/tz_serial_CRSF.h"
 
 
 #endif // __COMM_SERIAL_H_
