@@ -65,7 +65,7 @@ void uart_rx_proc(uint8_t uart_id, uint8_t data)
 		//IMU_WT61C_Received_data(data);
 		break;
 	case OT_LPUART1_ID:	// CRSF 수신기
-		//CRSF_Received_data(data);
+		CRSF_Received_data(data);
 		break;
 	default:
 		break;
@@ -77,7 +77,7 @@ void uart_rx_reset(uint8_t uart_id)
 	switch(uart_id)
 	{
 	case OT_LPUART1_ID:
-		//CRSF_Reset_Receiver();
+		CRSF_Reset_Receiver();
 		break;
 	default:
 		break;
