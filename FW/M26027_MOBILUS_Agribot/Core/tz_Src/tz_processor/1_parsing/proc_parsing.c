@@ -74,7 +74,7 @@ void Parsing_Communication_Data(void)
 		//Data Parsing Error//
 	}
 
-	// [USER_CMD 데모] 시험 명령 0x010 : 조향 FL 원점 / 조향 값 (검증 후 삭제)
+	// [USER_CMD 데모] 시험 명령 0x010 : 조향 FL 원점 / 조향 값, 0x011 : 구동 최대속도 / 속도 / 토크 (검증 후 삭제)
 	if(true != Data_Parsing_USER_CMD())
 	{
 		//Data Parsing Error//

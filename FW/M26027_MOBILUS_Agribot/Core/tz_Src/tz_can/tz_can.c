@@ -283,7 +283,7 @@ uint8_t TXCAN3(uint32_t ID, uint32_t size, uint8_t *send)
 
 void RXCAN1(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 {	/* Function Description : Rx CAN Data (CAN1) : 모니터링 / 유저 명령 */
-	// [USER_CMD 데모] 시험 명령 0x010 (검증 후 삭제)
+	// [USER_CMD 데모] 시험 명령 0x010 조향 / 0x011 구동 (검증 후 삭제)
 	RXCAN_USER_CMD(head, receive);
 
 	// 유저 명령 J1939 (확장 ID, SA 0x81)
