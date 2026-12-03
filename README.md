@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261203 [개발] USER_CMD 0x011 구동모터 명령(최대 속도 · 속도 · 토크)과 DBC · 사용법 문서 추가 (TREEZE_PJJ)
 - 261203 [수정] CAN2·CAN3 수신 인터럽트 라인 설정 (TREEZE_PJJ)
 - 261203 [수정] 빌드 오류 확인 중 주석 처리한 CRSF 수신 복구 (TREEZE_PJJ)
 - 261203 [수정] 입출력 헤더의 pragma pack 범위 닫기 수정 (TREEZE_PJJ)

@@ -36,18 +36,43 @@ BS_:
 BU_: PC AGRIBOT
 
 
-BO_ 16 UART_CMD_0x010: 8 PC
+BO_ 16 USER_CMD_0x010: 8 PC
  SG_ cmd : 0|8@1+ (1,0) [0|3] "" AGRIBOT
  SG_ target : 8|8@1+ (1,0) [0|0] "" AGRIBOT
  SG_ steer_01pct : 16|16@1- (0.1,0) [-100|100] "%" AGRIBOT
  SG_ reserved : 32|32@1+ (1,0) [0|0] "" AGRIBOT
 
+BO_ 17 USER_CMD_DRV_0x011: 8 PC
+ SG_ drv_cmd M : 0|8@1+ (1,0) [0|3] "" AGRIBOT
+ SG_ target_FL : 8|1@1+ (1,0) [0|1] "" AGRIBOT
+ SG_ target_FR : 9|1@1+ (1,0) [0|1] "" AGRIBOT
+ SG_ target_RL : 10|1@1+ (1,0) [0|1] "" AGRIBOT
+ SG_ target_RR : 11|1@1+ (1,0) [0|1] "" AGRIBOT
+ SG_ gear : 16|8@1+ (1,0) [0|3] "" AGRIBOT
+ SG_ max_speed m1 : 32|16@1+ (0.01,0) [0|655.35] "m/s" AGRIBOT
+ SG_ speed m2 : 32|16@1+ (0.01,0) [0|655.35] "m/s" AGRIBOT
+ SG_ acc m2 : 48|8@1+ (0.1,0) [0|25.5] "m/s^2" AGRIBOT
+ SG_ dec m2 : 56|8@1+ (0.1,0) [0|25.5] "m/s^2" AGRIBOT
+ SG_ torque_throttle m3 : 32|16@1+ (0.1,0) [0|100] "%" AGRIBOT
 
-CM_ BO_ 16 "Demo(test) command packet. To be removed after process verification.";
+
+CM_ BO_ 16 "Demo(test) steering command. To be removed after process verification.";
 CM_ SG_ 16 cmd "B0 Command: 0x00 None / 0x01 Home / 0x02 Steer value / 0x03 Stroke measure (then Home)";
-CM_ SG_ 16 target "B1 Target: 0x00 Steer FL (4ch / drive motor extension planned)";
+CM_ SG_ 16 target "B1 Target: 0x00 Steer FL";
 CM_ SG_ 16 steer_01pct "B2~B3 Steer value int16, raw -1000~1000 = -100.0~100.0 % (0 = straight)";
 CM_ SG_ 16 reserved "B4~B7 Reserved (0)";
+CM_ BO_ 17 "Demo(test) drive motor command. Send cyclic (100 ms). No frame for 1000 ms -> speed/torque 0 (gear kept). To be removed after process verification.";
+CM_ SG_ 17 drv_cmd "B0 Command (multiplexor): 0x00 None / 0x01 Max speed / 0x02 Speed control / 0x03 Torque control";
+CM_ SG_ 17 target_FL "B1 bit0 Target drive FL (1 = apply)";
+CM_ SG_ 17 target_FR "B1 bit1 Target drive FR (1 = apply)";
+CM_ SG_ 17 target_RL "B1 bit2 Target drive RL (1 = apply)";
+CM_ SG_ 17 target_RR "B1 bit3 Target drive RR (1 = apply)";
+CM_ SG_ 17 gear "B2 Gear (speed/torque control): 0 P(lock) / 1 R / 2 N / 3 D. Ignored for max speed";
+CM_ SG_ 17 max_speed "B4~B5 (cmd 0x01) Max speed 0.01 m/s, 0 = default 13.9 m/s";
+CM_ SG_ 17 speed "B4~B5 (cmd 0x02) Target speed 0.01 m/s, magnitude only (direction = gear)";
+CM_ SG_ 17 acc "B6 (cmd 0x02) Acceleration 0.1 m/s^2, 0 = default 5.0 m/s^2";
+CM_ SG_ 17 dec "B7 (cmd 0x02) Deceleration 0.1 m/s^2, 0 = default 5.0 m/s^2";
+CM_ SG_ 17 torque_throttle "B4~B5 (cmd 0x03) Torque throttle 0.1 %, raw 0~1000 = 0~100.0 % (100 % = 24.50 A), direction = gear";
 
 BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
 BA_DEF_ BO_ "GenMsgSendType" ENUM "Cyclic","NotUsed","NotUsed","NotUsed","NotUsed","NotUsed","NotUsed","IfActive","NoMsgSendType";
@@ -55,6 +80,10 @@ BA_DEF_ "BusType" STRING ;
 BA_DEF_DEF_ "GenMsgCycleTime" 0;
 BA_DEF_DEF_ "GenMsgSendType" "NoMsgSendType";
 BA_DEF_DEF_ "BusType" "CAN";
+BA_ "GenMsgCycleTime" BO_ 17 100;
+BA_ "GenMsgSendType" BO_ 17 0;
 
 VAL_ 16 cmd 0 "NONE" 1 "HOME" 2 "STEER" 3 "STROKE" ;
 VAL_ 16 target 0 "STR_FL" ;
+VAL_ 17 drv_cmd 0 "NONE" 1 "MAX_SPEED" 2 "SPEED" 3 "TORQUE" ;
+VAL_ 17 gear 0 "P" 1 "R" 2 "N" 3 "D" ;
