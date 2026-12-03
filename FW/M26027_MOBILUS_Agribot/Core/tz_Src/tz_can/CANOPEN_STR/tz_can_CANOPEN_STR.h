@@ -34,8 +34,10 @@
  * ------------------------------------------------------------------------- */
 #define CANOPEN_STR_FRONT_CAN_HANDLE		hfdcan2
 #define CANOPEN_STR_FRONT_CAN_WRITE(ID, LEN, DT)	TXCAN2(ID, LEN, DT)
+
 #define CANOPEN_STR_REAR_CAN_HANDLE			hfdcan3
 #define CANOPEN_STR_REAR_CAN_WRITE(ID, LEN, DT)	TXCAN3(ID, LEN, DT)
+
 #define CANOPEN_STR_IS_FRONT(node)			(((node) == CANOPEN_STR_FL) || ((node) == CANOPEN_STR_FR))
 
 
