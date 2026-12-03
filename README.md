@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261203 [수정] CAN2·CAN3 수신 인터럽트 라인 설정 (TREEZE_PJJ)
 - 261203 [수정] 빌드 오류 확인 중 주석 처리한 CRSF 수신 복구 (TREEZE_PJJ)
 - 261203 [수정] 입출력 헤더의 pragma pack 범위 닫기 수정 (TREEZE_PJJ)
 - 261202 [수정] CRSF 수신을 LPUART1(PC0/PC1, 420000bps) 전용 채널로 분리, USART1은 RS232로 유지 (TREEZE_PJJ)

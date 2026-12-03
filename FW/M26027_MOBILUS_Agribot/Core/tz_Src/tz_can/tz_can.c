@@ -37,6 +37,21 @@ st_CanReceiveData can_rx;
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // CAN Filter Set
 
+// 수신 인터럽트 라인 선택 : NVIC에 켜진 라인(IT0/IT1)으로 RX FIFO 인터럽트를 보냄
+//  - HAL 기본값은 라인0. CubeMX에서 IT1만 켠 채널(CAN2, CAN3)은 라인0으로 보내면 인터럽트가 안 들어옴
+static void FDCAN_RxIT_Line_Config(FDCAN_HandleTypeDef *hfdcan, uint32_t it_group)
+{
+	IRQn_Type it0_irq = FDCAN1_IT0_IRQn;
+	if(hfdcan->Instance == FDCAN2)		{ it0_irq = FDCAN2_IT0_IRQn; }
+	else if(hfdcan->Instance == FDCAN3)	{ it0_irq = FDCAN3_IT0_IRQn; }
+
+	uint32_t it_line = (NVIC_GetEnableIRQ(it0_irq) != 0U) ? FDCAN_INTERRUPT_LINE0 : FDCAN_INTERRUPT_LINE1;
+	if(HAL_FDCAN_ConfigInterruptLines(hfdcan, it_group, it_line) != HAL_OK)
+	{
+		Error_Handler();
+	}
+}
+
 void FDCAN_Filter_FIFO0_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *sFtCfg, uint32_t ft_idx, uint32_t ft_ty, uint32_t ft1, uint32_t ft2)
 {
 	//Can_filter
@@ -57,6 +72,8 @@ void FDCAN_Filter_FIFO0_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *s
 	{
 		Error_Handler();
 	}
+
+	FDCAN_RxIT_Line_Config(hfdcan, FDCAN_IT_GROUP_RX_FIFO0);
 
 	if(HAL_FDCAN_ActivateNotification(hfdcan, FDCAN_IT_RX_FIFO0_NEW_MESSAGE|FDCAN_IT_RX_FIFO0_FULL|FDCAN_IT_RX_FIFO0_MESSAGE_LOST, 0) != HAL_OK)
 	{
@@ -104,6 +121,8 @@ void FDCAN_Filter_FIFO1_Init(FDCAN_HandleTypeDef *hfdcan, FDCAN_FilterTypeDef *s
 	{
 		Error_Handler();
 	}
+
+	FDCAN_RxIT_Line_Config(hfdcan, FDCAN_IT_GROUP_RX_FIFO1);
 
 	if(HAL_FDCAN_ActivateNotification(hfdcan, FDCAN_IT_RX_FIFO1_NEW_MESSAGE|FDCAN_IT_RX_FIFO1_FULL|FDCAN_IT_RX_FIFO1_MESSAGE_LOST, 0) != HAL_OK)
 	{
