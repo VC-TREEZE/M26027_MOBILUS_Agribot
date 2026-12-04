@@ -13,14 +13,16 @@ typedef struct
 	uint8_t (*Torque)(int16_t);
 	uint8_t (*Stop)(uint8_t);
 	void (*Set_Limit)(float, float, float);
+	uint8_t (*Position)(int32_t, uint16_t);
+	const st_CANOPEN_DRV_PROC *proc;
 }st_DRV_CH_CMD_FUNC;
 
 static const st_DRV_CH_CMD_FUNC DRV_CH_CMD_FUNC[DRV_CH_CNT] =
 {
-	{Ctrl_Velocity_Mode_CANOPEN_DRV_FL, Ctrl_Torque_Mode_CANOPEN_DRV_FL, Ctrl_Stop_CANOPEN_DRV_FL, Ctrl_Set_Limit_CANOPEN_DRV_FL},
-	{Ctrl_Velocity_Mode_CANOPEN_DRV_FR, Ctrl_Torque_Mode_CANOPEN_DRV_FR, Ctrl_Stop_CANOPEN_DRV_FR, Ctrl_Set_Limit_CANOPEN_DRV_FR},
-	{Ctrl_Velocity_Mode_CANOPEN_DRV_RL, Ctrl_Torque_Mode_CANOPEN_DRV_RL, Ctrl_Stop_CANOPEN_DRV_RL, Ctrl_Set_Limit_CANOPEN_DRV_RL},
-	{Ctrl_Velocity_Mode_CANOPEN_DRV_RR, Ctrl_Torque_Mode_CANOPEN_DRV_RR, Ctrl_Stop_CANOPEN_DRV_RR, Ctrl_Set_Limit_CANOPEN_DRV_RR},
+	{Ctrl_Velocity_Mode_CANOPEN_DRV_FL, Ctrl_Torque_Mode_CANOPEN_DRV_FL, Ctrl_Stop_CANOPEN_DRV_FL, Ctrl_Set_Limit_CANOPEN_DRV_FL, Ctrl_Relative_Position_Mode_CANOPEN_DRV_FL, &CANOPEN_DRV_FL_PROC_DATA},
+	{Ctrl_Velocity_Mode_CANOPEN_DRV_FR, Ctrl_Torque_Mode_CANOPEN_DRV_FR, Ctrl_Stop_CANOPEN_DRV_FR, Ctrl_Set_Limit_CANOPEN_DRV_FR, Ctrl_Relative_Position_Mode_CANOPEN_DRV_FR, &CANOPEN_DRV_FR_PROC_DATA},
+	{Ctrl_Velocity_Mode_CANOPEN_DRV_RL, Ctrl_Torque_Mode_CANOPEN_DRV_RL, Ctrl_Stop_CANOPEN_DRV_RL, Ctrl_Set_Limit_CANOPEN_DRV_RL, Ctrl_Relative_Position_Mode_CANOPEN_DRV_RL, &CANOPEN_DRV_RL_PROC_DATA},
+	{Ctrl_Velocity_Mode_CANOPEN_DRV_RR, Ctrl_Torque_Mode_CANOPEN_DRV_RR, Ctrl_Stop_CANOPEN_DRV_RR, Ctrl_Set_Limit_CANOPEN_DRV_RR, Ctrl_Relative_Position_Mode_CANOPEN_DRV_RR, &CANOPEN_DRV_RR_PROC_DATA},
 };
 
 static uint32_t _proc_tick_CANOPEN_DRV = 0;						// 처리 주기 시각
@@ -123,6 +125,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	{
 		drv->act_cmd = DRV_ACT_NONE;
 		drv->brake_torque_001a_cmd = 0;
+		drv->position_request_st = drv->position_request_cmd;
 		*lock_cmd_prev = false;
 		return;
 	}
@@ -131,6 +134,47 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	ch->Set_Limit((drv->max_speed_mps_cmd > 0.0f) ? drv->max_speed_mps_cmd : CANOPEN_DRV_DEF_MAX_SPEED_MPS,
 				  (drv->acc_mps2_cmd > 0.0f) ? drv->acc_mps2_cmd : CANOPEN_DRV_DEF_ACC_MPS2,
 				  (drv->dec_mps2_cmd > 0.0f) ? drv->dec_mps2_cmd : CANOPEN_DRV_DEF_DEC_MPS2);
+
+	// 상대 위치는 요청 번호당 1회. 속도/토크의 주기 명령이 목표를 덮어쓰지 않도록 별도로 처리한다.
+	if((drv->mode_cmd == DRV_CH_MODE_POSITION) && (drv->emg_cmd == 0) && (drv->brake_pct_cmd <= 0.0f))
+	{
+		uint8_t position_running = ((ch->proc->mot_mode_comm == DRV_MOT_MODE_POSITION) &&
+			(ch->proc->IS_SET_COMM == true)) ? true : false;
+		int32_t stop_speed = Drv_Mps_To_01Hz(CANOPEN_DRV_POSITION_STOP_MPS);
+		drv->brake_torque_001a_cmd = 0;
+		drv->brake_dir_st_prev = 0;
+
+		if(drv->position_request_cmd != drv->position_request_st)
+		{
+			if((drv->speed_01hz_st <= stop_speed) && (drv->speed_01hz_st >= -stop_speed))
+			{
+				uint16_t speed = (drv->position_speed_01hz_cmd != 0) ? drv->position_speed_01hz_cmd : CANOPEN_DRV_POSITION_SPEED_01HZ;
+				if(ch->Position(drv->relative_position_cmd, speed) == true)
+				{
+					drv->position_request_st = drv->position_request_cmd;
+					position_running = true;
+					*lock_cmd_prev = false;
+				}
+			}
+		}
+
+		if(position_running == true)
+		{
+			drv->act_cmd = DRV_ACT_POSITION;
+		}
+		else
+		{
+			// 위치 요청 전 주행 중이면 먼저 정상 정지. 잘못된/미접수 요청도 기존 주행을 유지하지 않는다.
+			if(*lock_cmd_prev != true)
+			{
+				if(ch->Stop(DRV_HW_MODE_STOP) == true) {*lock_cmd_prev = true;}
+			}
+			drv->act_cmd = DRV_ACT_LOCK;
+		}
+		return;
+	}
+	// 위치 모드 밖의 요청은 저장해 두었다가 나중에 실행하지 않는다.
+	drv->position_request_st = drv->position_request_cmd;
 
 	if(drv->gear_cmd == DRV_CH_GEAR_D)		{dir_cmd = 1;}
 	else if(drv->gear_cmd == DRV_CH_GEAR_R)	{dir_cmd = -1;}

@@ -20,7 +20,12 @@
  *  0. 채널 명령 : proc_comm.drv_motor[ch] (st_proc_drv_motor, ch = PROC_CH_FL / FR / RL / RR)
  * --------------------------------------------------------------------------------------------
  *  입력  .gear_cmd                DRV_CH_GEAR_P(잠김) / R / N / D
- *        .mode_cmd                DRV_CH_MODE_SPEED / DRV_CH_MODE_TORQUE   (값만 바꾸면 모드 변경)
+ *        .mode_cmd                DRV_CH_MODE_SPEED / DRV_CH_MODE_TORQUE / DRV_CH_MODE_POSITION
+ *        .relative_position_cmd   상대 이동량 홀 카운트 (차량 전진 = +), 0 = 현재 위치 유지
+ *        .position_speed_01hz_cmd 위치 이동속도 양수 0.1Hz (0 = 기본값 100, 벤치 확인 필요)
+ *        .position_request_cmd    이동량/속도를 먼저 쓴 후 증가시켜 1회 요청 (유지 중에는 변경하지 않음)
+ *        .position_request_st     채널 API가 접수한 요청 번호 (통신 재초기화 시 미처리 요청 폐기)
+ *        .position_active_st      새 TPDO3에서 위치 모드 확인됨 (도착/실제 잠금 성능 판정은 별도)
  *        .speed_mps_cmd           속도 모드 목표 m/s (크기만, 방향 = 기어, 내부에서 0.1Hz로 변환)
  *        .max_speed_mps_cmd       최대 속도 m/s   (0 = CANOPEN_DRV_DEF_MAX_SPEED_MPS 13.9)
  *        .acc_mps2_cmd / .dec_mps2_cmd   가속도 / 감속도 m/s^2 (0 = 기본값 5.0)
@@ -140,6 +145,18 @@
  *      fl->mode_cmd = DRV_CH_MODE_SPEED;   fl->speed_mps_cmd = 1.5f;
  *      fl->mode_cmd = DRV_CH_MODE_TORQUE;  fl->torque_001a_cmd = 300;
  *      fl->brake_pct_cmd = 50.0f;          // 정지 후 fl->act_cmd = DRV_ACT_LOCK
+ *
+ *  (상대 위치 / 현재 위치 유지, 기본 채널 제어 사용 시) 아래 설정은 요청 시 1회 실행한다.
+ *      fl->mode_cmd = DRV_CH_MODE_POSITION;
+ *      fl->brake_pct_cmd = 0.0f;          // 긴급정지/브레이크 입력은 위치 명령보다 우선
+ *      fl->relative_position_cmd = 0;    // 0:자리 유지, +300:현재에서 전진 300홀 카운트
+ *      fl->position_speed_01hz_cmd = 100;// 양수 저속 시험값 (10.0Hz), 실기 확인 필요
+ *      fl->position_request_cmd++;       // 주기마다 증가시키지 않는다. 같은 이동 재요청 시에만 증가
+ *      // 주행 중 요청은 정상정지 후 접수. 위치 모드는 기어 부호 대신 이동량 부호를 사용한다.
+ *      // 해제: mode_cmd를 SPEED/TORQUE로 바꾸고 기존 기어/지령 설정. P는 기존 정상정지 유지.
+ *      // 위치 유지 중 상대 RPDO는 재송신하지 않으며 고장/피드백 소실 시 정상정지를 요청한다.
+ *      // Ctrl_Relative_Position_Mode_CANOPEN_DRV_XX(delta, speed)는 하위 1회성 API이다.
+ *      // 주기 입력 경로와 동시에 호출하면 지령이 덮어써지므로 기본 사용은 위 채널 입력을 따른다.
  *
  *  (A) 주행 제어기
  *      Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 30.0f, 0.0f);     // 전진, 속도 모드, 가속 30%

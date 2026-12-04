@@ -8,6 +8,11 @@
  *  - 채널 데이터 : proc_comm.drv_motor[ch] (st_proc_drv_motor, proc_common.h)
  *      입력 : gear_cmd / mode_cmd / speed_mps_cmd / torque_001a_cmd / brake_pct_cmd / emg_cmd
  *             max_speed_mps_cmd / acc_mps2_cmd / dec_mps2_cmd (0 = 기본값)
+ *      상대 위치 : mode_cmd = DRV_CH_MODE_POSITION, relative_position_cmd (0 = 자리 유지),
+ *                  position_speed_01hz_cmd (0 = 기본 저속), position_request_cmd 증가 시 1회 요청.
+ *                  기어 방향 미사용. 긴급/브레이크 우선, 주행 중이면 정상정지 후 위치 API 접수.
+ *                  같은 이동 재요청도 요청 번호를 다시 증가한다. 유지 중에는 증가시키지 않는다.
+ *                  피드백 position_request_st = 접수 번호, position_active_st = 모드 확인 상태.
  *      출력 : act_cmd / brake_torque_001a_cmd / speed_01hz_st / speed_mps_st
  *  - 속도 단위 : 입출력 m/s, 내부(드라이버) 0.1Hz 정류주파수
  *      변환 함수 : Drv_Mps_To_01Hz / Drv_01Hz_To_Mps (CANOPEN_DRV_common.c)
@@ -43,6 +48,7 @@
 // 모드 (drv_motor[].mode_cmd)
 #define DRV_CH_MODE_SPEED				0
 #define DRV_CH_MODE_TORQUE				1
+#define DRV_CH_MODE_POSITION				2		// 요청 번호 변경 시 상대 이동 1회 (기어 방향 미사용)
 
 // 지령 종류 (drv_motor[].act_cmd)
 #define DRV_ACT_NONE					0		// 통신/Init 미완료
@@ -50,6 +56,7 @@
 #define DRV_ACT_DRIVE					2		// 주행
 #define DRV_ACT_BRAKE					3		// 역토크 제동
 #define DRV_ACT_IDLE					4		// 지령 0 / N
+#define DRV_ACT_POSITION					5		// 상대 위치 요청/유지 (성립 확인: position_active_st)
 
 
 // 처리 주기

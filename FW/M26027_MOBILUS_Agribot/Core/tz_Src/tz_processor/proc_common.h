@@ -41,7 +41,10 @@ typedef struct tag_st_proc_drv_motor
 {
 	// 상위 입력 지령 (구동 프로세스는 읽기만)
 	uint8_t gear_cmd;						// 0:P(잠김), 1:R, 2:N, 3:D  (vcu_gear_mode 와 같은 값)
-	uint8_t mode_cmd;						// 0:속도 모드, 1:토크 모드
+	uint8_t mode_cmd;						// 0:속도, 1:토크, 2:상대 위치 (방향은 이동량 부호)
+	int32_t relative_position_cmd;			// 상대 이동량 홀 카운트, 0 = 현재 위치 유지
+	uint16_t position_speed_01hz_cmd;		// 위치 이동속도 0.1Hz (0 = 기본 저속)
+	uint32_t position_request_cmd;			// 위 두 값을 먼저 설정하고 증가: 명령 1회 실행, 유지 중에는 변경 금지
 	float speed_mps_cmd;					// 속도 모드 목표 m/s (크기만, 방향 = 기어, 내부에서 0.1Hz로 변환)
 	float max_speed_mps_cmd;				// 최대 속도 m/s   (0 = CANOPEN_DRV_DEF_MAX_SPEED_MPS)
 	float acc_mps2_cmd;						// 가속도 m/s^2    (0 = CANOPEN_DRV_DEF_ACC_MPS2)
@@ -58,6 +61,8 @@ typedef struct tag_st_proc_drv_motor
 	// 구동 모터에서 읽은 값 (파싱 PAR_CANOPEN_DRV_PROC.c 에서 가공/갱신)
 	uint8_t ready_st;						// 1: 통신 정상 + Init 완료
 	uint8_t fault_st;						// 드라이버 고장 DRV_HW_FAULT_* (0 = 정상)
+	uint32_t position_request_st;			// 접수한 위치 요청 번호 (통신 재초기화 시 미처리 요청 폐기)
+	uint8_t position_active_st;				// 새 TPDO3에서 위치 모드 확인됨 (실제 잠금 성능/도착 판정은 아님)
 	int32_t speed_01hz_st;					// 현재 속도 0.1Hz 정류주파수 (차량 전진 = +)
 	float speed_mps_st;						// 현재 속도 m/s (차량 전진 = +)
 	int32_t position_st;					// 홀 위치 카운트 (차량 전진 = +)

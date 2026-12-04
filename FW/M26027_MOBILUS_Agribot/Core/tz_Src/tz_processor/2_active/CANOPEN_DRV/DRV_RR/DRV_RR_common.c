@@ -186,6 +186,87 @@ static void Proc_Fault_Check_CANOPEN_DRV_RR(void)
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Processor
 
+// 위치 제어는 상대 명령을 한 번만 송신한다. 재송신은 이동 누적/유지 기준 재설정을 유발할 수 있다.
+static uint8_t Position_Feedback_Valid_CANOPEN_DRV_RR(void)
+{
+	const st_CANOPEN_DRV_RCV *r = &CANOPEN_DRV_RR_PARSING_DATA;
+	return ((r->IS_RD_tpdo1 == true) && (r->IS_RD_tpdo3 == true) &&
+		(CAL_DIFF_TIMER_TICK(r->TIMER_tpdo1, HAL_GetTick()) <= CANOPEN_DRV_POSITION_FEEDBACK_MS) &&
+		(CAL_DIFF_TIMER_TICK(r->TIMER_tpdo3, HAL_GetTick()) <= CANOPEN_DRV_POSITION_FEEDBACK_MS)) ? true : false;
+}
+
+static void Position_Fail_CANOPEN_DRV_RR(uint8_t error)
+{
+	pst_CANOPEN_DRV_PROC p = &CANOPEN_DRV_RR_PROC_DATA;
+	p->err_code = error;
+	// 상대 명령은 재시도하지 않는다. 정지 모드는 기존 상태기계에서 송신/확인한다.
+	Ctrl_Stop_CANOPEN_DRV_RR(DRV_HW_MODE_STOP);
+}
+
+static void Proc_Relative_Position_CANOPEN_DRV_RR(void)
+{
+	pst_CANOPEN_DRV_PROC p = &CANOPEN_DRV_RR_PROC_DATA;
+	const st_CANOPEN_DRV_RCV *r = &CANOPEN_DRV_RR_PARSING_DATA;
+	un_DRV_RPDO1 pdo;
+
+	if((r->tpdo3.CMD.fault != DRV_HW_FAULT_NONE) || (r->tpdo3.CMD.err_register != 0))
+	{
+		Position_Fail_CANOPEN_DRV_RR(DRV_MOT_ERR_DRV_FAULT);
+		return;
+	}
+	if(Position_Feedback_Valid_CANOPEN_DRV_RR() != true)
+	{
+		Position_Fail_CANOPEN_DRV_RR(DRV_MOT_ERR_POSITION_FEEDBACK);
+		return;
+	}
+
+	switch(p->test_step)
+	{
+		case STEP0:
+			// 접수 후 FIFO 대기 중 움직이기 시작한 경우에도 위치 명령을 보내지 않는다.
+			if((r->tpdo1.CMD.speed_01hz > Drv_Mps_To_01Hz(CANOPEN_DRV_POSITION_STOP_MPS)) ||
+			   (r->tpdo1.CMD.speed_01hz < -Drv_Mps_To_01Hz(CANOPEN_DRV_POSITION_STOP_MPS)))
+			{
+				Position_Fail_CANOPEN_DRV_RR(DRV_MOT_ERR_POSITION_FEEDBACK);
+				break;
+			}
+			if(CAL_DIFF_TIMER_TICK(p->rpdo1_tick, HAL_GetTick()) < CANOPEN_DRV_RPDO_MIN_PERIOD_MS) {break;}
+			pdo.CMD.mode = DRV_HW_MODE_POSITION;
+			pdo.CMD.value = (int16_t)p->set_position.Speed;
+			pdo.CMD.pos_ref = DRV_HW_POS_REF_REL;
+			pdo.CMD.target_pos = (int32_t)((int64_t)p->set_position.RelativePosition * CANOPEN_DRV_DIR_RR);
+			p->set_position.mode_alive = r->ALIVE_tpdo3;
+			if(RPDO1_Send_CANOPEN_DRV_RR(&pdo, true) != true) {break;}
+			Set_Wait_Time_Active_CANOPEN_DRV_RR(CANOPEN_DRV_MODE_SET_WAIT_MS);
+			p->test_step = STEP1;
+			break;
+		case STEP1:
+			// 이전 위치 모드 에코로 완료하지 않는다. 송신 이후 새 TPDO3가 필요하다.
+			if((p->set_position.mode_alive != r->ALIVE_tpdo3) && (r->tpdo3.CMD.mode == DRV_HW_MODE_POSITION))
+			{
+				p->mot_mode_run = DRV_MOT_MODE_POSITION;
+				p->mot_state = DRV_MOT_STATE_OPERATION;
+				p->test_step = STEP2;
+			}
+			else if(Check_Wait_Time_Active_CANOPEN_DRV_RR() == TIMER_END)
+			{
+				Position_Fail_CANOPEN_DRV_RR(DRV_MOT_ERR_MODE_SET);
+			}
+			break;
+		case STEP2:
+			// 드라이버에 설정된 목표 유지. 0도 재송신하지 않는다.
+			if(r->tpdo3.CMD.mode != DRV_HW_MODE_POSITION)
+			{
+				Position_Fail_CANOPEN_DRV_RR(DRV_MOT_ERR_POSITION_FEEDBACK);
+			}
+			break;
+		default:
+			Position_Fail_CANOPEN_DRV_RR(DRV_MOT_ERR_POSITION_FEEDBACK);
+			break;
+	}
+}
+
+
 void Processor_Active_CANOPEN_DRV_RR(void)
 {
 	pst_CANOPEN_DRV_PROC p = &CANOPEN_DRV_RR_PROC_DATA;
@@ -243,6 +324,7 @@ void Processor_Active_CANOPEN_DRV_RR(void)
 	{
 		case DRV_MOT_MODE_VELOCITY:	Proc_Velocity_CANOPEN_DRV_RR();	break;
 		case DRV_MOT_MODE_TORQUE:	Proc_Torque_CANOPEN_DRV_RR();	break;
+		case DRV_MOT_MODE_POSITION:	Proc_Relative_Position_CANOPEN_DRV_RR();	break;
 		case DRV_MOT_MODE_STOP:		Proc_Stop_CANOPEN_DRV_RR();		break;
 		default:
 			{
@@ -299,6 +381,31 @@ uint8_t Ctrl_Torque_Mode_CANOPEN_DRV_RR(int16_t current_001A)
 
 	CANOPEN_DRV_RR_PROC_DATA.set_torque.PT_Current = current_001A;
 	Cmd_Start_CANOPEN_DRV_RR(DRV_MOT_MODE_TORQUE);
+	return true;
+}
+
+// 1회성 명령: relative_position 홀 카운트 (차량 전진 = +), 0 = 현재 위치 유지.
+// speed_01hz는 양수 이동속도. true는 접수이며 완료/잠금 성립을 뜻하지 않는다.
+// 같은 이동을 다시 요청하려면 이전 전환 완료 후 명시적으로 다시 호출한다. 주기 호출 금지.
+uint8_t Ctrl_Relative_Position_Mode_CANOPEN_DRV_RR(int32_t relative_position, uint16_t speed_01hz)
+{
+	pst_CANOPEN_DRV_PROC p = &CANOPEN_DRV_RR_PROC_DATA;
+	const st_CANOPEN_DRV_RCV *r = &CANOPEN_DRV_RR_PARSING_DATA;
+	int64_t target = (int64_t)relative_position * CANOPEN_DRV_DIR_RR;
+	int32_t stop_speed = Drv_Mps_To_01Hz(CANOPEN_DRV_POSITION_STOP_MPS);
+
+	if((IS_Ready_CANOPEN_DRV_RR() != true) || (Position_Feedback_Valid_CANOPEN_DRV_RR() != true)) {return false;}
+	if((r->tpdo3.CMD.fault != DRV_HW_FAULT_NONE) || (r->tpdo3.CMD.err_register != 0)) {return false;}
+	if((r->tpdo1.CMD.speed_01hz > stop_speed) || (r->tpdo1.CMD.speed_01hz < -stop_speed)) {return false;}
+	if((speed_01hz == 0) || (speed_01hz > INT16_MAX) || (target > INT32_MAX) || (target < INT32_MIN)) {return false;}
+	if((p->mot_mode_comm == DRV_MOT_MODE_POSITION) && (p->IS_SET_COMM == true) && (p->test_step != STEP2)) {return false;}
+
+	p->set_position.RelativePosition = relative_position;
+	p->set_position.Speed = speed_01hz;
+	p->test_step = STEP0;
+	p->retry = 0;
+	p->IS_DEFAULT_SENT = true; // Init 직후의 기본 속도 0 지령이 위치 요청을 덮어쓰지 않도록 한다.
+	Cmd_Start_CANOPEN_DRV_RR(DRV_MOT_MODE_POSITION);
 	return true;
 }
 

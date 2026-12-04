@@ -25,6 +25,8 @@ uint8_t IS_Busy_CANOPEN_DRV_FR(void);
 uint8_t IS_Fault_CANOPEN_DRV_FR(void);
 uint8_t Ctrl_Velocity_Mode_CANOPEN_DRV_FR(int16_t velocity_01hz);
 uint8_t Ctrl_Torque_Mode_CANOPEN_DRV_FR(int16_t current_001A);
+// 1회 호출: 상대 홀 카운트 (0 = 자리 유지), 양수 속도 0.1Hz. 정지/피드백 정상일 때 접수.
+uint8_t Ctrl_Relative_Position_Mode_CANOPEN_DRV_FR(int32_t relative_position, uint16_t speed_01hz);
 uint8_t Ctrl_Stop_CANOPEN_DRV_FR(uint8_t stop_mode);
 void Ctrl_Set_Limit_CANOPEN_DRV_FR(float max_speed_mps, float acc_mps2, float dec_mps2);
 void Ctrl_Set_Current_Limit_CANOPEN_DRV_FR(uint16_t current_limit_001A, uint16_t current_rate_001A_s);

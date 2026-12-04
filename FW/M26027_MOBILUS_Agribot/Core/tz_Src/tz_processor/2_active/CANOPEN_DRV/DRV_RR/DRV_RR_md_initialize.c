@@ -191,7 +191,7 @@ static uint8_t Init_SDO_CANOPEN_DRV_RR(const un_DRV_SDO *req)
 }
 
 // 파라미터 SDO (제한값) : 0 최대속도 / 1 가속 / 2 감속 / 3 최대 부하전류(0이면 생략)
-//  0x2006~0x2008 : 문서 설계값 2바이트(0x2B), 길이 Abort 시 4바이트로 자동 전환
+//  0x2008 : 실측 확정 4바이트(0x23). 0x2006/0x2007 : 2바이트, 길이 Abort 시 4바이트 대체
 static uint8_t Init_Param_Make_CANOPEN_DRV_RR(uint8_t idx, un_DRV_SDO *req)
 {
 	st_DRV_limit_comm *l = &CANOPEN_DRV_RR_PROC_DATA.set_limit;
@@ -199,7 +199,7 @@ static uint8_t Init_Param_Make_CANOPEN_DRV_RR(uint8_t idx, un_DRV_SDO *req)
 
 	switch(idx)
 	{
-		case 0:	CANOPEN_DRV_SDO_Make(req, cs, DRV_OBJ_MAX_SPEED, 0x00, l->MaxSpeed);	return true;
+		case 0:	CANOPEN_DRV_SDO_Make(req, CANOPEN_DRV_SDO_WRITE_4, DRV_OBJ_MAX_SPEED, 0x00, l->MaxSpeed);	return true;
 		case 1:	CANOPEN_DRV_SDO_Make(req, cs, DRV_OBJ_ACC, 0x00, l->Acc);				return true;
 		case 2:	CANOPEN_DRV_SDO_Make(req, cs, DRV_OBJ_DEC, 0x00, l->Dec);				return true;
 		case 3:

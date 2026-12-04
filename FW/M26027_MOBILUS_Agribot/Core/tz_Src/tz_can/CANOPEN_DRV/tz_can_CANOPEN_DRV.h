@@ -119,7 +119,7 @@
 #define DRV_OBJ_TARGET_POS				0x2003		// S32 목표 위치 (속도/토크 모드 미사용)
 #define DRV_OBJ_ACC						0x2006		// 가속도 0.1Hz/s (SDO 2B, Abort 시 4B 자동 재송신 / RPDO2 16비트 매핑)
 #define DRV_OBJ_DEC						0x2007		// 감속도 0.1Hz/s
-#define DRV_OBJ_MAX_SPEED				0x2008		// 최대 속도 0.1Hz
+#define DRV_OBJ_MAX_SPEED				0x2008		// 최대 속도 0.1Hz (SDO 32비트 0x23 쓰기 실측 확정)
 #define DRV_OBJ_PHASE_CURRENT			0x2100		// U16 모터 상전류 0.01A (부호 없음)
 #define DRV_OBJ_COMM_FREQ				0x2102		// S32 정류 주파수 0.1Hz (부호 있음, 16비트 매핑 사례 있음)
 #define DRV_OBJ_POSITION				0x2105		// S32 홀 위치 카운트
@@ -137,7 +137,7 @@
 #define DRV_HW_MODE_DUTY				0x00		// 듀티 개루프 (사용 안 함)
 #define DRV_HW_MODE_SPEED				0x01		// 속도 폐루프 : 지령 0.1Hz
 #define DRV_HW_MODE_CURRENT				0x02		// 토크(전류) : 지령 0.01A
-#define DRV_HW_MODE_POSITION			0x03		// 위치 폐루프 (사용 안 함)
+#define DRV_HW_MODE_POSITION			0x03		// 위치 폐루프 (상대 위치 제어/자리 유지)
 #define DRV_HW_MODE_STOP				0x10		// 정상 정지 (감속 후 자가잠금 전류로 유지)
 #define DRV_HW_MODE_EMG_STOP			0x11		// 비상 제동 (최대 제동전류 0x406C로 역토크 제동)
 #define DRV_HW_MODE_FREE_STOP			0x12		// 자유 정지 (출력 차단, 경사지 금지)
@@ -221,8 +221,8 @@ typedef struct tag_st_DRV_RPDO1
 {
 	uint8_t mode;			// 제어 모드
 	int16_t value;			// 속도 0.1Hz / 토크 0.01A
-	uint8_t pos_ref;		// 위치 기준 (00 고정)
-	int32_t target_pos;		// 목표 위치 (0 고정)
+	uint8_t pos_ref;		// 위치 기준 (00 절대 / 01 상대)
+	int32_t target_pos;		// 목표 위치/상대 이동량 (홀 카운트)
 }st_DRV_RPDO1;
 typedef union tag_un_DRV_RPDO1
 {

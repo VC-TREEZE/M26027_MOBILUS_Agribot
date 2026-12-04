@@ -41,6 +41,8 @@ static uint8_t Proc_Parsing_State_CANOPEN_DRV(const st_PAR_DRV_CH *ch, uint8_t r
 	if(drv->ready_st != true)
 	{
 		drv->fault_st = 0;
+		drv->position_active_st = false;
+		drv->position_request_st = drv->position_request_cmd;
 		drv->speed_01hz_st = 0;
 		drv->speed_mps_st = 0.0f;
 		drv->position_st = 0;
@@ -50,6 +52,13 @@ static uint8_t Proc_Parsing_State_CANOPEN_DRV(const st_PAR_DRV_CH *ch, uint8_t r
 	}
 
 	drv->fault_st = rcv->tpdo3.CMD.fault;
+	drv->position_active_st = ((ch->proc->mot_mode_comm == DRV_MOT_MODE_POSITION) &&
+		(ch->proc->mot_mode_run == DRV_MOT_MODE_POSITION) && (ch->proc->test_step == STEP2) &&
+		(ch->proc->IS_SET_COMM == true) && (rcv->tpdo3.CMD.mode == DRV_HW_MODE_POSITION) &&
+		(rcv->tpdo3.CMD.fault == DRV_HW_FAULT_NONE) && (rcv->tpdo3.CMD.err_register == 0) &&
+		(rcv->IS_RD_tpdo1 == true) && (rcv->IS_RD_tpdo3 == true) &&
+		(CAL_DIFF_TIMER_TICK(rcv->TIMER_tpdo1, HAL_GetTick()) <= CANOPEN_DRV_POSITION_FEEDBACK_MS) &&
+		(CAL_DIFF_TIMER_TICK(rcv->TIMER_tpdo3, HAL_GetTick()) <= CANOPEN_DRV_POSITION_FEEDBACK_MS)) ? true : false;
 	drv->speed_01hz_st = rcv->tpdo1.CMD.speed_01hz * ch->dir;
 	drv->speed_mps_st = Drv_01Hz_To_Mps(drv->speed_01hz_st);
 	drv->position_st = rcv->tpdo1.CMD.position * ch->dir;
