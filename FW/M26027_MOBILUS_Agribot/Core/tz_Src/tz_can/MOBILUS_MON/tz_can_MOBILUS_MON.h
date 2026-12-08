@@ -36,18 +36,19 @@
 // VCU_SYS_ST | J1939 0x0CFF3080 | PGN 0x0FF30 | SA 0x80 | DLC 8
 typedef struct tag_st_VCU_SYS_ST_0x0CFF3080
 {
+	uint8_t Alive_Counter : 4;    // 0~15 순환
 	uint8_t ControlUnit : 4;    // Enum(0=None, 1=Remote, 2=CmdCtrl, 14=Error, 15=Not_Available)
 	uint8_t Remote_Link : 2;    // Enum(0=No_Link, 1=Link_OK, 2=Error, 3=Not_Available)
 	uint8_t CmdCtrl_Request : 2;    // Enum(0=None, 1=Requesting, 2=Error, 3=Not_Available)
 	uint8_t Control_Mode : 2;    // Enum(0=Bulk, 1=Individual, 2=Error, 3=Not_Available)
-	uint8_t Known1 : 6;
+	uint8_t Known1 : 2;
 	uint8_t EMS_Vehicle : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
 	uint8_t EMS_Remote : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
 	uint8_t EMS_CmdCtrl : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
 	uint8_t EMS_VCU : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
-	uint32_t Known2 : 32;
-	uint8_t Alive_Counter : 4;
-	uint8_t Known3 : 4;
+	uint8_t VCU_Error_Level : 3;    // Enum(0=Alarm, 1=Warning1, 2=Warning2, 3=Warning3, 4=Emergency, 7=Not_Available)
+	uint16_t VCU_Error_Code : 13;    // 0 = 오류 없음, 8191 = Not_Available
+	uint32_t Known2 : 24;
 }st_VCU_SYS_ST_0x0CFF3080, *pst_VCU_SYS_ST_0x0CFF3080;
 
 typedef union tag_un_VCU_SYS_ST_0x0CFF3080
@@ -112,8 +113,7 @@ typedef struct tag_st_VCU_COMMUNICATION_ST_0x18FF3180
 	uint8_t Known_IMU : 2;
 	uint8_t Battery_Comm_St : 2;    // Enum(0=OFF, 1=ON, 2=Error, 3=Not_Available)
 	uint8_t Known3 : 4;
-	uint8_t VCU_Error_Level : 3;    // Enum(0=Alarm, 1=Warning1, 2=Warning2, 3=Warning3, 4=Emergency, 7=Not_Available)
-	uint16_t VCU_Error_Code : 13;
+	uint16_t Known4 : 16;    // VCU_Error_Level / VCU_Error_Code -> VCU_SYS_ST 로 이동
 }st_VCU_COMMUNICATION_ST_0x18FF3180, *pst_VCU_COMMUNICATION_ST_0x18FF3180;
 
 typedef union tag_un_VCU_COMMUNICATION_ST_0x18FF3180

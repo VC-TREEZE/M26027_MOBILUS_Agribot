@@ -129,15 +129,17 @@ BO_ 2365526913 VCU_STEER_RR_CMD: 8 CMD_CTRL
  SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
 
 BO_ 2365534336 VCU_SYS_ST: 8 VCU
- SG_ ControlUnit : 0|4@1+ (1,0) [0|15] "" CMD_CTRL
- SG_ Remote_Link : 4|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ CmdCtrl_Request : 6|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ Control_Mode : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ Alive_Counter : 0|4@1+ (1,0) [0|15] "" CMD_CTRL
+ SG_ ControlUnit : 4|4@1+ (1,0) [0|15] "" CMD_CTRL
+ SG_ Remote_Link : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ CmdCtrl_Request : 10|2@1+ (1,0) [0|3] "" CMD_CTRL
+ SG_ Control_Mode : 12|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ EMS_Vehicle : 16|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ EMS_Remote : 18|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ EMS_CmdCtrl : 20|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ EMS_VCU : 22|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ Alive_Counter : 56|4@1+ (1,0) [0|15] "" CMD_CTRL
+ SG_ VCU_Error_Level : 24|3@1+ (1,0) [0|7] "" CMD_CTRL
+ SG_ VCU_Error_Code : 27|13@1+ (1,0) [0|8191] "" CMD_CTRL
 
 BO_ 2566861184 VCU_COMMUNICATION_ST: 8 VCU
  SG_ Remote_Comm_St : 0|2@1+ (1,0) [0|3] "" CMD_CTRL
@@ -152,8 +154,6 @@ BO_ 2566861184 VCU_COMMUNICATION_ST: 8 VCU
  SG_ SteerMot4_Comm_St : 22|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ IMU_Comm_St : 40|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ Battery_Comm_St : 42|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ VCU_Error_Level : 48|3@1+ (1,0) [0|7] "" CMD_CTRL
- SG_ VCU_Error_Code : 51|13@1+ (1,0) [0|8191] "" CMD_CTRL
 
 BO_ 2365535616 VCU_BULK_DRV_ST: 8 VCU
  SG_ Drive_State : 0|4@1+ (1,0) [0|15] "" CMD_CTRL
@@ -310,7 +310,7 @@ CM_ SG_ 2365526913 StrMot4_Home_Req "RR homing request";
 CM_ SG_ 2365526913 StrMot4_Fault_Reset "RR fault reset";
 CM_ SG_ 2365526913 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365526913 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
-CM_ BO_ 2365534336 "PGN 0xFF30 (Prop B), Prio 3, SA 0x80, 20ms. [System] Control owner / EMS / mode. Bytes 3..6 reserved, unused bits = 1";
+CM_ BO_ 2365534336 "PGN 0xFF30 (Prop B), Prio 3, SA 0x80, 20ms. [System] Alive counter / control owner / EMS / mode / VCU error. Bytes 5..7 reserved, unused bits = 1";
 CM_ SG_ 2365534336 ControlUnit "Current control owner. 14 Error, 15 N/A";
 CM_ SG_ 2365534336 Remote_Link "Remote (CRSF) link OK";
 CM_ SG_ 2365534336 CmdCtrl_Request "CmdCtrl is requesting control (waits while Remote owns control)";
@@ -320,8 +320,8 @@ CM_ SG_ 2365534336 EMS_Remote "EMS source: remote";
 CM_ SG_ 2365534336 EMS_CmdCtrl "EMS source: command controller (EMS field != 00)";
 CM_ SG_ 2365534336 EMS_VCU "EMS source: VCU internal (command timeout, fault) - proposal";
 CM_ SG_ 2365534336 Alive_Counter "VCU alive counter 0..15";
-CM_ BO_ 2566861184 "PGN 0xFF31, Prio 6, SA 0x80, 100ms. [System] Comm status & VCU error. Index 1~4 = FL/FR/RL/RR. Unused bits = 1";
-CM_ SG_ 2566861184 VCU_Error_Code "0 = no error, 8191 = N/A";
+CM_ BO_ 2566861184 "PGN 0xFF31, Prio 6, SA 0x80, 100ms. [System] Comm status. Index 1~4 = FL/FR/RL/RR. Unused bits = 1";
+CM_ SG_ 2365534336 VCU_Error_Code "0 = no error, 8191 = N/A";
 CM_ BO_ 2365535616 "PGN 0xFF35 (Prop B), Prio 3, SA 0x80, 20ms. [Bulk] Vehicle drive state. Byte 7 reserved";
 CM_ SG_ 2365535616 Drive_State "Drive state machine";
 CM_ SG_ 2365535616 DrvMot_Mode "Applied drive mode";
@@ -531,8 +531,8 @@ BA_ "SPN" SG_ 2566861184 SteerMot3_Comm_St 520281;
 BA_ "SPN" SG_ 2566861184 SteerMot4_Comm_St 520282;
 BA_ "SPN" SG_ 2566861184 IMU_Comm_St 520283;
 BA_ "SPN" SG_ 2566861184 Battery_Comm_St 520284;
-BA_ "SPN" SG_ 2566861184 VCU_Error_Level 520285;
-BA_ "SPN" SG_ 2566861184 VCU_Error_Code 520286;
+BA_ "SPN" SG_ 2365534336 VCU_Error_Level 520285;
+BA_ "SPN" SG_ 2365534336 VCU_Error_Code 520286;
 BA_ "SPN" SG_ 2365535616 Drive_State 520287;
 BA_ "SPN" SG_ 2365535616 DrvMot_Mode 520288;
 BA_ "SPN" SG_ 2365535616 Vehicle_Gear 520289;
@@ -643,7 +643,7 @@ VAL_ 2566861184 SteerMot3_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2566861184 SteerMot4_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2566861184 IMU_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2566861184 Battery_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566861184 VCU_Error_Level 0 "Alarm" 1 "Warning1" 2 "Warning2" 3 "Warning3" 4 "Emergency" 7 "Not_Available" ;
+VAL_ 2365534336 VCU_Error_Level 0 "Alarm" 1 "Warning1" 2 "Warning2" 3 "Warning3" 4 "Emergency" 7 "Not_Available" ;
 
 VAL_ 2365535616 Drive_State 0 "NOT_READY" 1 "LOCK" 2 "READY" 3 "DRIVE" 4 "BRAKE" 5 "ROLLBACK" 6 "NEUTRAL" 7 "EMG" 8 "PARK" 9 "TRQ_LACK" 14 "Error" 15 "Not_Available" ;
 VAL_ 2365535616 DrvMot_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
