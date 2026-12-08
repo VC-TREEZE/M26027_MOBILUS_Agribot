@@ -153,6 +153,8 @@ sequenceDiagram
 | 수신 시작 | [tz_serial.c](../FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_serial/tz_serial.c) `start_uart_rx_dma()` | `UART1_RX_MODE = OT_UART_MODE_IDLE` → `HAL_UARTEx_ReceiveToIdle_DMA(256B)` (DMA Circular) |
 | 이벤트 | `HAL_UARTEx_RxEventCallback()` ([tz_serial.c:440](../FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_serial/tz_serial.c#L440)) | 콜백 인자 대신 DMA 현재 위치로 새 데이터 범위 계산 → 1바이트씩 `push_get_data` + `uart_rx_proc` |
 | 오류 | `HAL_UART_ErrorCallback()` ([:427](../FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_serial/tz_serial.c#L427)) | Abort → RX 플러시 → 플래그 클리어 → `CRSF_Reset_Receiver` → DMA 재시작 |
+| 무수신 감시 | `service_uart_rx_watchdog()` (main 루프) | `CRSF_RCV_DATA.SYS_ALIVE_CNT` 가 1초(`UART_RX_WATCHDOG_MS`) 동안 그대로면 수신 DMA 재시작 (오류 콜백 없이 멈춘 경우 복구), `g_uart_watchdog_count[]` |
+| 수신 시작 | `set_uart_target()` | 재시작 함수로 시작 : 부팅 중 쌓인 데이터 · 오류 플래그 비움 |
 | 패킷 파서 | `CRSF_Received_data()` ([tz_serial_CRSF.c:166](../FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_serial/tz_serial_CRSF/tz_serial_CRSF.c#L166)) | 마지막 바이트 후 5ms 초과 시 미완성 패킷 폐기. 길이/CRC 오류 시 첫 바이트만 버리고 나머지 재검색(재동기화) |
 | 패킷 처리 | `_crsf_pk_accept()` ([:57](../FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_serial/tz_serial_CRSF/tz_serial_CRSF.c#L57)) | `0x16` RC 채널(LEN 24) → 16CH 디코드, `CH_US = (raw−992)×5/8+1500` / `0x14` 링크 통계 → `LINK_UPLINK_LQ` / 그 외 → `DIAG_IGNORED_CNT++` |
 
@@ -192,7 +194,7 @@ sequenceDiagram
 | 경로 | `CRSF_SND_DATA` → `CRSF_Generate_Packet()` (tz_serial_CRSF.c) → `HAL_UART_Transmit_DMA(&hlpuart1)` → ER8GV → 송신기 |
 | 프레임 | `0xC8` + LEN + TYPE + PAYLOAD(빅엔디안) + CRC8(0xD5) |
 | 순환 | `switch` 단계 BATTERY(0x08) → GPS(0x02) → ATTITUDE(0x1E) → FLIGHT_MODE(0x21) → 처음, 멈춤 없음 |
-| 간격 | 패킷당 10ms (`RMT_CRSF_TX_INTERVAL_MS`), 전체 주기 10ms × 4 = 40ms |
+| 간격 | 패킷당 50ms (`RMT_CRSF_TX_INTERVAL_MS`), 전체 주기 50ms × 4 = 200ms |
 | 실패 | DMA 시작 실패 또는 20ms 안에 완료 안 됨(`HAL_UART_AbortTransmit`) → 같은 단계 다시. 완료(`TxCplt` → `is_busy = false`) → 다음 단계 |
 | 값 | `Update_Data_RMT_CRSF()` 비어 있음 (현재 0 / 빈 문자열 송신) |
 | 송신기 설정 | ELRS Telem Ratio 를 Off 가 아닌 값으로 두어야 송신기에 표시 |
