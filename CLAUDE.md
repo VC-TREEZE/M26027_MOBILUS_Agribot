@@ -1,6 +1,8 @@
 # M26027 MOBILUS Agribot - AI 작업 지침
 
 이 리포에서 AI(Claude Code 등)로 작업할 때 따르는 규칙이다.
+
+> **세션 시작 시 먼저** `Doc/claude/`의 공통 지침(`*_Claude_공통지침.md`)을 읽고, 이력 목록 · 남은 일과 최근 이력 문서를 확인한 뒤 작업한다 (아래 4절).
 VC 공통 지침([vc-guidelines](https://github.com/VC-TREEZE/vc-guidelines) `README.md`, `claude/CLAUDE.md`)을 따르고, 이 리포에만 해당하는 규칙을 아래에 더한다.
 
 ## 1. 커밋 · 푸시
@@ -32,3 +34,10 @@ Co-Authored-By: ...
 - 올리기: `..\vc-guidelines\scripts\gdrive-sync.ps1 push` (파일 500개 이상 폴더는 `<폴더>.dirpack.tar`로 묶어 먼저 올림).
 - 이 PC는 `github_gdrive`가 공유 바로가기라 `-DriveRoot 'G:\.shortcut-targets-by-id\1zY_iOk3TznYVa-JcelK5fBZ90DWdfJYW\github_gdrive'`를 붙인다.
 - 관리 기록은 `Doc/` 아래(`issues.md`, `decisions.md`, `artifacts.md`, `worklogs/`, `revisions/`).
+
+## 4. Claude 작업 이력 (이 프로젝트 전용)
+
+- 위치 : `Doc/claude/` — 공통 지침 `261208_Claude_공통지침.md` + 작업별 이력 문서 `yymmdd_간단제목.md`.
+- 새 세션 : 공통 지침의 이력 목록 · 남은 일 → 관련 이력 문서(최소 최신 1개) → `git log` 순서로 확인 후 진행한다.
+- 작업 후 : 요청 내용 · 진행 내용 · 정한 것 · 제한 · 남은 일을 이력 문서에 쓰고, 공통 지침의 이력 목록 · 남은 일을 고쳐 같은 커밋에 넣는다.
+- 양식 · 규칙은 공통 지침 2장을 따른다.
