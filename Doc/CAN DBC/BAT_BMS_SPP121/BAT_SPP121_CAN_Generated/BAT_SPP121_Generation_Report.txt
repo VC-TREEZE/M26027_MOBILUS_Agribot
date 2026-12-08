@@ -1,0 +1,32 @@
+Communication: BAT_SPP121
+Source: M26027_BAT_BMS_SPP121_48V_100Ah.dbc
+RX only: all DBC messages
+Standard CAN 500 kbps; Intel; DLC=8
+
+Message count: 12
+Signal count: 58
+
+Message summary:
+ 0x501 BMS_Info1_PackStatus: DLC=8; cycle=20ms; signals=4; gcc sizeof=8B
+ 0x502 BMS_Info2_PowerControl: DLC=8; cycle=20ms; signals=0; gcc sizeof=8B
+ 0x503 BMS_Info3_CellTempMinMax: DLC=8; cycle=100ms; signals=4; gcc sizeof=8B
+ 0x504 BMS_Info4_FlagStatus: DLC=8; cycle=100ms; signals=25; gcc sizeof=8B
+ 0x507 BMS_Info5_Capacity: DLC=8; cycle=100ms; signals=3; gcc sizeof=8B
+ 0x511 BMS_Info6_CellVolt01_04: DLC=8; cycle=100ms; signals=4; gcc sizeof=8B
+ 0x512 BMS_Info7_CellVolt05_08: DLC=8; cycle=100ms; signals=4; gcc sizeof=8B
+ 0x513 BMS_Info8_CellVolt09_12: DLC=8; cycle=100ms; signals=4; gcc sizeof=8B
+ 0x514 BMS_Info9_CellVolt13_14: DLC=8; cycle=100ms; signals=2; gcc sizeof=8B
+ 0x517 BMS_Info10_Temp1_3: DLC=8; cycle=100ms; signals=3; gcc sizeof=8B
+ 0x518 BMS_Info11_Temp4_6: DLC=8; cycle=100ms; signals=3; gcc sizeof=8B
+ 0x519 BMS_Info12_Temp7_8: DLC=8; cycle=100ms; signals=2; gcc sizeof=8B
+
+Source notes / caveats:
+- 0x502 BMS_Info2_PowerControl has no signals; generated 64 bits of Known fillers.
+- 0x504 BMS_Info4_FlagStatus: DBC note says source Detail DLC=7 while this file configured DLC=8. Retained DBC 8.
+- BMS_Current signed; source does not specify charge/discharge sign convention.
+- BMS_SOH name refers to remaining capacity in Ah according to source note.
+- No checksum/counter-specific algorithm generated; generic alive/timeout only.
+- UART/physical CAN channel routing is project-specific.
+- Generated bitfield storage size verified by host gcc; verify raw-byte layout on STM32 compiler/target.
+- PARSING and CAN headers follow project existing include convention: common_ot_util.h; external inclusion of tz_can header needed for parsing source.
+- No NOTIFY files generated because all messages are receive-only.

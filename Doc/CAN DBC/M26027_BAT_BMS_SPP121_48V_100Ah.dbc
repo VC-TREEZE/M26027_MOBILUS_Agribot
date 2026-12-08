@@ -1,0 +1,177 @@
+VERSION "SPP121_48V_100Ah_CAN_PROTOCOL_Detail_48V_VerR03"
+
+
+NS_ :
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	CAT_DEF_
+	CAT_
+	FILTER
+	BA_DEF_DEF_
+	EV_DATA_
+	ENVVAR_DATA_
+	SGTYPE_
+	SGTYPE_VAL_
+	BA_DEF_SGTYPE_
+	BA_SGTYPE_
+	SIG_TYPE_REF_
+	VAL_TABLE_
+	SIG_GROUP_
+	SIG_VALTYPE_
+	SIGTYPE_VALTYPE_
+	BO_TX_BU_
+	BA_DEF_REL_
+	BA_REL_
+	BA_DEF_DEF_REL_
+	BU_SG_REL_
+	BU_EV_REL_
+	BU_BO_REL_
+	SG_MUL_VAL_
+
+BS_:
+
+BU_: BMS VCU
+
+
+BO_ 1281 BMS_Info1_PackStatus: 8 BMS
+ SG_ BMS_TotalVoltage : 0|16@1+ (0.01,0) [0|655.35] "V" VCU
+ SG_ BMS_Current : 16|32@1- (0.001,0) [-2147483.648|2147483.647] "A" VCU
+ SG_ BMS_LiveSignal : 48|8@1+ (1,0) [0|255] "" VCU
+ SG_ BMS_ActionCode : 56|8@1+ (1,0) [0|255] "" VCU
+
+BO_ 1282 BMS_Info2_PowerControl: 8 BMS
+
+BO_ 1283 BMS_Info3_CellTempMinMax: 8 BMS
+ SG_ BMS_CellVoltageMin : 0|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltageMax : 16|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_TempMin : 32|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+ SG_ BMS_TempMax : 48|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+
+BO_ 1284 BMS_Info4_FlagStatus: 8 BMS
+ SG_ BMS_Idle : 0|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_Discharging : 1|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_Charging : 2|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_Regenerating : 3|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_Driving : 6|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_Power : 8|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_ChargeIn : 11|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_RelayOn : 14|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_SDCardIn : 15|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CellVoltCut : 16|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CellVoltDanger : 17|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CellVoltTooUnder : 22|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_PackVoltCut : 23|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_PackVoltDanger : 24|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_PackVoltUnderCut : 30|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_ModuleTempOver : 31|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_ModuleTempHigh : 32|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_ModuleTempLow : 33|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_ModuleTempUnder : 34|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CellVoltDeviationTooHigh : 35|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CellVoltDeviationHigh : 36|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CurrentTooHigh : 37|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CurrentHigh : 38|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CurrentLow : 39|1@1+ (1,0) [0|1] "" VCU
+ SG_ BMS_CurrentTooLow : 40|1@1+ (1,0) [0|1] "" VCU
+
+BO_ 1287 BMS_Info5_Capacity: 8 BMS
+ SG_ BMS_SOH : 0|16@1+ (0.1,0) [0|6553.5] "Ah" VCU
+ SG_ BMS_UserSOC : 16|8@1+ (1,0) [0|100] "%" VCU
+ SG_ BMS_RealSOC : 24|8@1+ (1,0) [0|100] "%" VCU
+
+BO_ 1297 BMS_Info6_CellVolt01_04: 8 BMS
+ SG_ BMS_CellVoltage01 : 0|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage02 : 16|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage03 : 32|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage04 : 48|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+
+BO_ 1298 BMS_Info7_CellVolt05_08: 8 BMS
+ SG_ BMS_CellVoltage05 : 0|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage06 : 16|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage07 : 32|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage08 : 48|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+
+BO_ 1299 BMS_Info8_CellVolt09_12: 8 BMS
+ SG_ BMS_CellVoltage09 : 0|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage10 : 16|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage11 : 32|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage12 : 48|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+
+BO_ 1300 BMS_Info9_CellVolt13_14: 8 BMS
+ SG_ BMS_CellVoltage13 : 0|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+ SG_ BMS_CellVoltage14 : 16|16@1+ (0.0001,0) [0|6.5535] "V" VCU
+
+BO_ 1303 BMS_Info10_Temp1_3: 8 BMS
+ SG_ BMS_Temp1 : 0|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+ SG_ BMS_Temp2 : 16|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+ SG_ BMS_Temp3 : 32|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+
+BO_ 1304 BMS_Info11_Temp4_6: 8 BMS
+ SG_ BMS_Temp4 : 0|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+ SG_ BMS_Temp5 : 16|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+ SG_ BMS_Temp6 : 32|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+
+BO_ 1305 BMS_Info12_Temp7_8: 8 BMS
+ SG_ BMS_Temp7 : 0|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+ SG_ BMS_Temp8 : 16|16@1- (0.01,0) [-327.68|327.67] "degC" VCU
+
+
+
+CM_ "SJTECH SPP121 48V 100Ah; 48V-VerR03 Detail preferred for cycles; all message DLC set to 8 by user request (actual BMS DLC may differ); 500 kbps; Intel; standard CAN; BMS TX only.";
+CM_ BU_ BMS "SJTECH SPP121 48V 100Ah battery BMS";
+CM_ BU_ VCU "Receiver (vehicle controller)";
+CM_ BO_ 1281 "Information #1 - Total Voltage, Current, Live signal, Action Code";
+CM_ BO_ 1282 "BMS TX; all eight bytes No Use (0x00U); no control signal defined.";
+CM_ BO_ 1283 "Information #3 - Cell Voltage Min/Max, Temp Min/Max";
+CM_ BO_ 1284 "Status Summary; Detail DLC 7; configured DLC 8 by user request; one-bit status flags represented unsigned (0/1), including flags marked S in source.";
+CM_ BO_ 1287 "Information #5 - Capacity";
+CM_ BO_ 1297 "Information #6 - Cell Voltage 01..04";
+CM_ BO_ 1298 "Information #7 - Cell Voltage 05..08";
+CM_ BO_ 1299 "Information #8 - Cell Voltage 09..12";
+CM_ BO_ 1300 "Information #9 - Cell Voltage 13..14";
+CM_ BO_ 1303 "Information #10 - Temp1..3";
+CM_ BO_ 1304 "Information #11 - Temp4..6";
+CM_ BO_ 1305 "Information #12 - Temp7..8";
+CM_ SG_ 1281 BMS_TotalVoltage "Pack total voltage = [Data#1:Data#0] x 0.01V, unsigned";
+CM_ SG_ 1281 BMS_Current "Pack current = [Data#5..Data#2] x 0.001A, signed. Charge/discharge sign convention not stated in source document.";
+CM_ SG_ 1281 BMS_LiveSignal "Raw live signal; counter behavior not specified.";
+CM_ SG_ 1281 BMS_ActionCode "Action code = Data#7. Code table not defined in source document.";
+CM_ SG_ 1284 BMS_RelayOn "Relay status. 1 = Relay on, 0 = Relay off (Data#1 bit6)";
+CM_ SG_ 1284 BMS_ChargeIn "Charger IN; charging current range status; original V3.0 defines 0 Off, 1 On.";
+CM_ SG_ 1287 BMS_SOH "Source calls this SOH but defines Remained capacity in Ah, 0.1 Ah/bit; range is representable range, not rated capacity.";
+CM_ SG_ 1287 BMS_UserSOC "User SOC 0..100 percent; 1 percent/bit.";
+CM_ SG_ 1287 BMS_RealSOC "Battery SOC (BSOC in Detail); 0..100 percent; 1 percent/bit.";
+
+BA_DEF_ "Baudrate" INT 0 1000000;
+BA_DEF_ "BusType" STRING ;
+BA_DEF_ "DBName" STRING ;
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ BO_ "GenMsgSendType" ENUM "Cyclic","NoMsgSendType","IfActive";
+BA_DEF_ BO_ "VFrameFormat" ENUM "StandardCAN","ExtendedCAN","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","reserved","StandardCAN_FD","ExtendedCAN_FD";
+BA_DEF_DEF_ "Baudrate" 500000;
+BA_DEF_DEF_ "BusType" "CAN";
+BA_DEF_DEF_ "DBName" "";
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_DEF_DEF_ "GenMsgSendType" "Cyclic";
+BA_DEF_DEF_ "VFrameFormat" "StandardCAN";
+BA_ "Baudrate" 500000;
+BA_ "BusType" "CAN";
+BA_ "DBName" "SPP121_BMS";
+BA_ "GenMsgCycleTime" BO_ 1281 20;
+BA_ "GenMsgCycleTime" BO_ 1282 20;
+BA_ "GenMsgCycleTime" BO_ 1283 100;
+BA_ "GenMsgCycleTime" BO_ 1284 100;
+BA_ "GenMsgCycleTime" BO_ 1287 100;
+BA_ "GenMsgCycleTime" BO_ 1297 100;
+BA_ "GenMsgCycleTime" BO_ 1298 100;
+BA_ "GenMsgCycleTime" BO_ 1299 100;
+BA_ "GenMsgCycleTime" BO_ 1300 100;
+BA_ "GenMsgCycleTime" BO_ 1303 100;
+BA_ "GenMsgCycleTime" BO_ 1304 100;
+BA_ "GenMsgCycleTime" BO_ 1305 100;
+
+VAL_ 1284 BMS_ChargeIn 1 "Charger On" 0 "Charger Off" ;
+VAL_ 1284 BMS_RelayOn 1 "Relay On" 0 "Relay Off" ;

@@ -1,0 +1,138 @@
+﻿FormatVersion=6.0 // Do not edit this line!
+Title="BAT_SPP121"
+
+{ENUMS}
+Enum=BMS_ChargeIn_0x504(0="Charger Off", 1="Charger On")
+Enum=BMS_RelayOn_0x504(0="Relay Off", 1="Relay On")
+
+{RECEIVE}
+
+[BMS_Info1_PackStatus]
+ID=501h
+Type=Standard
+Len=8
+CycleTime=20
+Var=B000_BMS_TotalVoltage unsigned 0,16 /f:0.01 /min:0 /max:655.35 /u:"V"
+Var=B016_BMS_Current signed 16,32 /f:0.001 /min:-2147483.648 /max:2147483.647 /u:"A"
+Var=B048_BMS_LiveSignal unsigned 48,8 /min:0 /max:255
+Var=B056_BMS_ActionCode unsigned 56,8 /min:0 /max:255
+
+[BMS_Info2_PowerControl]
+ID=502h
+Type=Standard
+Len=8
+CycleTime=20
+
+[BMS_Info3_CellTempMinMax]
+ID=503h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_CellVoltageMin unsigned 0,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B016_BMS_CellVoltageMax unsigned 16,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B032_BMS_TempMin signed 32,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+Var=B048_BMS_TempMax signed 48,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+
+[BMS_Info4_FlagStatus]
+ID=504h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_Idle bit 0,1 /min:0 /max:1
+Var=B001_BMS_Discharging bit 1,1 /min:0 /max:1
+Var=B002_BMS_Charging bit 2,1 /min:0 /max:1
+Var=B003_BMS_Regenerating bit 3,1 /min:0 /max:1
+Var=B006_BMS_Driving bit 6,1 /min:0 /max:1
+Var=B008_BMS_Power bit 8,1 /min:0 /max:1
+Var=B011_BMS_ChargeIn bit 11,1 /min:0 /max:1 /e:BMS_ChargeIn_0x504
+Var=B014_BMS_RelayOn bit 14,1 /min:0 /max:1 /e:BMS_RelayOn_0x504
+Var=B015_BMS_SDCardIn bit 15,1 /min:0 /max:1
+Var=B016_BMS_CellVoltCut bit 16,1 /min:0 /max:1
+Var=B017_BMS_CellVoltDanger bit 17,1 /min:0 /max:1
+Var=B022_BMS_CellVoltTooUnder bit 22,1 /min:0 /max:1
+Var=B023_BMS_PackVoltCut bit 23,1 /min:0 /max:1
+Var=B024_BMS_PackVoltDanger bit 24,1 /min:0 /max:1
+Var=B030_BMS_PackVoltUnderCut bit 30,1 /min:0 /max:1
+Var=B031_BMS_ModuleTempOver bit 31,1 /min:0 /max:1
+Var=B032_BMS_ModuleTempHigh bit 32,1 /min:0 /max:1
+Var=B033_BMS_ModuleTempLow bit 33,1 /min:0 /max:1
+Var=B034_BMS_ModuleTempUnder bit 34,1 /min:0 /max:1
+Var=B035_BMS_CellVoltDeviationTooHigh bit 35,1 /min:0 /max:1
+Var=B036_BMS_CellVoltDeviationHigh bit 36,1 /min:0 /max:1
+Var=B037_BMS_CurrentTooHigh bit 37,1 /min:0 /max:1
+Var=B038_BMS_CurrentHigh bit 38,1 /min:0 /max:1
+Var=B039_BMS_CurrentLow bit 39,1 /min:0 /max:1
+Var=B040_BMS_CurrentTooLow bit 40,1 /min:0 /max:1
+
+[BMS_Info5_Capacity]
+ID=507h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_SOH unsigned 0,16 /f:0.1 /min:0 /max:6553.5 /u:"Ah"
+Var=B016_BMS_UserSOC unsigned 16,8 /min:0 /max:100 /u:"%"
+Var=B024_BMS_RealSOC unsigned 24,8 /min:0 /max:100 /u:"%"
+
+[BMS_Info6_CellVolt01_04]
+ID=511h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_CellVoltage01 unsigned 0,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B016_BMS_CellVoltage02 unsigned 16,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B032_BMS_CellVoltage03 unsigned 32,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B048_BMS_CellVoltage04 unsigned 48,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+
+[BMS_Info7_CellVolt05_08]
+ID=512h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_CellVoltage05 unsigned 0,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B016_BMS_CellVoltage06 unsigned 16,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B032_BMS_CellVoltage07 unsigned 32,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B048_BMS_CellVoltage08 unsigned 48,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+
+[BMS_Info8_CellVolt09_12]
+ID=513h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_CellVoltage09 unsigned 0,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B016_BMS_CellVoltage10 unsigned 16,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B032_BMS_CellVoltage11 unsigned 32,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B048_BMS_CellVoltage12 unsigned 48,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+
+[BMS_Info9_CellVolt13_14]
+ID=514h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_CellVoltage13 unsigned 0,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+Var=B016_BMS_CellVoltage14 unsigned 16,16 /f:0.0001 /min:0 /max:6.5535 /u:"V"
+
+[BMS_Info10_Temp1_3]
+ID=517h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_Temp1 signed 0,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+Var=B016_BMS_Temp2 signed 16,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+Var=B032_BMS_Temp3 signed 32,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+
+[BMS_Info11_Temp4_6]
+ID=518h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_Temp4 signed 0,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+Var=B016_BMS_Temp5 signed 16,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+Var=B032_BMS_Temp6 signed 32,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+
+[BMS_Info12_Temp7_8]
+ID=519h
+Type=Standard
+Len=8
+CycleTime=100
+Var=B000_BMS_Temp7 signed 0,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"
+Var=B016_BMS_Temp8 signed 16,16 /f:0.01 /min:-327.68 /max:327.67 /u:"degC"

@@ -1,0 +1,23 @@
+#ifndef __PARSING_BAT_SPP121_H_
+#define __PARSING_BAT_SPP121_H_
+
+#include "common_ot_util.h"
+
+void Initialize_BAT_SPP121(void);
+void Receive_Data_Parsing_BMS_Info1_PackStatus_0x501(void);
+void Receive_Data_Parsing_BMS_Info2_PowerControl_0x502(void);
+void Receive_Data_Parsing_BMS_Info3_CellTempMinMax_0x503(void);
+void Receive_Data_Parsing_BMS_Info4_FlagStatus_0x504(void);
+void Receive_Data_Parsing_BMS_Info5_Capacity_0x507(void);
+void Receive_Data_Parsing_BMS_Info6_CellVolt01_04_0x511(void);
+void Receive_Data_Parsing_BMS_Info7_CellVolt05_08_0x512(void);
+void Receive_Data_Parsing_BMS_Info8_CellVolt09_12_0x513(void);
+void Receive_Data_Parsing_BMS_Info9_CellVolt13_14_0x514(void);
+void Receive_Data_Parsing_BMS_Info10_Temp1_3_0x517(void);
+void Receive_Data_Parsing_BMS_Info11_Temp4_6_0x518(void);
+void Receive_Data_Parsing_BMS_Info12_Temp7_8_0x519(void);
+uint8_t Receive_Data_Parsing_BAT_SPP121(void);
+uint8_t Data_Parsing_BAT_SPP121(void);
+uint8_t Proc_Parsing_Data_BAT_SPP121(uint8_t rcv_state);
+
+#endif

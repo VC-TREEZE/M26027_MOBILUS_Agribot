@@ -111,82 +111,82 @@ void Processor_ERR_FAIL_SAFE(void)
 //    }
 
 	// 오류 레벨 처리
-//    switch(proc_comm.total_Err_Level)
-//    {
-//        case 4: // Handle emergency fail-safe actions
-//            {
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Throttle = 0;
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed = 0;
-//                proc_comm.remote_key_thr_acc = 0;
-//
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Gear =
-//                    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Gear == 0 ? 0 : 2;    // 0:P, 2:N
-//                proc_comm.remote_key_gear_cmd = 2;
-//
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit = 0;
-//                proc_comm.remote_key_setting_speed_limit_kph = 0;
-//
-//                double mt_FL_spd = HL_MANDO_DRV_RPM_TO_VEHICLE_SPEED_MPS(HL_INVERTER_FL_PAR_DATA.L_HL_ST2_MC2VCU_0x612.CMD.L_HL_ST2_RPM,
-//													                    HL_INVERTER_FL_PAR_DATA.L_HL_ST1_MC2VCU_0x611.CMD.L_HL_ST1_GEAR);
-//                double mt_FR_spd = HL_MANDO_DRV_RPM_TO_VEHICLE_SPEED_MPS(HL_INVERTER_FR_PAR_DATA.R_HL_ST2_MC2VCU_0x662.CMD.R_HL_ST2_RPM,
-//                                                                        HL_INVERTER_FR_PAR_DATA.R_HL_ST1_MC2VCU_0x661.CMD.R_HL_ST1_GEAR);
-//                double mt_RL_spd = HL_MANDO_DRV_RPM_TO_VEHICLE_SPEED_MPS(HL_INVERTER_RL_PAR_DATA.L_HL_ST2_MC2VCU_0x612.CMD.L_HL_ST2_RPM,
-//                                                                        HL_INVERTER_RL_PAR_DATA.L_HL_ST1_MC2VCU_0x611.CMD.L_HL_ST1_GEAR);
-//                double mt_RR_spd = HL_MANDO_DRV_RPM_TO_VEHICLE_SPEED_MPS(HL_INVERTER_RR_PAR_DATA.R_HL_ST2_MC2VCU_0x662.CMD.R_HL_ST2_RPM,
-//                                                                        HL_INVERTER_RR_PAR_DATA.R_HL_ST1_MC2VCU_0x661.CMD.R_HL_ST1_GEAR);
-//
-//                if(fabs(mt_FL_spd) > 1 || fabs(mt_FR_spd) > 1
-//                    || fabs(mt_RL_spd) > 1 || fabs(mt_RR_spd) > 1)		// 1m/s -> 3.6km/h 이상이면 브레이크
-//                {
-//                    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.Brake_Pressure = 1000;   // F(0.1)    0~100.0
-//                    proc_comm.remote_key_thr_brk = 100.0; // 0~100.0
-//                }
-//            }
-//            break;
-//        case 3: // Handle warning level 3 fail-safe actions
-//            {
-//                // TODO: 주행 중 조향각이 10도를 넘으면 기존 모드가 유지됨. Rear Only 안전 전환 절차 보완은 보류.
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.StrCtrl_Mode = 1;  //Steer Mode : 1(Rear)
-//                proc_comm.remote_key_steer_md_cmd = 1;  //Steer Mode : 1(Rear)
-//
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit = CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit < 10 ?
-//                    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit : 10 ;     // F(0.1)   0~1000 -> 0~100.0
-//                proc_comm.remote_key_setting_speed_limit_kph = proc_comm.remote_key_setting_speed_limit_kph < 3 ?
-//                    proc_comm.remote_key_setting_speed_limit_kph : 3;
-//
-//                Processor_ERR_WARNING_BRAKE();
-//            }
-//            break;
-//        case 2: // Handle warning level 2 fail-safe actions
-//            {
-//                // TODO: 주행 중 조향각이 10도를 넘으면 기존 모드가 유지됨. Front Only 안전 전환 절차 보완은 보류.
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.StrCtrl_Mode = 0;  //Steer Mode : 0(Front)
-//                proc_comm.remote_key_steer_md_cmd = 0;  //Steer Mode : 0(Front)
-//
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit = CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit < 10 ?
-//                    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit : 10 ;     // F(0.1)   0~1000 -> 0~100.0
-//                proc_comm.remote_key_setting_speed_limit_kph = proc_comm.remote_key_setting_speed_limit_kph < 3 ?
-//                    proc_comm.remote_key_setting_speed_limit_kph : 3;
-//
-//                Processor_ERR_WARNING_BRAKE();
-//            }
-//            break;
-//        case 1: // Handle warning level 1 fail-safe actions
-//            {
-//                CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit = CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit < 10 ?
-//                    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit : 10 ;     // F(0.1)   0~1000 -> 0~100.0
-//                proc_comm.remote_key_setting_speed_limit_kph = proc_comm.remote_key_setting_speed_limit_kph < 3 ?
-//                    proc_comm.remote_key_setting_speed_limit_kph : 10;
-//
-//                Processor_ERR_WARNING_BRAKE();
-//            }
-//            break;
-//        case 0: // Handle no warning or informational level actions
-//            {
-//
-//            }
-//            break;
-//    }
+   switch(proc_comm.total_Err_Level)
+   {
+       case 4: // Handle emergency fail-safe actions
+           {
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Throttle = 0;
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed = 0;
+            //    proc_comm.remote_key_thr_acc = 0;
+
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Gear =
+            //        CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Gear == 0 ? 0 : 2;    // 0:P, 2:N
+            //    proc_comm.remote_key_gear_cmd = 2;
+
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit = 0;
+            //    proc_comm.remote_key_setting_speed_limit_kph = 0;
+
+            //    double mt_FL_spd = HL_MANDO_DRV_RPM_TO_VEHICLE_SPEED_MPS(HL_INVERTER_FL_PAR_DATA.L_HL_ST2_MC2VCU_0x612.CMD.L_HL_ST2_RPM,
+			// 										                    HL_INVERTER_FL_PAR_DATA.L_HL_ST1_MC2VCU_0x611.CMD.L_HL_ST1_GEAR);
+            //    double mt_FR_spd = HL_MANDO_DRV_RPM_TO_VEHICLE_SPEED_MPS(HL_INVERTER_FR_PAR_DATA.R_HL_ST2_MC2VCU_0x662.CMD.R_HL_ST2_RPM,
+            //                                                            HL_INVERTER_FR_PAR_DATA.R_HL_ST1_MC2VCU_0x661.CMD.R_HL_ST1_GEAR);
+            //    double mt_RL_spd = HL_MANDO_DRV_RPM_TO_VEHICLE_SPEED_MPS(HL_INVERTER_RL_PAR_DATA.L_HL_ST2_MC2VCU_0x612.CMD.L_HL_ST2_RPM,
+            //                                                            HL_INVERTER_RL_PAR_DATA.L_HL_ST1_MC2VCU_0x611.CMD.L_HL_ST1_GEAR);
+            //    double mt_RR_spd = HL_MANDO_DRV_RPM_TO_VEHICLE_SPEED_MPS(HL_INVERTER_RR_PAR_DATA.R_HL_ST2_MC2VCU_0x662.CMD.R_HL_ST2_RPM,
+            //                                                            HL_INVERTER_RR_PAR_DATA.R_HL_ST1_MC2VCU_0x661.CMD.R_HL_ST1_GEAR);
+
+            //    if(fabs(mt_FL_spd) > 1 || fabs(mt_FR_spd) > 1
+            //        || fabs(mt_RL_spd) > 1 || fabs(mt_RR_spd) > 1)		// 1m/s -> 3.6km/h 이상이면 브레이크
+            //    {
+            //        CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.Brake_Pressure = 1000;   // F(0.1)    0~100.0
+            //        proc_comm.remote_key_thr_brk = 100.0; // 0~100.0
+            //    }
+           }
+           break;
+       case 3: // Handle warning level 3 fail-safe actions
+           {
+            //    // TODO: 주행 중 조향각이 10도를 넘으면 기존 모드가 유지됨. Rear Only 안전 전환 절차 보완은 보류.
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.StrCtrl_Mode = 1;  //Steer Mode : 1(Rear)
+            //    proc_comm.remote_key_steer_md_cmd = 1;  //Steer Mode : 1(Rear)
+
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit = CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit < 10 ?
+            //        CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit : 10 ;     // F(0.1)   0~1000 -> 0~100.0
+            //    proc_comm.remote_key_setting_speed_limit_kph = proc_comm.remote_key_setting_speed_limit_kph < 3 ?
+            //        proc_comm.remote_key_setting_speed_limit_kph : 3;
+
+            //    Processor_ERR_WARNING_BRAKE();
+           }
+           break;
+       case 2: // Handle warning level 2 fail-safe actions
+           {
+            //    // TODO: 주행 중 조향각이 10도를 넘으면 기존 모드가 유지됨. Front Only 안전 전환 절차 보완은 보류.
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.StrCtrl_Mode = 0;  //Steer Mode : 0(Front)
+            //    proc_comm.remote_key_steer_md_cmd = 0;  //Steer Mode : 0(Front)
+
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit = CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit < 10 ?
+            //        CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit : 10 ;     // F(0.1)   0~1000 -> 0~100.0
+            //    proc_comm.remote_key_setting_speed_limit_kph = proc_comm.remote_key_setting_speed_limit_kph < 3 ?
+            //        proc_comm.remote_key_setting_speed_limit_kph : 3;
+
+            //    Processor_ERR_WARNING_BRAKE();
+           }
+           break;
+       case 1: // Handle warning level 1 fail-safe actions
+           {
+            //    CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit = CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit < 10 ?
+            //        CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.DrvMot_Speed_Limit : 10 ;     // F(0.1)   0~1000 -> 0~100.0
+            //    proc_comm.remote_key_setting_speed_limit_kph = proc_comm.remote_key_setting_speed_limit_kph < 3 ?
+            //        proc_comm.remote_key_setting_speed_limit_kph : 10;
+
+            //    Processor_ERR_WARNING_BRAKE();
+           }
+           break;
+       case 0: // Handle no warning or informational level actions
+           {
+
+           }
+           break;
+   }
 }
 
 
