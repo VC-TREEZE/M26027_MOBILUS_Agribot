@@ -42,6 +42,8 @@ void Initialize_Notify_MOBILUS_MON(void)
 // 송신 값 채움 (proc_comm -> MOBILUS_MON_SEND) - 설계 확정 후 작성
 static void Update_Data_MOBILUS_MON(void)
 {
+	// IMU 사용 안함 : VCU_COMMUNICATION_ST 의 IMU_Comm_St 주석 처리 (Known_IMU 자리 유지), IMU_ST1~3 송신 안함
+	// MOBILUS_MON_SEND.VCU_COMMUNICATION_ST.CMD.IMU_Comm_St = ...;
 }
 
 

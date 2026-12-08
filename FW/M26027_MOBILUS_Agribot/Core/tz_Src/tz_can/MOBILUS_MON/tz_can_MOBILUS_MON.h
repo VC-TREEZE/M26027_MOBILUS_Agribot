@@ -107,7 +107,9 @@ typedef struct tag_st_VCU_COMMUNICATION_ST_0x18FF3180
 	uint8_t SteerMot3_Comm_St : 2;    // Enum(0=OFF, 1=ON, 2=Error, 3=Not_Available)
 	uint8_t SteerMot4_Comm_St : 2;    // Enum(0=OFF, 1=ON, 2=Error, 3=Not_Available)
 	uint16_t Known2 : 16;
-	uint8_t IMU_Comm_St : 2;    // Enum(0=OFF, 1=ON, 2=Error, 3=Not_Available)
+	// IMU 사용 안함 (비트 자리 유지)
+	// uint8_t IMU_Comm_St : 2;    // Enum(0=OFF, 1=ON, 2=Error, 3=Not_Available)
+	uint8_t Known_IMU : 2;
 	uint8_t Battery_Comm_St : 2;    // Enum(0=OFF, 1=ON, 2=Error, 3=Not_Available)
 	uint8_t Known3 : 4;
 	uint8_t VCU_Error_Level : 3;    // Enum(0=Alarm, 1=Warning1, 2=Warning2, 3=Warning3, 4=Emergency, 7=Not_Available)
