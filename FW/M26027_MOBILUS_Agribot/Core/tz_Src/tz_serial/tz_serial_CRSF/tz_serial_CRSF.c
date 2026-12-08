@@ -10,6 +10,7 @@ volatile un_CRSF_UART_PK CRSF_UART_RCV;
 
 volatile st_CRSF_RCV CRSF_RCV_DATA;		// UART 수신 인터럽트(DMA 이벤트)에서 갱신
 st_CRSF_RCV CRSF_PAR_DATA;					// 프로세서 처리용 : 1_parsing/RMT_CRSF 에서 CRSF_RCV_DATA 를 복사
+st_CRSF_SND CRSF_SND_DATA;					// 송신 값 : CRSF_Generate_Packet 입력
 
 uint8_t _crsf_uart_pk_seq = CRSF_UART_PK_STX;
 uint8_t _crsf_uart_dt_cnt = 0;
@@ -200,4 +201,95 @@ void CRSF_Received_data(uint8_t _dt)
 		}
 		_dt = rescan_buf[rescan_idx++];
 	}
+}
+
+
+// ===================================== TX ===================================== //
+
+static uint8_t _crsf_put_u8(uint8_t *p, uint8_t v)
+{
+	p[0] = v;
+	return 1;
+}
+static uint8_t _crsf_put_u16_be(uint8_t *p, uint16_t v)
+{
+	p[0] = (uint8_t)(v >> 8);
+	p[1] = (uint8_t)(v);
+	return 2;
+}
+static uint8_t _crsf_put_u24_be(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)(v >> 16);
+	p[1] = (uint8_t)(v >> 8);
+	p[2] = (uint8_t)(v);
+	return 3;
+}
+static uint8_t _crsf_put_u32_be(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)(v >> 24);
+	p[1] = (uint8_t)(v >> 16);
+	p[2] = (uint8_t)(v >> 8);
+	p[3] = (uint8_t)(v);
+	return 4;
+}
+
+// 송신 프레임 생성 : snd 의 TYPE 값을 pk 에 [ADDR][LEN][TYPE][PAYLOAD(빅엔디안)][CRC] 로 만든다.
+//  반환 = 전송할 바이트 수 (pk->b8[0] 부터), 0 = 미지원 TYPE
+//  pk 는 DMA 송신 버퍼로 그대로 사용하므로, 송신 완료 전에는 다시 만들지 않는다.
+uint8_t CRSF_Generate_Packet(uint8_t type, const st_CRSF_SND *snd, pun_CRSF_UART_PK pk)
+{
+	uint8_t *p;
+	uint8_t n = 0;
+	uint8_t i;
+
+	if((snd == 0x00) || (pk == 0x00))	{return 0;}
+
+	p = pk->CMD.DATA;
+
+	switch(type)
+	{
+		case CRSF_UART_TYPE_GPS:
+			{
+				n += _crsf_put_u32_be(&p[n], (uint32_t)snd->GPS.LATITUDE);
+				n += _crsf_put_u32_be(&p[n], (uint32_t)snd->GPS.LONGITUDE);
+				n += _crsf_put_u16_be(&p[n], snd->GPS.GROUNDSPEED);
+				n += _crsf_put_u16_be(&p[n], snd->GPS.HEADING);
+				n += _crsf_put_u16_be(&p[n], snd->GPS.ALTITUDE);
+				n += _crsf_put_u8(&p[n], snd->GPS.SATELLITES);
+			}
+			break;
+		case CRSF_UART_TYPE_BATTERY_SENSOR:
+			{
+				n += _crsf_put_u16_be(&p[n], snd->BATTERY.VOLTAGE);
+				n += _crsf_put_u16_be(&p[n], snd->BATTERY.CURRENT);
+				n += _crsf_put_u24_be(&p[n], snd->BATTERY.CAPACITY);
+				n += _crsf_put_u8(&p[n], snd->BATTERY.REMAINING);
+			}
+			break;
+		case CRSF_UART_TYPE_ATTITUDE:
+			{
+				n += _crsf_put_u16_be(&p[n], (uint16_t)snd->ATTITUDE.PITCH);
+				n += _crsf_put_u16_be(&p[n], (uint16_t)snd->ATTITUDE.ROLL);
+				n += _crsf_put_u16_be(&p[n], (uint16_t)snd->ATTITUDE.YAW);
+			}
+			break;
+		case CRSF_UART_TYPE_FLIGHT_MODE:
+			{
+				for(i = 0; (i < (CRSF_SND_FLIGHT_MODE_TEXT_MAX - 1)) && (snd->FLIGHT_MODE.TEXT[i] != '\0'); i++)
+				{
+					p[n++] = (uint8_t)snd->FLIGHT_MODE.TEXT[i];
+				}
+				p[n++] = '\0';
+			}
+			break;
+		default:
+			return 0;
+	}
+
+	pk->CMD.ADDR = CRSF_ADDR_FLIGHT_CONTROLLER;
+	pk->CMD.LEN = (uint8_t)(n + 2);						// TYPE + PAYLOAD + CRC
+	pk->CMD.TYPE = type;
+	p[n] = _crsf_crc8(&pk->b8[2], (uint8_t)(n + 1));	// CRC : TYPE ~ PAYLOAD
+
+	return (uint8_t)(n + 4);							// ADDR + LEN + TYPE + PAYLOAD + CRC
 }

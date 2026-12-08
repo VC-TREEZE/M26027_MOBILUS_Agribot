@@ -5,6 +5,7 @@
 void Notify_Data_Initialize(void)
 {
 	Initialize_Notify_MOBILUS_MON();
+	Initialize_Notify_RMT_CRSF();
 }
 
 uint32_t _time_tick_notify = 0;
@@ -46,6 +47,12 @@ void Notify_Communication_Data(void)
 
 	// CAN1 - MOBILUS_MON (J1939 VCU -> 모니터링)
 	if(true != Notify_Data_MOBILUS_MON())
+	{
+		//Data Send Error//
+	}
+
+	// LPUART1 - RMT_CRSF (VCU -> ER8GV 텔레메트리, 10ms 간격 순환)
+	if(true != Notify_Data_RMT_CRSF())
 	{
 		//Data Send Error//
 	}

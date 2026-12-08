@@ -32,6 +32,18 @@
 #define CRSF_UART_LEN_LINK_STATISTICS		12
 #define CRSF_UART_LEN_RC_CHANNELS_PACKED	24
 
+// TX (Controller -> ER8GV -> 송신기 텔레메트리) //
+//  프레임 : ADDR(0xC8) + LEN(TYPE + PAYLOAD + CRC) + TYPE + PAYLOAD + CRC
+//  PAYLOAD 의 여러 바이트 값은 빅엔디안 (CRSF_Generate_Packet 에서 변환)
+#define CRSF_ADDR_FLIGHT_CONTROLLER			0xC8	// 송신 프레임 ADDR (SYNC)
+
+#define CRSF_UART_TYPE_GPS					0x02	// PAYLOAD 15
+#define CRSF_UART_TYPE_BATTERY_SENSOR		0x08	// PAYLOAD 8
+#define CRSF_UART_TYPE_ATTITUDE				0x1E	// PAYLOAD 6
+#define CRSF_UART_TYPE_FLIGHT_MODE			0x21	// PAYLOAD 문자열 + '\0'
+
+#define CRSF_SND_FLIGHT_MODE_TEXT_MAX		16		// '\0' 포함
+
 // CRC-8/DVB-S2 : poly 0xD5, init 0x00, TYPE ~ PAYLOAD
 #define CRSF_CRC8_POLY						0xD5
 
@@ -55,6 +67,50 @@ typedef union tag_un_CRSF_UART_PK
 	st_CRSF_UART_PK CMD;
 	uint8_t b8[CRSF_RCV_PK_MAX_SIZE];
 }un_CRSF_UART_PK, *pun_CRSF_UART_PK;
+
+// ---- TX PAYLOAD (원시값, 배율 적용 후 정수) : 송신 버퍼는 CRSF_Generate_Packet 으로 만든다 ---- //
+
+// 0x02 GPS
+typedef struct tag_st_CRSF_SND_GPS
+{
+	int32_t LATITUDE;										// deg x 1e7
+	int32_t LONGITUDE;										// deg x 1e7
+	uint16_t GROUNDSPEED;									// km/h x 10
+	uint16_t HEADING;										// deg x 100
+	uint16_t ALTITUDE;										// m + 1000 (1000 = 0 m)
+	uint8_t SATELLITES;										// 위성 수
+}st_CRSF_SND_GPS, *pst_CRSF_SND_GPS;
+
+// 0x08 BATTERY_SENSOR
+typedef struct tag_st_CRSF_SND_BATTERY
+{
+	uint16_t VOLTAGE;										// V x 10
+	uint16_t CURRENT;										// A x 10
+	uint32_t CAPACITY;										// mAh (24bit 사용)
+	uint8_t REMAINING;										// %
+}st_CRSF_SND_BATTERY, *pst_CRSF_SND_BATTERY;
+
+// 0x1E ATTITUDE
+typedef struct tag_st_CRSF_SND_ATTITUDE
+{
+	int16_t PITCH;											// rad x 10000
+	int16_t ROLL;											// rad x 10000
+	int16_t YAW;											// rad x 10000
+}st_CRSF_SND_ATTITUDE, *pst_CRSF_SND_ATTITUDE;
+
+// 0x21 FLIGHT_MODE
+typedef struct tag_st_CRSF_SND_FLIGHT_MODE
+{
+	char TEXT[CRSF_SND_FLIGHT_MODE_TEXT_MAX];				// 표시 문자열 ('\0' 종료, 최대 15자)
+}st_CRSF_SND_FLIGHT_MODE, *pst_CRSF_SND_FLIGHT_MODE;
+
+typedef struct tag_st_CRSF_SND
+{
+	st_CRSF_SND_GPS GPS;
+	st_CRSF_SND_BATTERY BATTERY;
+	st_CRSF_SND_ATTITUDE ATTITUDE;
+	st_CRSF_SND_FLIGHT_MODE FLIGHT_MODE;
+}st_CRSF_SND, *pst_CRSF_SND;
 
 typedef struct tag_st_CRSF_RCV
 {
@@ -80,9 +136,11 @@ typedef struct tag_st_CRSF_RCV
 
 extern volatile st_CRSF_RCV CRSF_RCV_DATA;		// ISR 수신 버퍼 (메인 루프에서 직접 읽지 않음)
 extern st_CRSF_RCV CRSF_PAR_DATA;					// 프로세서 처리용 (1_parsing/RMT_CRSF 에서 복사, 무수신 판정)
+extern st_CRSF_SND CRSF_SND_DATA;					// 송신 값 (3_notify/RMT_CRSF 에서 채움, 값 입력은 추후)
 
 
 void CRSF_Received_data(uint8_t _dt);
 void CRSF_Reset_Receiver(void);
+uint8_t CRSF_Generate_Packet(uint8_t type, const st_CRSF_SND *snd, pun_CRSF_UART_PK pk);	// 송신 프레임 생성, 반환 = 전송 길이 (0 = 미지원 TYPE)
 
 #endif // __TZ_SERIAL_CRSF_H_
