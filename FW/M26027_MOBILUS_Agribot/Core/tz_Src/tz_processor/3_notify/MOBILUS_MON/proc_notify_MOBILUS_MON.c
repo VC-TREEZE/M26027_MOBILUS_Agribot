@@ -3,7 +3,7 @@
 /*
  * MOBILUS_MON : VCU -> 모니터링 송신
  *  - 메시지마다 DBC 주기(GenMsgCycleTime)로 송신
- *  - 신호 값 채우기(proc_comm -> MOBILUS_MON_SEND)는 설계 확정 후 Update_Data_MOBILUS_MON() 에 작성
+ *  - 신호 값 채우기(proc_comm -> MOBILUS_MON_SEND)는 Update_Data_MOBILUS_MON() 에 확정된 신호부터 작성
  */
 
 typedef struct tag_st_notify_MOBILUS_MON_item
@@ -39,9 +39,35 @@ void Initialize_Notify_MOBILUS_MON(void)
 }
 
 
-// 송신 값 채움 (proc_comm -> MOBILUS_MON_SEND) - 설계 확정 후 작성
+// 물리값 -> J1939 원시값 (raw = (값 - Offset) / Factor, 0 ~ 65535 제한)
+static uint16_t _mon_raw_u16(float value, float factor, float offset)
+{
+	float raw = ((value - offset) / factor) + 0.5f;
+
+	if(raw <= 0.0f)			{return 0U;}
+	if(raw >= 65535.0f)		{return 65535U;}
+	return (uint16_t)raw;
+}
+
+
+// 송신 값 채움 (proc_comm -> MOBILUS_MON_SEND) - 확정된 신호만 작성
 static void Update_Data_MOBILUS_MON(void)
 {
+	pst_VCU_DRV_MOT_ST_0x18FF3A80 mot_st = &MOBILUS_MON_SEND.VCU_DRV_MOT_ST_0x18FF3A80.CMD;
+	pst_VCU_DRV_MOT_ST4_0x18FF3D80 mot_st4 = &MOBILUS_MON_SEND.VCU_DRV_MOT_ST4_0x18FF3D80.CMD;
+
+	// 구동 토크 : 드라이버 토크 모드 = 전류 제어 (토크 객체 없음) -> 사용자 토크 지령 0.01A (크기, 방향 = 기어)
+	mot_st->DrvMot1_Torque_Cmd = _mon_raw_u16((float)proc_comm.drv_motor[PROC_CH_FL].torque_001a_cmd * 0.01f, 0.01f, -320.0f);
+	mot_st->DrvMot2_Torque_Cmd = _mon_raw_u16((float)proc_comm.drv_motor[PROC_CH_FR].torque_001a_cmd * 0.01f, 0.01f, -320.0f);
+	mot_st->DrvMot3_Torque_Cmd = _mon_raw_u16((float)proc_comm.drv_motor[PROC_CH_RL].torque_001a_cmd * 0.01f, 0.01f, -320.0f);
+	mot_st->DrvMot4_Torque_Cmd = _mon_raw_u16((float)proc_comm.drv_motor[PROC_CH_RR].torque_001a_cmd * 0.01f, 0.01f, -320.0f);
+
+	// 구동 전류 : 상전류 0x2100 피드백 (부호 없음) = 실제 토크 크기
+	mot_st4->DrvMot1_Curr = _mon_raw_u16(proc_comm.drv_motor[PROC_CH_FL].phase_curr_a_st, 0.01f, -320.0f);
+	mot_st4->DrvMot2_Curr = _mon_raw_u16(proc_comm.drv_motor[PROC_CH_FR].phase_curr_a_st, 0.01f, -320.0f);
+	mot_st4->DrvMot3_Curr = _mon_raw_u16(proc_comm.drv_motor[PROC_CH_RL].phase_curr_a_st, 0.01f, -320.0f);
+	mot_st4->DrvMot4_Curr = _mon_raw_u16(proc_comm.drv_motor[PROC_CH_RR].phase_curr_a_st, 0.01f, -320.0f);
+
 	// IMU 사용 안함 : VCU_COMMUNICATION_ST 의 IMU_Comm_St 주석 처리 (Known_IMU 자리 유지), IMU_ST1~3 송신 안함
 	// MOBILUS_MON_SEND.VCU_COMMUNICATION_ST.CMD.IMU_Comm_St = ...;
 }

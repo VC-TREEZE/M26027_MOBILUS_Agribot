@@ -54,6 +54,8 @@ static uint8_t Proc_Parsing_State_CANOPEN_DRV(const st_PAR_DRV_CH *ch, uint8_t r
 		drv->position_raw_st = 0;
 		drv->phase_curr_a_st = 0.0f;
 		drv->bus_curr_a_st = 0.0f;
+		drv->pwm_pct_st = 0.0f;
+		drv->temp_c_st = 0.0f;
 		return false;
 	}
 
@@ -72,6 +74,8 @@ static uint8_t Proc_Parsing_State_CANOPEN_DRV(const st_PAR_DRV_CH *ch, uint8_t r
 	drv->position_raw_st = rcv->tpdo1.CMD.position;
 	drv->phase_curr_a_st = (float)rcv->tpdo2.CMD.phase_curr_001a * 0.01f;
 	drv->bus_curr_a_st = (float)rcv->tpdo2.CMD.bus_curr_001a * 0.01f;
+	drv->pwm_pct_st = (float)((int32_t)rcv->tpdo2.CMD.pwm_01pct * ch->dir * dir_gear) * 0.1f;
+	drv->temp_c_st = (float)rcv->tpdo2.CMD.temp_01c * 0.1f;
 	return true;
 }
 

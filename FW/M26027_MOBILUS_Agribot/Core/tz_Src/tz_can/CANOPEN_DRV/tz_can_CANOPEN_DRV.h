@@ -16,7 +16,7 @@
  *               M26027_Driving_CANopen_4CH_N5to8.dbc
  *  - 통신     : CAN2(전륜 FL/FR) / CAN3(후륜 RL/RR), 같은 축 조향과 같은 버스, 500kbps, 11bit 표준 ID, Node 5~8
  *  - 제어     : RPDO1(모드/지령값/위치기준/목표위치), RPDO2(가속/감속/최대속도)
- *               TPDO1(위치/정류주파수), TPDO2(상전류/전원전류), TPDO3(고장/스톨/모드/오류)
+ *               TPDO1(위치/정류주파수), TPDO2(상전류/전원전류/PWM/온도), TPDO3(고장/스톨/모드/오류)
  */
 
 
@@ -49,7 +49,7 @@
 #define CANOPEN_DRV_COB_EMCY			0x080
 #define CANOPEN_DRV_COB_TPDO1			0x180		// 드라이버 -> 마스터 : 위치 / 정류주파수(속도)
 #define CANOPEN_DRV_COB_RPDO1			0x200		// 마스터 -> 드라이버 : 모드 / 지령값 / 위치기준 / 목표위치
-#define CANOPEN_DRV_COB_TPDO2			0x280		// 드라이버 -> 마스터 : 상전류 / 전원전류
+#define CANOPEN_DRV_COB_TPDO2			0x280		// 드라이버 -> 마스터 : 상전류 / 전원전류 / PWM / 온도
 #define CANOPEN_DRV_COB_RPDO2			0x300		// 마스터 -> 드라이버 : 가속 / 감속 / 최대속도
 #define CANOPEN_DRV_COB_TPDO3			0x380		// 드라이버 -> 마스터 : 고장 / 스톨 / 모드 / 오류
 #define CANOPEN_DRV_COB_SDO_RESP		0x580		// 드라이버 -> 마스터 : SDO 응답
@@ -120,10 +120,12 @@
 #define DRV_OBJ_ACC						0x2006		// 가속도 0.1Hz/s (SDO 2B, Abort 시 4B 자동 재송신 / RPDO2 16비트 매핑)
 #define DRV_OBJ_DEC						0x2007		// 감속도 0.1Hz/s
 #define DRV_OBJ_MAX_SPEED				0x2008		// 최대 속도 0.1Hz (SDO 32비트 0x23 쓰기 실측 확정)
-#define DRV_OBJ_PHASE_CURRENT			0x2100		// U16 모터 상전류 0.01A (부호 없음)
+#define DRV_OBJ_PHASE_CURRENT			0x2100		// U16 모터 상전류 0.01A (부호 없음) : 토크 크기 (토크 객체 없음, 매뉴얼 1.3.6)
+#define DRV_OBJ_OUTPUT_PWM				0x2101		// S16 출력 PWM 0.1% (-1000~1000) : 부호 = 출력 방향
 #define DRV_OBJ_COMM_FREQ				0x2102		// S32 정류 주파수 0.1Hz (부호 있음, 16비트 매핑 사례 있음)
 #define DRV_OBJ_POSITION				0x2105		// S32 홀 위치 카운트
 #define DRV_OBJ_BUS_CURRENT				0x210C		// U16 전원(배터리) 전류 0.01A (부호 없음)
+#define DRV_OBJ_TEMP					0x210F		// U16 파워 소자 근처 온도 0.1°C (매뉴얼 7.6.2 표에는 0x021F 오기)
 #define DRV_OBJ_STALL					0x2111		// U8  스톨 상태
 #define DRV_OBJ_FAULT					0x2112		// U8  고장 상태
 #define DRV_OBJ_ERR_REGISTER			0x1001		// U8  오류 레지스터
@@ -190,16 +192,18 @@ typedef union tag_un_DRV_TPDO1
 	uint8_t b8[8];
 }un_DRV_TPDO1;
 
-// TPDO2 (0x280+N) : 0x2100 상전류 / 0x210C 전원전류
+// TPDO2 (0x280+N) : 0x2100 상전류 / 0x210C 전원전류 / 0x2101 출력 PWM / 0x210F 온도
 typedef struct tag_st_DRV_TPDO2
 {
-	uint16_t phase_curr_001a;	// 모터 상전류 0.01A (부호 없음 -> 방향은 지령/속도로 판단)
+	uint16_t phase_curr_001a;	// 모터 상전류 0.01A (부호 없음 -> 방향은 PWM/속도로 판단) : 토크 크기
 	uint16_t bus_curr_001a;		// 전원(배터리) 전류 0.01A (부호 없음)
+	int16_t pwm_01pct;			// 출력 PWM 0.1% (-1000~1000, 드라이버 원시 방향)
+	uint16_t temp_01c;			// 파워 소자 근처 온도 0.1°C
 }st_DRV_TPDO2;
 typedef union tag_un_DRV_TPDO2
 {
 	st_DRV_TPDO2 CMD;
-	uint8_t b8[4];
+	uint8_t b8[8];
 }un_DRV_TPDO2;
 
 // TPDO3 (0x380+N) : 0x2112 고장 / 0x2111 스톨 / 0x2000 모드 / 0x1001 오류

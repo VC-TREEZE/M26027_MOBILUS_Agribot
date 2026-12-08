@@ -142,7 +142,7 @@ uint8_t Receive_Data_Parsing_CANOPEN_DRV_FL(void)
 	{
 		Receive_Data_Parsing_ALIVE_tpdo1_CANOPEN_DRV_FL();
 	}
-	//tpdo2 : 상전류 / 전원전류
+	//tpdo2 : 상전류 / 전원전류 / 출력 PWM / 온도
 	if(CANOPEN_DRV_FL_RCV_DATA.IS_RD_tpdo2 == true)
 	{
 		Receive_Data_Parsing_ALIVE_tpdo2_CANOPEN_DRV_FL();

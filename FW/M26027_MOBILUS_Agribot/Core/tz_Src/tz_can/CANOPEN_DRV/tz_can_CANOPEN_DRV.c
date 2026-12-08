@@ -42,11 +42,16 @@ static void RXCAN_CANOPEN_DRV(volatile st_CANOPEN_DRV_RCV *rcv, uint8_t node, FD
 		rcv->ALIVE_tpdo1++;
 		rcv->live_count++;
 	}
-	else if((id == CANOPEN_DRV_COB_TPDO2 + node) && (head->DataLength == FDCAN_DLC_BYTES_4))
+	else if((id == CANOPEN_DRV_COB_TPDO2 + node) &&
+			((head->DataLength == FDCAN_DLC_BYTES_8) || (head->DataLength == FDCAN_DLC_BYTES_6) || (head->DataLength == FDCAN_DLC_BYTES_4)))
 	{
 		//0x2100	2byte	상전류 0.01A
 		//0x210C	2byte	전원전류 0.01A
-		fast_memory_copy(receive, rcv->tpdo2.b8, 4);
+		//0x2101	2byte	출력 PWM 0.1%	(매핑 Abort 시 DLC 6/4 -> 없는 값 0)
+		//0x210F	2byte	온도 0.1°C
+		uint32_t len = (head->DataLength == FDCAN_DLC_BYTES_8) ? 8U : ((head->DataLength == FDCAN_DLC_BYTES_6) ? 6U : 4U);
+		fast_memory_set_zero(rcv->tpdo2.b8, sizeof(rcv->tpdo2.b8));
+		fast_memory_copy(receive, rcv->tpdo2.b8, len);
 		rcv->IS_RD_tpdo2 = true;
 		rcv->ALIVE_tpdo2++;
 		rcv->live_count++;

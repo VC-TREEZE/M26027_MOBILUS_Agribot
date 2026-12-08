@@ -78,6 +78,8 @@ typedef struct tag_st_proc_drv_motor
 	int32_t position_raw_st;				// 홀 위치 카운트 (드라이버 원시 절대 위치, 부호 연산 전) : 위치 고정 캡처용
 	float phase_curr_a_st;					// 모터 상전류 A (부호 없음)
 	float bus_curr_a_st;					// 전원(배터리) 전류 A (부호 없음)
+	float pwm_pct_st;						// 출력 PWM % (-100~100, 기어 진행 방향 = +) : 토크 방향
+	float temp_c_st;						// 드라이버 파워 소자 근처 온도 °C
 }st_proc_drv_motor, *pst_proc_drv_motor;
 
 // 조향 장치 채널 (proc_comm.str_motor[PROC_CH_CNT])
