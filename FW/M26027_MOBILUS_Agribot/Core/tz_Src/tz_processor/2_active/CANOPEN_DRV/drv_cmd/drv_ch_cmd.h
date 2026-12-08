@@ -4,31 +4,37 @@
 #include "common_ot_util.h"
 
 /*
- * 구동 모터 채널 명령 처리 (proc_comm 채널별 변수 -> 채널 API)
+ * 구동 모터 채널 명령 처리 (proc_comm 채널별 변수 -> 채널 API) : 채널마다 독립 동작
  *  - 채널 데이터 : proc_comm.drv_motor[ch] (st_proc_drv_motor, proc_common.h)
- *      입력 : gear_cmd / mode_cmd / speed_mps_cmd / torque_001a_cmd / brake_pct_cmd / emg_cmd
- *             max_speed_mps_cmd / acc_mps2_cmd / dec_mps2_cmd (0 = 기본값)
- *      상대 위치 : mode_cmd = DRV_CH_MODE_POSITION, relative_position_cmd (0 = 자리 유지),
- *                  position_speed_01hz_cmd (0 = 기본 저속), position_request_cmd 증가 시 1회 요청.
- *                  기어 방향 미사용. 긴급/브레이크 우선, 주행 중이면 정상정지 후 위치 API 접수.
- *                  같은 이동 재요청도 요청 번호를 다시 증가한다. 유지 중에는 증가시키지 않는다.
- *                  피드백 position_request_st = 접수 번호, position_active_st = 모드 확인 상태.
- *      출력 : act_cmd / brake_torque_001a_cmd / speed_01hz_st / speed_mps_st
+ *      입력 : gear_cmd / mode_cmd / speed_mps_cmd / torque_001a_cmd / brake_pct_cmd / stop_cmd / emg_cmd
+ *             max_speed_mps_cmd / acc_mps2_cmd / dec_mps2_cmd / position_speed_01hz_cmd (0 = 기본값)
+ *      출력 : act_cmd / brake_torque_001a_cmd / rollback_brk_cmd / lock_position_cmd
+ *      상태 : ready_st / fault_st / fb_lost_st / lock_st / speed_01hz_st / speed_mps_st / position_st
+ *  - 부호 : 기어 진행 방향 = + (D/N/P : 차량 전진 = +, R : 차량 후진 = +) - 파싱에서 연산
+ *           송신 시 기어 부호를 다시 곱해 채널 API(차량 전진 = +)로 넘긴다.
  *  - 속도 단위 : 입출력 m/s, 내부(드라이버) 0.1Hz 정류주파수
  *      변환 함수 : Drv_Mps_To_01Hz / Drv_01Hz_To_Mps (CANOPEN_DRV_common.c)
- *  - 구동 모터 상태(속도)만 사용한다. 다른 장치(조향 등) 상태는 보지 않는다.
+ *  - 구동 모터 상태(속도/위치)만 사용한다. 다른 장치(조향 등) 상태는 보지 않는다.
+ *  - 고장 코드 / 피드백 끊김에도 정지하지 않는다. (상태만 알림 : fault_st / fb_lost_st)
  *  - 주행 제어기(DRV_CTRL_CMD.enable = 1) 사용 중에는 실행하지 않는다.
  *
+ *  명령 시퀀스 (채널 API) : 속도 제어 / 토크 제어 / 위치 고정 / 정상정지 / 긴급정지
+ *
  *  판단 순서 (채널별, DRV_CH_CMD_PERIOD_MS 주기)
- *   0. 긴급 정지(emg_cmd)              -> 최대 역토크(DRV_BRK_EMG_001A) 제동 -> 정지 -> 잠김 (기어 무관, 해제 전까지 유지)
- *   1. 기어 P                         -> 잠김 (드라이버 정상정지 0x10 : 정지 후 자가잠금 전류 유지)
- *   2. 브레이크 > 0
- *        |속도| > 정지 속도           -> 제동 : Drv_Brake_Calc 역토크 (토크 모드)
- *        |속도| <= 정지 속도          -> 잠김
- *        속도 부호가 제동 시작 방향과 반대 -> 즉시 잠김 (0 통과 = 역토크로 역주행 시작 방지)
- *   3. 브레이크 0 + 기어 R/D + 지령 > 0 -> 잠김 해제, 주행 (속도/토크 모드, 방향 = 기어)
- *   4. 그 외 (지령 0 / N)              -> 잠김 상태면 유지, 아니면 대기
- *                                       (속도 모드 D/R : 속도 0 지령, 토크 모드 또는 N : 토크 0)
+ *   0. 긴급정지(emg_cmd)              -> 긴급정지 명령(0x11)만 송신 (기어/지령 무관 최우선, 해제 후에도 가속 전까지 0x11 유지)
+ *   1. 정상정지(stop_cmd)             -> 정상정지(0x10) : 구동 중인 모터 정지만 (정지 후 유지력 없음)
+ *   2. 기어 P                         -> 위치 고정 (현재 절대 위치 캡처, 가속 무시)
+ *   3. 위치 고정 / 긴급정지 후 유지 중
+ *        가속 > 0 (브레이크 0)        -> 고정 해제 : 설정 모드(속도/토크) 전환 송신 -> 이 채널 모드 에코 확인 -> 주행
+ *                                       (N 은 토크 0 전환 확인 후 관성)
+ *        그 외 (기어 R/N/D 변경 포함) -> 고정 유지
+ *   4. 브레이크 > 0 (가속 0 강제)     -> 역토크 제동 (토크 모드, Drv_Brake_Calc)
+ *        |속도| <= 정지 근사 또는 0 통과 -> 고정 대기 : 정지 직전 역토크 유지 (0 통과 시 역토크 0)
+ *        고정 대기 DRV_LOCK_SETTLE_MS 유지 -> 위치 고정 (그 순간의 절대 위치)
+ *        대기 중 속도/위치가 벗어나면   -> 다시 제동
+ *   5. 가속 0 + 브레이크 0 + D/R + 기어 반대 방향 밀림 -> 자동 제동 (DRV_ROLLBACK_BRAKE_PCT) -> 4와 같은 흐름
+ *   6. 가속 > 0 + 브레이크 0 + R/D   -> 주행 (속도/토크 모드, 방향 = 기어)
+ *   7. 그 외 (가속 0 / N)             -> 관성 (토크 0)
  */
 
 
@@ -45,18 +51,25 @@
 #define DRV_CH_GEAR_N					2
 #define DRV_CH_GEAR_D					3
 
-// 모드 (drv_motor[].mode_cmd)
+// 가속 모드 (drv_motor[].mode_cmd)
 #define DRV_CH_MODE_SPEED				0
 #define DRV_CH_MODE_TORQUE				1
-#define DRV_CH_MODE_POSITION				2		// 요청 번호 변경 시 상대 이동 1회 (기어 방향 미사용)
 
 // 지령 종류 (drv_motor[].act_cmd)
 #define DRV_ACT_NONE					0		// 통신/Init 미완료
-#define DRV_ACT_LOCK					1		// 잠김 (정상정지 0x10)
-#define DRV_ACT_DRIVE					2		// 주행
-#define DRV_ACT_BRAKE					3		// 역토크 제동
-#define DRV_ACT_IDLE					4		// 지령 0 / N
-#define DRV_ACT_POSITION					5		// 상대 위치 요청/유지 (성립 확인: position_active_st)
+#define DRV_ACT_LOCK					1		// 위치 고정 (0x03, 절대 위치) : 성립 확인 lock_st
+#define DRV_ACT_DRIVE					2		// 주행 (속도/토크)
+#define DRV_ACT_BRAKE					3		// 역토크 제동 (토크)
+#define DRV_ACT_COAST					4		// 관성 (토크 0)
+#define DRV_ACT_LOCK_WAIT				5		// 고정 대기 (정지 직전 역토크 유지, DRV_LOCK_SETTLE_MS 계수)
+#define DRV_ACT_RELEASE					6		// 고정 해제 : 설정 모드 전환 확인 중 (지령 0)
+#define DRV_ACT_STOP					7		// 정상정지 (0x10)
+#define DRV_ACT_EMG						8		// 긴급정지 (0x11)
+
+// Drv_Brake_Calc 반환
+#define DRV_BRK_RUN						0		// 제동 중 (역토크 계산)
+#define DRV_BRK_STOP					1		// 정지 근사 (정지 직전 역토크 유지)
+#define DRV_BRK_CROSS					2		// 0 통과 (역토크 0)
 
 
 // 처리 주기
@@ -64,13 +77,21 @@
 
 // 브레이크 (역토크) 튜닝값 - 실차 검증하며 조정
 #define DRV_BRK_MAX_001A				(800)		// 브레이크 100% 역토크 0.01A (8.00A)
-#define DRV_BRK_EMG_001A				(1500)		// 긴급 정지 역토크 0.01A (15.00A)
-#define DRV_BRK_STOP_SPD_MPS			(0.016f)	// 정지 판정 |속도| m/s (바퀴 약 0.5RPM) -> 잠김
 #define DRV_BRK_FADE_SPD_MPS			(0.16f)		// 이 속도 미만에서 역토크 감소 시작 m/s (바퀴 약 5RPM)
 #define DRV_BRK_FADE_MIN				(0.3f)		// 정지 직전 최소 역토크 비율 (역방향 구동 방지)
 
+// 위치 고정 (브레이크 -> 정지 근사 유지 -> 절대 위치 고정)
+#define DRV_LOCK_STOP_SPD_MPS			(0.016f)	// 정지 근사 판정 |속도| m/s (바퀴 약 0.5RPM, 드라이버 측정 하한 10Hz ≈ 0.063 m/s 미만 = 0 표시) ※ 실기 결정
+#define DRV_LOCK_SETTLE_MS				(1000U)		// 정지 근사 유지 시간 -> 위치 고정
+#define DRV_LOCK_WAIT_POS_CNT			(30)		// 고정 대기 중 위치 변화 허용 홀 카운트 (초과 시 다시 제동, 0 = 사용 안 함) ※ 실기 결정
+#define DRV_LOCK_WAIT_TQ_DECAY			(0.8f)		// 고정 대기 중 유지 역토크가 바퀴를 미는 방향으로 움직이면 주기마다 곱하는 비율 (평지 반대 밀어냄 방지)
 
-uint8_t Drv_Brake_Calc(pst_proc_drv_motor drv);
+// 가속 0 기어 반대 방향 밀림 자동 제동 (D/R, N 제외)
+#define DRV_ROLLBACK_DETECT_SPD_MPS		(0.07f)		// 감지 속도 m/s (측정 하한 ≈0.063 m/s 이상) ※ 실기 결정
+#define DRV_ROLLBACK_BRAKE_PCT			(50.0f)		// 자동 제동 세기 % ※ 실기 결정
+
+
+uint8_t Drv_Brake_Calc(pst_proc_drv_motor drv, float brake_pct);
 
 void Initialize_Ch_Cmd_CANOPEN_DRV(void);
 void Proc_Ch_Cmd_CANOPEN_DRV(void);

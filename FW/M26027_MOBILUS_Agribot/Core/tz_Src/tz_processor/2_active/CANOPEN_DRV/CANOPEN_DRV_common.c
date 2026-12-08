@@ -8,6 +8,8 @@
  *  - 선언 위치 : DRV_XX/DRV_XX_common.h (채널 API), drv_ctrl/ctrl_drv_motor_comm.h (주행 제어기 API),
  *               tz_can/CANOPEN_DRV/tz_can_CANOPEN_DRV.h (피드백 구조체)
  *  - 부호     : 채널 API의 지령/피드백은 "차량 전진 = +" (바퀴 장착 방향 CANOPEN_DRV_DIR_XX 는 채널 내부에서 곱함)
+ *               채널 명령(proc_comm.drv_motor[])의 XXX_st 속도/위치는 "기어 진행 방향 = +" (D/N/P 전진 +, R 후진 +)
+ *               위치 고정 위치는 드라이버 원시 절대 위치 (부호 연산 전)
  *  - 단위     : 속도 0.1Hz (정류 주파수, P=20 G=5 -> 1 = 모터 0.1RPM = 바퀴 0.02RPM, 바퀴 RPM x 50 = 지령)
  *               토크 0.01A (모터 상전류, 200 = 2.00A)
  *
@@ -19,38 +21,47 @@
  * --------------------------------------------------------------------------------------------
  *  0. 채널 명령 : proc_comm.drv_motor[ch] (st_proc_drv_motor, ch = PROC_CH_FL / FR / RL / RR)
  * --------------------------------------------------------------------------------------------
- *  입력  .gear_cmd                DRV_CH_GEAR_P(잠김) / R / N / D
- *        .mode_cmd                DRV_CH_MODE_SPEED / DRV_CH_MODE_TORQUE / DRV_CH_MODE_POSITION
- *        .relative_position_cmd   상대 이동량 홀 카운트 (차량 전진 = +), 0 = 현재 위치 유지
- *        .position_speed_01hz_cmd 위치 이동속도 양수 0.1Hz (0 = 기본값 100, 벤치 확인 필요)
- *        .position_request_cmd    이동량/속도를 먼저 쓴 후 증가시켜 1회 요청 (유지 중에는 변경하지 않음)
- *        .position_request_st     채널 API가 접수한 요청 번호 (통신 재초기화 시 미처리 요청 폐기)
- *        .position_active_st      새 TPDO3에서 위치 모드 확인됨 (도착/실제 잠금 성능 판정은 별도)
- *        .speed_mps_cmd           속도 모드 목표 m/s (크기만, 방향 = 기어, 내부에서 0.1Hz로 변환)
+ *  입력  .gear_cmd                DRV_CH_GEAR_P(위치 고정) / R / N / D  (채널마다 따로 지정 가능 : 제로턴 좌 D / 우 R)
+ *        .mode_cmd                가속 모드 DRV_CH_MODE_SPEED / DRV_CH_MODE_TORQUE
+ *        .speed_mps_cmd           속도 모드 가속 지령 m/s (크기만, 방향 = 기어, 내부에서 0.1Hz로 변환)
+ *        .torque_001a_cmd         토크 모드 가속 지령 0.01A (크기만, 방향 = 기어)
  *        .max_speed_mps_cmd       최대 속도 m/s   (0 = CANOPEN_DRV_DEF_MAX_SPEED_MPS 13.9)
  *        .acc_mps2_cmd / .dec_mps2_cmd   가속도 / 감속도 m/s^2 (0 = 기본값 5.0)
- *        .torque_001a_cmd         토크 모드 목표 0.01A (크기만, 방향 = 기어)
- *        .brake_pct_cmd           브레이크 0 ~ 100 %
- *        .emg_cmd                 1 = 긴급 정지 (역토크 DRV_BRK_EMG_001A -> 정지 -> 잠김, 0 으로 해제할 때까지 유지)
- *  출력  .act_cmd                 보낸 지령 종류 DRV_ACT_NONE / LOCK / DRIVE / BRAKE / IDLE
- *        .brake_torque_001a_cmd   계산된 역토크 0.01A
- *        .speed_01hz_st           현재 속도 0.1Hz (차량 전진 = +)
- *        .speed_mps_st            현재 속도 m/s (차량 전진 = +)
+ *        .brake_pct_cmd           브레이크 0 ~ 100 % (> 0 이면 가속 지령 무시, 클수록 빨리 감속)
+ *        .position_speed_01hz_cmd 위치 고정 복귀 속도 0.1Hz (0 = CANOPEN_DRV_POSITION_SPEED_01HZ 100)
+ *        .stop_cmd                1 = 정상정지 (0x10, 구동 중인 모터 정지만, 정지 후 유지력 없음), 0 = 해제
+ *        .emg_cmd                 1 = 긴급정지 (0x11 명령만, 최우선), 0 = 해제 (해제 후 가속 전까지 0x11 유지)
+ *  출력  .act_cmd                 보낸 지령 종류 DRV_ACT_NONE / LOCK / DRIVE / BRAKE / COAST / LOCK_WAIT / RELEASE / STOP / EMG
+ *        .brake_torque_001a_cmd   계산된 역토크 0.01A (기어 진행 방향 = +)
+ *        .rollback_brk_cmd        1 = 가속 0 기어 반대 밀림 자동 제동 중
+ *        .lock_position_cmd       위치 고정 목표 (드라이버 원시 절대 위치)
+ *  상태  .ready_st                통신 정상 + Init 완료
+ *        .fault_st / .fb_lost_st  드라이버 고장 코드 / 피드백 끊김 (DRV_POS_FB_TIMEOUT_MS) : 알림만, 정지하지 않음
+ *        .lock_st                 위치 고정 성립 (위치 고정 요청 + TPDO3 모드 에코 0x03)
+ *        .speed_01hz_st / .speed_mps_st / .position_st   현재 속도 / 위치 (기어 진행 방향 = +)
+ *        .position_raw_st         드라이버 원시 절대 위치 (위치 고정 캡처용)
  *
  *  속도 변환  int32_t Drv_Mps_To_01Hz(float m/s) / float Drv_01Hz_To_Mps(int32_t 0.1Hz)
  *        바퀴 외경 CANOPEN_DRV_WHEEL_DIAMETER_M (0.60m, 실측 필요) 기준 1 m/s = 1592 (0.1Hz)
  *
- *  동작  P                               -> 잠김 (정상정지 0x10, 자가잠금 전류 유지)
- *        브레이크 > 0 + 움직이는 중      -> 역토크 제동 (Drv_Brake_Calc)
- *        브레이크 > 0 + 속도 0           -> 잠김
- *        제동 중 속도 부호 반전(0 통과)  -> 즉시 잠김 (역주행 방지)
- *        긴급 정지                       -> 기어/지령 무관 최우선, 정지 후 잠김 유지
- *        브레이크 0 + R/D + 지령 > 0     -> 잠김 해제 후 주행
- *        지령 0 / N                      -> 잠김이면 유지, 아니면 대기 (속도 0 또는 토크 0)
+ *  동작  긴급정지                        -> 긴급정지 명령(0x11)만 (최우선)
+ *        정상정지                        -> 정상정지(0x10) (정지 후 밀면 밀림)
+ *        P                               -> 위치 고정 (현재 절대 위치, 가속 무시)
+ *        브레이크 > 0 + 움직이는 중      -> 역토크 제동 (토크 모드, Drv_Brake_Calc) - 가속 0 강제
+ *        브레이크 > 0 + 정지 근사        -> 고정 대기 (정지 직전 역토크 유지) -> DRV_LOCK_SETTLE_MS 후 위치 고정
+ *        제동 중 속도 부호 반전(0 통과)  -> 역토크 0 (기어 반대 방향 구동 금지) -> 고정 대기
+ *        위치 고정 중 기어 R/N/D 변경    -> 고정 유지
+ *        위치 고정 중 가속 > 0           -> 설정 모드 전환 확인(이 채널) 후 주행 (N 은 토크 0 -> 관성)
+ *        가속 0 + 브레이크 0 + 미정지    -> 관성 (토크 0)
+ *        가속 0 + D/R + 기어 반대 밀림   -> 자동 제동 (DRV_ROLLBACK_BRAKE_PCT) -> 고정 대기 -> 위치 고정
+ *        고장 / 피드백 끊김              -> 정지하지 않음, 상태(fault_st / fb_lost_st)만 알림
  *
- *  uint8_t Drv_Brake_Calc(gear, brake_pct, speed_01hz, &torque_001A)
- *        현재 기어 / 브레이크% / 현재 속도로 속도가 0이 될 때까지의 역토크 계산, 정지 시 true (잠김)
- *        튜닝 : DRV_BRK_MAX_001A (100% 역토크) / DRV_BRK_STOP_SPD_MPS / DRV_BRK_FADE_SPD_MPS / DRV_BRK_FADE_MIN
+ *  uint8_t Drv_Brake_Calc(pst_proc_drv_motor drv, float brake_pct)
+ *        현재 속도(기어 진행 방향 = +)와 브레이크%로 속도가 0이 될 때까지의 역토크 계산
+ *        반환 DRV_BRK_RUN (제동 중) / DRV_BRK_STOP (정지 근사) / DRV_BRK_CROSS (0 통과)
+ *        튜닝 : DRV_BRK_MAX_001A (100% 역토크) / DRV_BRK_FADE_SPD_MPS / DRV_BRK_FADE_MIN (drv_cmd/drv_ch_cmd.h)
+ *        위치 고정 : DRV_LOCK_STOP_SPD_MPS / DRV_LOCK_SETTLE_MS / DRV_LOCK_WAIT_POS_CNT / DRV_LOCK_WAIT_TQ_DECAY
+ *        밀림 자동 제동 : DRV_ROLLBACK_DETECT_SPD_MPS / DRV_ROLLBACK_BRAKE_PCT
  *
  * --------------------------------------------------------------------------------------------
  *  1. 상태 확인
@@ -61,7 +72,7 @@
  *
  *  CANOPEN_DRV_XX_PROC_DATA (st_CANOPEN_DRV_PROC)
  *      .IS_SET_MOT_INIT  uint8_t   Init 완료
- *      .mot_mode_comm    uint8_t   요청 모드  DRV_MOT_MODE_NONE / VELOCITY / TORQUE / STOP
+ *      .mot_mode_comm    uint8_t   요청 모드  DRV_MOT_MODE_NONE / VELOCITY / TORQUE / POSITION / STOP / EMG_STOP
  *      .mot_mode_run     uint8_t   마지막으로 드라이버에 적용된 모드 (무충격 전환 판단)
  *      .mot_state        uint8_t   DRV_MOT_STATE_IDLE / START / OPERATION / ERROR
  *      .err_code         uint8_t   DRV_MOT_ERR_* (마지막 에러)
@@ -88,10 +99,19 @@
  *      - 과속 보호 : |속도| > 최대속도(0x2008) 이면 그 방향 구동 토크 0 (제동 방향은 허용)
  *      - 속도 -> 토크 전환 : 변화율(CurrentRate) 설정 시 현재 상전류 x 회전 방향에서 램프 시작
  *
+ *  Ctrl_Position_Lock_CANOPEN_DRV_XX(int32_t lock_position, uint16_t speed_01hz)
+ *      위치 고정 (모드 0x03, 절대 위치) : lock_position = 드라이버 원시 절대 위치 (TPDO1 0x2105 값, 부호 변환 없음)
+ *      - speed_01hz : 위치 복귀 속도 0.1Hz (0 = CANOPEN_DRV_POSITION_SPEED_01HZ)
+ *      - 토크/속도 모드에서 0x10 을 거치지 않고 바로 전환. 같은 위치로 주기 호출 가능 (이동 누적 없음)
+ *      - 버티는 힘 상한 = 최대 부하전류 0x406B. 주차 브레이크 대체 아님
+ *
  *  Ctrl_Stop_CANOPEN_DRV_XX(uint8_t stop_mode)
- *      정지 : DRV_HW_MODE_STOP      (0x10 정상 정지 : 감속도 0x2007 로 정지 후 자가잠금 전류 3.00A 유지)
- *             DRV_HW_MODE_EMG_STOP  (0x11 비상 제동 : 최대 제동전류 6.00A 역토크)
- *             DRV_HW_MODE_FREE_STOP (0x12 자유 정지 : 출력 차단, 경사지 사용 금지)
+ *      정상정지 : DRV_HW_MODE_STOP      (0x10 정상 정지 : 감속도 0x2007 로 정지. 정지 후 유지력 없음 -> 밀면 밀림)
+ *                 DRV_HW_MODE_FREE_STOP (0x12 자유 정지 : 출력 차단, 경사지 사용 금지)
+ *                 DRV_HW_MODE_EMG_STOP  -> Ctrl_Emg_Stop_CANOPEN_DRV_XX() 로 넘김
+ *
+ *  Ctrl_Emg_Stop_CANOPEN_DRV_XX(void)
+ *      긴급정지 (0x11 비상 제동 : 드라이버 최대 제동전류 0x406C 역토크) - 명령만 송신, 리셋/위치 고정 없음
  *
  * --------------------------------------------------------------------------------------------
  *  3. 채널 API : 제한값 (반환 없음, Init 전 설정 가능 / 통신 재초기화 시에도 유지)
@@ -139,37 +159,36 @@
  * --------------------------------------------------------------------------------------------
  *  6. 사용 예 : 아래 Example_*_CANOPEN_DRV() 참조 (CANOPEN_DRV_EXAMPLE_ENABLE = 1 로 빌드)
  * --------------------------------------------------------------------------------------------
- *  (채널 명령) FL 전진 속도 모드 1.5m/s -> 토크 모드 3A -> 브레이크 50%
+ *  (채널 명령) FL 한 채널 : 기어 / 가속 / 제동 / 정지 / 긴급정지 (값만 넣으면 drv_ch_cmd.c 가 처리)
  *      pst_proc_drv_motor fl = &proc_comm.drv_motor[PROC_CH_FL];
- *      fl->gear_cmd = DRV_CH_GEAR_D;
- *      fl->mode_cmd = DRV_CH_MODE_SPEED;   fl->speed_mps_cmd = 1.5f;
- *      fl->mode_cmd = DRV_CH_MODE_TORQUE;  fl->torque_001a_cmd = 300;
- *      fl->brake_pct_cmd = 50.0f;          // 정지 후 fl->act_cmd = DRV_ACT_LOCK
+ *      fl->gear_cmd = DRV_CH_GEAR_D;                                   // 기어 변경 (P / R / N / D)
+ *      fl->mode_cmd = DRV_CH_MODE_SPEED;   fl->speed_mps_cmd = 1.5f;   // 가속 : 속도 모드 1.5 m/s
+ *      fl->mode_cmd = DRV_CH_MODE_TORQUE;  fl->torque_001a_cmd = 300;  // 가속 : 토크 모드 3.00A
+ *      fl->speed_mps_cmd = 0.0f;           fl->torque_001a_cmd = 0;    // 가속 0 -> 관성
+ *      fl->brake_pct_cmd = 50.0f;          // 제동 -> 정지 근사 1초 -> 위치 고정 (fl->act_cmd = DRV_ACT_LOCK, fl->lock_st = 1)
+ *      fl->brake_pct_cmd = 0.0f;           // 고정 유지 (가속 > 0 이 되면 해제 후 주행)
+ *      fl->gear_cmd = DRV_CH_GEAR_P;       // P : 위치 고정
+ *      fl->stop_cmd = 1;                   // 정상정지 (0x10), 0 으로 해제
+ *      fl->emg_cmd = 1;                    // 긴급정지 (0x11), 0 으로 해제
  *
- *  (상대 위치 / 현재 위치 유지, 기본 채널 제어 사용 시) 아래 설정은 요청 시 1회 실행한다.
- *      fl->mode_cmd = DRV_CH_MODE_POSITION;
- *      fl->brake_pct_cmd = 0.0f;          // 긴급정지/브레이크 입력은 위치 명령보다 우선
- *      fl->relative_position_cmd = 0;    // 0:자리 유지, +300:현재에서 전진 300홀 카운트
- *      fl->position_speed_01hz_cmd = 100;// 양수 저속 시험값 (10.0Hz), 실기 확인 필요
- *      fl->position_request_cmd++;       // 주기마다 증가시키지 않는다. 같은 이동 재요청 시에만 증가
- *      // 주행 중 요청은 정상정지 후 접수. 위치 모드는 기어 부호 대신 이동량 부호를 사용한다.
- *      // 해제: mode_cmd를 SPEED/TORQUE로 바꾸고 기존 기어/지령 설정. P는 기존 정상정지 유지.
- *      // 위치 유지 중 상대 RPDO는 재송신하지 않으며 고장/피드백 소실 시 정상정지를 요청한다.
- *      // Ctrl_Relative_Position_Mode_CANOPEN_DRV_XX(delta, speed)는 하위 1회성 API이다.
- *      // 주기 입력 경로와 동시에 호출하면 지령이 덮어써지므로 기본 사용은 위 채널 입력을 따른다.
+ *  (채널 명령) 제로턴 : 좌측 D / 우측 R (채널별 기어, 부호는 각 채널 기어 진행 방향 = +)
+ *      proc_comm.drv_motor[PROC_CH_FL].gear_cmd = DRV_CH_GEAR_D;   proc_comm.drv_motor[PROC_CH_FR].gear_cmd = DRV_CH_GEAR_R;
+ *      proc_comm.drv_motor[PROC_CH_RL].gear_cmd = DRV_CH_GEAR_D;   proc_comm.drv_motor[PROC_CH_RR].gear_cmd = DRV_CH_GEAR_R;
  *
  *  (A) 주행 제어기
  *      Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 30.0f, 0.0f);     // 전진, 속도 모드, 가속 30%
  *      Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 0.0f, 50.0f);     // 브레이크 50% -> 역토크 제동 -> 정지 유지
  *
- *  (B) 채널 직접 (Ctrl_Drive_Enable(false) 후)
+ *  (B) 채널 API 직접 (Ctrl_Drive_Enable(false) + Proc_Ch_Cmd_CANOPEN_DRV 호출을 막은 뒤)
  *      if(IS_Ready_CANOPEN_DRV_XX())
  *      {
  *          Ctrl_Set_Limit_CANOPEN_DRV_XX(3.0f, 1.0f, 1.0f);              // 최대 3 m/s, 가감속 1 m/s^2
  *          Ctrl_Velocity_Mode_CANOPEN_DRV_XX(2500);                       // 바퀴 50RPM 전진
  *      }
  *      Ctrl_Torque_Mode_CANOPEN_DRV_XX(450);                              // 전진 토크 4.50A (속도 -> 토크 전환)
- *      Ctrl_Stop_CANOPEN_DRV_XX(DRV_HW_MODE_EMG_STOP);                    // 비상 제동
+ *      Ctrl_Position_Lock_CANOPEN_DRV_XX(CANOPEN_DRV_XX_PARSING_DATA.tpdo1.CMD.position, 0);   // 현재 위치 고정
+ *      Ctrl_Stop_CANOPEN_DRV_XX(DRV_HW_MODE_STOP);                        // 정상정지
+ *      Ctrl_Emg_Stop_CANOPEN_DRV_XX();                                    // 긴급정지
  * ============================================================================================
  */
 
@@ -330,8 +349,8 @@ void Example_Limit_CANOPEN_DRV(void)
 
 // [예제 2] 속도 모드 : 4륜 gear(D 전진 / R 후진) 방향으로 speed_mps (m/s)
 //  예) Example_Velocity_CANOPEN_DRV(DRV_CH_GEAR_D, 1.5f);   // 전진 1.5 m/s
-//  - 잠김 상태여도 지령 > 0 + 브레이크 0 이면 잠김 해제 후 주행
-//  - 피드백 : proc_comm.drv_motor[ch].speed_mps_st (m/s)
+//  - 위치 고정 상태여도 지령 > 0 + 브레이크 0 이면 모드 전환 확인 후 주행 (P 는 고정 유지)
+//  - 피드백 : proc_comm.drv_motor[ch].speed_mps_st (m/s, 기어 진행 방향 = +)
 void Example_Velocity_CANOPEN_DRV(uint8_t gear, float speed_mps)
 {
 	EX_Set_All_CANOPEN_DRV(gear, DRV_CH_MODE_SPEED, speed_mps, 0, 0.0f);
@@ -350,8 +369,8 @@ void Example_Torque_CANOPEN_DRV(uint8_t gear, uint16_t current_001A)
 // [예제 4] 브레이크 : 현재 기어/모드 유지, 지령 0 + 브레이크 brake_pct
 //  예) Example_Brake_CANOPEN_DRV(50.0f);
 //  - 움직이는 중 : drv_motor[ch].act_cmd = DRV_ACT_BRAKE, .brake_torque_001a_cmd = 역토크 (속도가 줄수록 감소)
-//  - 정지         : drv_motor[ch].act_cmd = DRV_ACT_LOCK (모터 잠김)
-//  - 해제         : 브레이크 0 + 지령 > 0 (예제 2 / 3 호출)
+//  - 정지 근사   : DRV_ACT_LOCK_WAIT (정지 직전 역토크 유지) -> DRV_LOCK_SETTLE_MS 후 DRV_ACT_LOCK (위치 고정)
+//  - 해제         : 브레이크 0 + 지령 > 0 (예제 2 / 3 호출) -> 모드 전환 확인 후 주행
 void Example_Brake_CANOPEN_DRV(float brake_pct)
 {
 	uint8_t ch;
@@ -366,8 +385,8 @@ void Example_Brake_CANOPEN_DRV(float brake_pct)
 
 
 // [예제 5] 모드 변경 시퀀스 (4륜)
-//  P 잠김 -> D 속도 1.5m/s 3초 -> 토크 모드 3.00A 3초 -> 속도 모드 1.0m/s 3초
-//  -> 브레이크 50% (역토크 제동 -> 정지 -> 잠김) -> 1초 후 R 후진 속도 0.5m/s 3초 -> 브레이크 100% -> P
+//  P 위치 고정 -> D 속도 1.5m/s 3초 -> 토크 모드 3.00A 3초 -> 속도 모드 1.0m/s 3초
+//  -> 브레이크 50% (역토크 제동 -> 정지 근사 1초 -> 위치 고정) -> 1초 후 R 후진 속도 0.5m/s 3초 -> 브레이크 100% -> P
 void Example_Mode_Switch_CANOPEN_DRV(void)
 {
 	static uint8_t step = 0;
@@ -376,11 +395,11 @@ void Example_Mode_Switch_CANOPEN_DRV(void)
 
 	switch(step)
 	{
-		case 0:		// P 잠김, 4륜 준비 대기 (준비 전 상태 = DRV_ACT_NONE)
+		case 0:		// P 위치 고정, 4륜 준비 대기 (준비 전 상태 = DRV_ACT_NONE)
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_P, DRV_CH_MODE_SPEED, 0.0f, 0, 0.0f);
 			if(EX_All_State_CANOPEN_DRV(DRV_ACT_LOCK) == true)	{tick = HAL_GetTick();	step = 1;}
 			break;
-		case 1:		// D + 속도 모드 1.5 m/s (잠김 해제)
+		case 1:		// D + 속도 모드 1.5 m/s (고정 해제 : 모드 전환 확인 후 주행)
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_D, DRV_CH_MODE_SPEED, 1.5f, 0, 0.0f);
 			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 2;}
 			break;
@@ -392,20 +411,20 @@ void Example_Mode_Switch_CANOPEN_DRV(void)
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_D, DRV_CH_MODE_SPEED, 1.0f, 0, 0.0f);
 			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 4;}
 			break;
-		case 4:		// 브레이크 50% : 역토크 제동 -> 정지 -> 잠김
+		case 4:		// 브레이크 50% : 역토크 제동 -> 정지 근사 1초 -> 위치 고정
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_D, DRV_CH_MODE_SPEED, 0.0f, 0, 50.0f);
 			if(EX_All_State_CANOPEN_DRV(DRV_ACT_LOCK) == true)	{tick = HAL_GetTick();	step = 5;}
 			break;
-		case 5:		// 잠김 1초 유지 후 R 후진 0.5 m/s (브레이크 0 + 지령 > 0 -> 잠김 해제)
+		case 5:		// 고정 1초 유지 후 R 후진 0.5 m/s (브레이크 0 + 지령 > 0 -> 고정 해제)
 			if(elapsed < 1000)	{break;}
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_R, DRV_CH_MODE_SPEED, 0.5f, 0, 0.0f);
 			if(elapsed >= 4000)	{tick = HAL_GetTick();	step = 6;}
 			break;
-		case 6:		// 브레이크 100% -> 잠김
+		case 6:		// 브레이크 100% -> 위치 고정
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_R, DRV_CH_MODE_SPEED, 0.0f, 0, 100.0f);
 			if(EX_All_State_CANOPEN_DRV(DRV_ACT_LOCK) == true)	{step = 7;}
 			break;
-		case 7:		// P (잠김 유지)
+		case 7:		// P (위치 고정 유지)
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_P, DRV_CH_MODE_SPEED, 0.0f, 0, 0.0f);
 			break;
 		default:
@@ -464,8 +483,8 @@ void Example_Drive_Ctrl_CANOPEN_DRV(void)
 }
 
 
-// [예제 7] 시나리오 (4륜) : 속도 1 -> 5 -> 20 m/s -> 브레이크 10% -> 100% (정지/잠김)
-//  -> 재출발 1 m/s -> 긴급 정지 (역토크 15A -> 정지 -> 잠김) -> 해제 -> P
+// [예제 7] 시나리오 (4륜) : 속도 1 -> 5 -> 20 m/s -> 브레이크 10% -> 100% (정지 -> 위치 고정)
+//  -> 재출발 1 m/s -> 긴급정지 (0x11) -> 해제 -> P
 //  - 속도는 드라이버 최대속도(CANOPEN_DRV_DEF_MAX_SPEED_MPS 13.9 m/s = 50 km/h)에서 제한된다.
 //  - 확인 : drv_motor[ch].act_cmd / brake_torque_001a_cmd / speed_mps_st
 void Example_Scenario_CANOPEN_DRV(void)
@@ -477,7 +496,7 @@ void Example_Scenario_CANOPEN_DRV(void)
 
 	switch(step)
 	{
-		case 0:		// P 잠김, 4륜 준비 대기
+		case 0:		// P 위치 고정, 4륜 준비 대기
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_P, DRV_CH_MODE_SPEED, 0.0f, 0, 0.0f);
 			if(EX_All_State_CANOPEN_DRV(DRV_ACT_LOCK) == true)	{tick = HAL_GetTick();	step = 1;}
 			break;
@@ -497,26 +516,88 @@ void Example_Scenario_CANOPEN_DRV(void)
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_D, DRV_CH_MODE_SPEED, 0.0f, 0, 10.0f);
 			if(elapsed >= 2000)	{tick = HAL_GetTick();	step = 5;}
 			break;
-		case 5:		// 브레이크 100% -> 정지 -> 잠김
+		case 5:		// 브레이크 100% -> 정지 근사 1초 -> 위치 고정
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_D, DRV_CH_MODE_SPEED, 0.0f, 0, 100.0f);
 			if(EX_All_State_CANOPEN_DRV(DRV_ACT_LOCK) == true)	{tick = HAL_GetTick();	step = 6;}
 			break;
-		case 6:		// 1초 후 재출발 1 m/s (브레이크 0 + 지령 > 0 -> 잠김 해제)
+		case 6:		// 1초 후 재출발 1 m/s (브레이크 0 + 지령 > 0 -> 고정 해제)
 			if(elapsed < 1000)	{break;}
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_D, DRV_CH_MODE_SPEED, 1.0f, 0, 0.0f);
 			if(elapsed >= 4000)	{tick = HAL_GetTick();	step = 7;}
 			break;
-		case 7:		// 긴급 정지 (지령 유지 상태에서 emg_cmd = 1 -> 지령보다 우선)
+		case 7:		// 긴급정지 (지령 유지 상태에서 emg_cmd = 1 -> 지령보다 우선, 0x11 명령만)
 			for(ch = 0; ch < DRV_CH_CNT; ch++)	{proc_comm.drv_motor[ch].emg_cmd = 1;}
-			if(EX_All_State_CANOPEN_DRV(DRV_ACT_LOCK) == true)	{tick = HAL_GetTick();	step = 8;}
+			if(EX_All_State_CANOPEN_DRV(DRV_ACT_EMG) == true)	{tick = HAL_GetTick();	step = 8;}
 			break;
-		case 8:		// 2초 잠김 유지 후 해제 : 지령 0 으로 먼저 내린 뒤 emg 해제 (해제 즉시 재출발 방지)
+		case 8:		// 2초 후 해제 : 지령 0 으로 먼저 내린 뒤 emg 해제 (해제 즉시 재출발 방지) -> P 위치 고정
 			if(elapsed < 2000)	{break;}
 			EX_Set_All_CANOPEN_DRV(DRV_CH_GEAR_P, DRV_CH_MODE_SPEED, 0.0f, 0, 0.0f);
 			for(ch = 0; ch < DRV_CH_CNT; ch++)	{proc_comm.drv_motor[ch].emg_cmd = 0;}
 			step = 9;
 			break;
-		default:	// P 잠김 유지
+		default:	// P 위치 고정 유지
+			break;
+	}
+}
+
+
+// [예제 8] 채널 명령 (FL 한 채널) : 기어 변경 / 가속 / 제동 / 위치 고정 / 정상정지 / 긴급정지
+//  - 채널마다 독립 동작 (다른 채널 상태는 보지 않는다). 확인 : drv_motor[PROC_CH_FL].act_cmd / lock_st / speed_mps_st
+//  P 고정 -> D 토크 2.00A 3초 -> 가속 0 (관성) 1초 -> 브레이크 30% -> 정지 근사 1초 -> 위치 고정
+//  -> 고정 중 기어 R (고정 유지) 2초 -> R 속도 0.5 m/s (모드 전환 확인 후 후진) 3초 -> 정상정지 2초 -> 해제
+//  -> D 속도 0.5 m/s 2초 -> 긴급정지 2초 -> 해제 (가속 0) -> P
+void Example_Ch_Command_CANOPEN_DRV(void)
+{
+	static uint8_t step = 0;
+	static uint32_t tick = 0;
+	uint32_t elapsed = CAL_DIFF_TIMER_TICK(tick, HAL_GetTick());
+	pst_proc_drv_motor fl = &proc_comm.drv_motor[PROC_CH_FL];
+
+	switch(step)
+	{
+		case 0:		// P 위치 고정, 준비 대기
+			EX_Set_Ch_CANOPEN_DRV(fl, DRV_CH_GEAR_P, DRV_CH_MODE_TORQUE, 0.0f, 0, 0.0f);
+			if(fl->act_cmd == DRV_ACT_LOCK)	{tick = HAL_GetTick();	step = 1;}
+			break;
+		case 1:		// 기어 D + 가속 (토크 모드 2.00A) : 고정 해제 -> 토크 모드 전환 확인 -> 주행
+			EX_Set_Ch_CANOPEN_DRV(fl, DRV_CH_GEAR_D, DRV_CH_MODE_TORQUE, 0.0f, 200, 0.0f);
+			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 2;}
+			break;
+		case 2:		// 가속 0 + 브레이크 0 : 관성 (토크 0)
+			EX_Set_Ch_CANOPEN_DRV(fl, DRV_CH_GEAR_D, DRV_CH_MODE_TORQUE, 0.0f, 0, 0.0f);
+			if(elapsed >= 1000)	{tick = HAL_GetTick();	step = 3;}
+			break;
+		case 3:		// 제동 30% : 역토크 -> 정지 근사 DRV_LOCK_SETTLE_MS -> 위치 고정
+			EX_Set_Ch_CANOPEN_DRV(fl, DRV_CH_GEAR_D, DRV_CH_MODE_TORQUE, 0.0f, 0, 30.0f);
+			if(fl->act_cmd == DRV_ACT_LOCK)	{tick = HAL_GetTick();	step = 4;}
+			break;
+		case 4:		// 고정 중 기어 R, 브레이크 0, 가속 0 : 고정 유지
+			EX_Set_Ch_CANOPEN_DRV(fl, DRV_CH_GEAR_R, DRV_CH_MODE_SPEED, 0.0f, 0, 0.0f);
+			if(elapsed >= 2000)	{tick = HAL_GetTick();	step = 5;}
+			break;
+		case 5:		// R 속도 0.5 m/s : 고정 해제 -> 속도 모드 전환 확인 -> 후진 (speed_mps_st 는 후진 = +)
+			EX_Set_Ch_CANOPEN_DRV(fl, DRV_CH_GEAR_R, DRV_CH_MODE_SPEED, 0.5f, 0, 0.0f);
+			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 6;}
+			break;
+		case 6:		// 정상정지 (0x10) : 정지만, 정지 후 유지력 없음
+			fl->stop_cmd = 1;
+			if(elapsed >= 2000)	{tick = HAL_GetTick();	step = 7;}
+			break;
+		case 7:		// 정상정지 해제 후 D 속도 0.5 m/s
+			fl->stop_cmd = 0;
+			EX_Set_Ch_CANOPEN_DRV(fl, DRV_CH_GEAR_D, DRV_CH_MODE_SPEED, 0.5f, 0, 0.0f);
+			if(elapsed >= 2000)	{tick = HAL_GetTick();	step = 8;}
+			break;
+		case 8:		// 긴급정지 (0x11)
+			fl->emg_cmd = 1;
+			if(elapsed >= 2000)	{tick = HAL_GetTick();	step = 9;}
+			break;
+		case 9:		// 가속 0 으로 먼저 내린 뒤 긴급정지 해제 (가속 전까지 0x11 유지) -> P 위치 고정
+			EX_Set_Ch_CANOPEN_DRV(fl, DRV_CH_GEAR_P, DRV_CH_MODE_SPEED, 0.0f, 0, 0.0f);
+			fl->emg_cmd = 0;
+			step = 10;
+			break;
+		default:
 			break;
 	}
 }

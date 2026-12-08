@@ -8,8 +8,9 @@ void Reset_Stop_State_CANOPEN_DRV_FL(void)
 	_stop_fail_CANOPEN_DRV_FL = false;
 }
 
-// 정지 : 0x10 정상 정지(감속도 0x2007로 정지 후 자가잠금 전류 유지)
-//        0x11 비상 제동(최대 제동전류 0x406C로 역토크 제동) / 0x12 자유 정지(출력 차단)
+// 정상정지 : 0x10 정상 정지(감속도 0x2007로 구동 중인 모터를 정지. 정지 후 유지력 없음 -> 밀면 밀림)
+//            0x12 자유 정지(출력 차단)
+//  ※ 0x11 비상 제동은 긴급정지 시퀀스(DRV_FL_md_emg_stop.c)에서 처리한다.
 void Proc_Stop_CANOPEN_DRV_FL(void)
 {
 	pst_CANOPEN_DRV_PROC p = &CANOPEN_DRV_FL_PROC_DATA;

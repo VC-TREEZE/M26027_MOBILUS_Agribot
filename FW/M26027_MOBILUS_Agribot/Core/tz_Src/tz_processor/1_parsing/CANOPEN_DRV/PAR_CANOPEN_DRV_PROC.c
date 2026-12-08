@@ -4,9 +4,12 @@
  * 구동 모터 수신 값 가공 -> proc_comm.drv_motor[ch] (XXX_st)
  *  - 드라이버 원시값(CANOPEN_DRV_XX_PARSING_DATA)을 펌웨어 기준 값으로 바꾼다.
  *      부호   : 바퀴 장착 방향(CANOPEN_DRV_DIR_XX)을 곱해 차량 전진 = +
+ *               -> 그 모터의 기어(gear_cmd)를 곱해 기어 진행 방향 = + (D/N/P = +1, R = -1)
+ *               (position_raw_st 는 부호 연산 전 드라이버 원시 절대 위치 : 위치 고정 캡처용)
  *      속도   : 0.1Hz 정류주파수 -> m/s (Drv_01Hz_To_Mps, 바퀴 외경 기준)
  *      전류   : 0.01A -> A
  *  - 통신 단절 / Init 미완료(rcv_state = false 또는 Ready 아님) 이면 0으로 초기화
+ *  - 고장 코드(fault_st) / 피드백 끊김(fb_lost_st) 은 상태 알림만 한다. (구동 프로세스는 정지하지 않음)
  *  - Active(구동 프로세스)와 모니터링은 이 값을 읽어서 사용한다.
  */
 
@@ -35,33 +38,38 @@ static uint8_t Proc_Parsing_State_CANOPEN_DRV(const st_PAR_DRV_CH *ch, uint8_t r
 {
 	pst_proc_drv_motor drv = ch->drv;
 	const st_CANOPEN_DRV_RCV *rcv = ch->rcv;
+	uint32_t get_tick = HAL_GetTick();
+	int32_t dir_gear;
 
 	drv->ready_st = ((rcv_state == true) && (ch->rcv_isr->IS_READY == true) && (ch->proc->IS_SET_MOT_INIT == true)) ? true : false;
 
 	if(drv->ready_st != true)
 	{
 		drv->fault_st = 0;
-		drv->position_active_st = false;
-		drv->position_request_st = drv->position_request_cmd;
+		drv->fb_lost_st = false;
+		drv->lock_st = false;
 		drv->speed_01hz_st = 0;
 		drv->speed_mps_st = 0.0f;
 		drv->position_st = 0;
+		drv->position_raw_st = 0;
 		drv->phase_curr_a_st = 0.0f;
 		drv->bus_curr_a_st = 0.0f;
 		return false;
 	}
 
+	// 기어 부호 : R = -1 (뒤로 이동 = +), D / N / P = +1 (앞으로 이동 = +, N 은 D 와 같음)
+	dir_gear = (drv->gear_cmd == DRV_CH_GEAR_R) ? -1 : 1;
+
 	drv->fault_st = rcv->tpdo3.CMD.fault;
-	drv->position_active_st = ((ch->proc->mot_mode_comm == DRV_MOT_MODE_POSITION) &&
-		(ch->proc->mot_mode_run == DRV_MOT_MODE_POSITION) && (ch->proc->test_step == STEP2) &&
-		(ch->proc->IS_SET_COMM == true) && (rcv->tpdo3.CMD.mode == DRV_HW_MODE_POSITION) &&
-		(rcv->tpdo3.CMD.fault == DRV_HW_FAULT_NONE) && (rcv->tpdo3.CMD.err_register == 0) &&
-		(rcv->IS_RD_tpdo1 == true) && (rcv->IS_RD_tpdo3 == true) &&
-		(CAL_DIFF_TIMER_TICK(rcv->TIMER_tpdo1, HAL_GetTick()) <= CANOPEN_DRV_POSITION_FEEDBACK_MS) &&
-		(CAL_DIFF_TIMER_TICK(rcv->TIMER_tpdo3, HAL_GetTick()) <= CANOPEN_DRV_POSITION_FEEDBACK_MS)) ? true : false;
-	drv->speed_01hz_st = rcv->tpdo1.CMD.speed_01hz * ch->dir;
+	drv->fb_lost_st = ((rcv->IS_RD_tpdo1 != true) || (rcv->IS_RD_tpdo3 != true) ||
+		(CAL_DIFF_TIMER_TICK(rcv->TIMER_tpdo1, get_tick) > DRV_POS_FB_TIMEOUT_MS) ||
+		(CAL_DIFF_TIMER_TICK(rcv->TIMER_tpdo3, get_tick) > DRV_POS_FB_TIMEOUT_MS)) ? true : false;
+	drv->lock_st = ((ch->proc->mot_mode_comm == DRV_MOT_MODE_POSITION) && (ch->proc->mot_mode_run == DRV_MOT_MODE_POSITION) &&
+		(rcv->tpdo3.CMD.mode == DRV_HW_MODE_POSITION)) ? true : false;
+	drv->speed_01hz_st = rcv->tpdo1.CMD.speed_01hz * ch->dir * dir_gear;
 	drv->speed_mps_st = Drv_01Hz_To_Mps(drv->speed_01hz_st);
-	drv->position_st = rcv->tpdo1.CMD.position * ch->dir;
+	drv->position_st = rcv->tpdo1.CMD.position * ch->dir * dir_gear;
+	drv->position_raw_st = rcv->tpdo1.CMD.position;
 	drv->phase_curr_a_st = (float)rcv->tpdo2.CMD.phase_curr_001a * 0.01f;
 	drv->bus_curr_a_st = (float)rcv->tpdo2.CMD.bus_curr_001a * 0.01f;
 	return true;

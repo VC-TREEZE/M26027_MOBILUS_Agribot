@@ -37,35 +37,41 @@ typedef struct tag_st_timer
  */
 
 // 구동 모터 채널 (proc_comm.drv_motor[PROC_CH_CNT])
+//  부호 : XXX_st 속도/위치는 "기어 진행 방향 = +" (D/N/P : 차량 전진 = +, R : 차량 후진 = +)
 typedef struct tag_st_proc_drv_motor
 {
 	// 상위 입력 지령 (구동 프로세스는 읽기만)
-	uint8_t gear_cmd;						// 0:P(잠김), 1:R, 2:N, 3:D  (vcu_gear_mode 와 같은 값)
-	uint8_t mode_cmd;						// 0:속도, 1:토크, 2:상대 위치 (방향은 이동량 부호)
-	int32_t relative_position_cmd;			// 상대 이동량 홀 카운트, 0 = 현재 위치 유지
-	uint16_t position_speed_01hz_cmd;		// 위치 이동속도 0.1Hz (0 = 기본 저속)
-	uint32_t position_request_cmd;			// 위 두 값을 먼저 설정하고 증가: 명령 1회 실행, 유지 중에는 변경 금지
-	float speed_mps_cmd;					// 속도 모드 목표 m/s (크기만, 방향 = 기어, 내부에서 0.1Hz로 변환)
+	uint8_t gear_cmd;						// 0:P(위치 고정), 1:R, 2:N, 3:D  (vcu_gear_mode 와 같은 값, 채널별 지정 가능 - 제로턴)
+	uint8_t mode_cmd;						// 가속 모드 0:속도, 1:토크
+	float speed_mps_cmd;					// 속도 모드 가속 지령 m/s (크기만, 방향 = 기어, 내부에서 0.1Hz로 변환)
 	float max_speed_mps_cmd;				// 최대 속도 m/s   (0 = CANOPEN_DRV_DEF_MAX_SPEED_MPS)
 	float acc_mps2_cmd;						// 가속도 m/s^2    (0 = CANOPEN_DRV_DEF_ACC_MPS2)
 	float dec_mps2_cmd;						// 감속도 m/s^2    (0 = CANOPEN_DRV_DEF_DEC_MPS2)
-	uint16_t torque_001a_cmd;				// 토크 모드 목표 0.01A (크기만, 방향 = 기어)
-	float brake_pct_cmd;					// 브레이크 0 ~ 100%
-	uint8_t emg_cmd;						// 1: 긴급 정지 (최대 역토크 -> 정지 -> 잠김, 0 으로 해제할 때까지 유지)
+	uint16_t torque_001a_cmd;				// 토크 모드 가속 지령 0.01A (크기만, 방향 = 기어)
+	float brake_pct_cmd;					// 브레이크 0 ~ 100% (> 0 이면 가속 지령 무시)
+	uint16_t position_speed_01hz_cmd;		// 위치 고정 복귀 속도 0.1Hz (0 = CANOPEN_DRV_POSITION_SPEED_01HZ)
+	uint8_t stop_cmd;						// 1: 정상정지 (0x10, 정지 후 유지력 없음), 0 으로 해제
+	uint8_t emg_cmd;						// 1: 긴급정지 (0x11 명령만), 0 으로 해제 (해제 후 가속 시 모드 전환 확인 후 주행)
 
-	// 구동 프로세스가 모터로 보낸 지령
-	uint8_t act_cmd;						// 지령 종류 0:미준비, 1:잠김, 2:주행, 3:제동(역토크), 4:대기(지령 0 / N)
-	int16_t brake_torque_001a_cmd;			// 계산된 역토크 0.01A (차량 전진 = +)
-	int8_t brake_dir_st_prev;				// 제동 시작 시 속도 방향 (+1/-1, 0 = 제동 아님) : 0 통과(역주행) 감지용
+	// 구동 프로세스가 모터로 보낸 지령 / 내부 상태
+	uint8_t act_cmd;						// 지령 종류 DRV_ACT_* (drv_ch_cmd.h)
+	int16_t brake_torque_001a_cmd;			// 계산된 역토크 0.01A (기어 진행 방향 = +)
+	int8_t brake_dir_st_prev;				// 제동 시작 시 속도 방향 (+1/-1, 0 = 제동 아님) : 0 통과 감지용
+	uint8_t rollback_brk_cmd;				// 1: 가속 0 기어 반대 밀림 자동 제동 중
+	int32_t lock_position_cmd;				// 위치 고정 목표 (드라이버 원시 절대 위치)
+	uint32_t lock_wait_tick;				// 고정 대기 시작 시각 (정지 근사 시작)
+	int32_t lock_wait_position_st_prev;		// 고정 대기 시작 위치 (드라이버 원시) : 대기 중 미끄러짐 감지
+	uint8_t gear_cmd_prev;					// 이전 기어 (기어 변경 시 부호 판단 새로 시작)
 
 	// 구동 모터에서 읽은 값 (파싱 PAR_CANOPEN_DRV_PROC.c 에서 가공/갱신)
 	uint8_t ready_st;						// 1: 통신 정상 + Init 완료
-	uint8_t fault_st;						// 드라이버 고장 DRV_HW_FAULT_* (0 = 정상)
-	uint32_t position_request_st;			// 접수한 위치 요청 번호 (통신 재초기화 시 미처리 요청 폐기)
-	uint8_t position_active_st;				// 새 TPDO3에서 위치 모드 확인됨 (실제 잠금 성능/도착 판정은 아님)
-	int32_t speed_01hz_st;					// 현재 속도 0.1Hz 정류주파수 (차량 전진 = +)
-	float speed_mps_st;						// 현재 속도 m/s (차량 전진 = +)
-	int32_t position_st;					// 홀 위치 카운트 (차량 전진 = +)
+	uint8_t fault_st;						// 드라이버 고장 DRV_HW_FAULT_* (0 = 정상) : 상태 알림만, 정지하지 않음
+	uint8_t fb_lost_st;						// 1: TPDO1/TPDO3 DRV_POS_FB_TIMEOUT_MS 이상 끊김 : 상태 알림만, 정지하지 않음
+	uint8_t lock_st;						// 1: 위치 고정 성립 (위치 고정 요청 + TPDO3 모드 에코 0x03)
+	int32_t speed_01hz_st;					// 현재 속도 0.1Hz 정류주파수 (기어 진행 방향 = +)
+	float speed_mps_st;						// 현재 속도 m/s (기어 진행 방향 = +)
+	int32_t position_st;					// 홀 위치 카운트 (기어 진행 방향 = +)
+	int32_t position_raw_st;				// 홀 위치 카운트 (드라이버 원시 절대 위치, 부호 연산 전) : 위치 고정 캡처용
 	float phase_curr_a_st;					// 모터 상전류 A (부호 없음)
 	float bus_curr_a_st;					// 전원(배터리) 전류 A (부호 없음)
 }st_proc_drv_motor, *pst_proc_drv_motor;

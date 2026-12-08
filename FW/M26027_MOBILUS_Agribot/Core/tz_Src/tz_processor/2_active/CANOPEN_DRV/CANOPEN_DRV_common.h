@@ -7,12 +7,15 @@
 /*
  * 구동 모터 CANopen Active 공통 정의 (4채널 공용)
  *  - 채널별 처리는 DRV_FL / DRV_FR / DRV_RL / DRV_RR 폴더에서 각각 수행한다.
- *  - 명령 입력 : Ctrl_Velocity_Mode / Ctrl_Torque_Mode / Ctrl_Relative_Position_Mode / Ctrl_Stop _CANOPEN_DRV_xx
+ *  - 명령 시퀀스 (채널별 파일) : 속도 제어 md_velocity / 토크 제어 md_torque / 위치 고정 md_position
+ *                                정상정지 md_stop / 긴급정지 md_emg_stop
+ *  - 명령 입력 : Ctrl_Velocity_Mode / Ctrl_Torque_Mode / Ctrl_Position_Lock / Ctrl_Stop / Ctrl_Emg_Stop _CANOPEN_DRV_xx
  *  - 제한값   : Ctrl_Set_Limit_CANOPEN_DRV_xx (RPDO2) / Ctrl_Set_Current_Limit_CANOPEN_DRV_xx (SDO + SW 변화율)
  *  - 주행 제어 : drv_ctrl/ (기어·속도·경사·밀림 판단 후 토크/방향 계산 -> 채널 API 호출)
  *
  *  ※ 채널 API 의 지령/피드백 부호는 "차량 전진 = +" 기준이다.
  *     바퀴 장착 방향 보정(CANOPEN_DRV_DIR_xx)은 채널 내부에서 송신/수신 시 곱한다.
+ *     위치 고정 위치만 드라이버 원시 절대 위치 (부호 변환 없음)
  */
 
 
@@ -20,8 +23,9 @@
 #define DRV_MOT_MODE_NONE				0x00
 #define DRV_MOT_MODE_VELOCITY			0x03
 #define DRV_MOT_MODE_TORQUE				0x04
-#define DRV_MOT_MODE_POSITION			0x05
-#define DRV_MOT_MODE_STOP				0x10
+#define DRV_MOT_MODE_POSITION			0x05		// 위치 고정 (절대 위치)
+#define DRV_MOT_MODE_STOP				0x10		// 정상정지 (0x10 / 0x12)
+#define DRV_MOT_MODE_EMG_STOP			0x11		// 긴급정지 (0x11)
 
 // 명령 상태 (mot_state)
 #define DRV_MOT_STATE_IDLE				0
@@ -37,7 +41,6 @@
 #define DRV_MOT_ERR_MODE_SET			4		// 모드 전환 후 TPDO3 모드 불일치
 #define DRV_MOT_ERR_LIMIT_SDO			5		// 전류 제한 SDO 실패
 #define DRV_MOT_ERR_DRV_FAULT			6		// 드라이버 고장 (fault_code 참조, TPDO3 B0)
-#define DRV_MOT_ERR_POSITION_FEEDBACK	7		// 위치 제어 중 피드백 소실/모드 이탈
 
 // SDO 사용 주체 (채널당 SDO 1건만 진행)
 #define DRV_SDO_OWNER_NONE				0
@@ -95,10 +98,11 @@
 // 정/역 반전 보호 속도 m/s : 반대 방향 지령 시 이 속도 이하로 떨어질 때까지 0 지령 (0.03 m/s = 바퀴 약 1RPM)
 #define CANOPEN_DRV_ZERO_CROSS_MPS		(0.03f)
 
-// 상대 위치 명령: 정지 상태에서만 접수. 속도/상태 피드백 유효 시간.
-#define CANOPEN_DRV_POSITION_STOP_MPS	(0.016f)
-#define CANOPEN_DRV_POSITION_FEEDBACK_MS (100U)
-#define CANOPEN_DRV_POSITION_SPEED_01HZ	(100U)		// 벤치 확인용 저속 기본값, 실기 조정 필요
+// 위치 고정 (모드 0x03, 절대 위치)
+#define CANOPEN_DRV_POSITION_SPEED_01HZ	(100U)		// 위치 이동(복귀) 속도 0.1Hz (100 = 10.0Hz), 실기 조정 필요
+
+// 피드백 끊김 판정 (상태 알림용, 정지하지 않음) : TPDO1 / TPDO3 수신 간격 (TPDO3 50ms 주기)
+#define DRV_POS_FB_TIMEOUT_MS			(200U)
 
 // 모드 전환 확인 (1: TPDO3의 0x2000 모드 에코 확인, 0: 확인 생략)
 #define CANOPEN_DRV_MODE_ECHO_CHECK		(1)
@@ -128,10 +132,21 @@
 #define DRV_PT_STEP_IDLE				STEP2
 #define DRV_PT_STEP_COMM_SEND			STEP3		// RPDO1 전류 지령 갱신 (변화율 / 과속 보호 적용)
 
-// stop
-#define DRV_ST_STEP_MODE_SET_SEND		STEP0		// RPDO1 (모드=정지/비상제동/자유정지)
+// position (위치 고정)
+#define DRV_PP_STEP_MODE_SET_SEND		STEP0		// RPDO1 (모드=위치 + 이동 속도 + 절대 + 고정 위치)
+#define DRV_PP_STEP_MODE_SET_WAIT		STEP1		// TPDO3 모드 = 위치 확인
+#define DRV_PP_STEP_IDLE				STEP2
+#define DRV_PP_STEP_COMM_SEND			STEP3		// RPDO1 같은 고정 위치 재송신 (REFRESH)
+
+// stop (정상정지)
+#define DRV_ST_STEP_MODE_SET_SEND		STEP0		// RPDO1 (모드=정상정지/자유정지)
 #define DRV_ST_STEP_MODE_SET_WAIT		STEP1		// TPDO3 모드 확인
 #define DRV_ST_STEP_END					STEP2
+
+// emg stop (긴급정지)
+#define DRV_ES_STEP_MODE_SET_SEND		STEP0		// RPDO1 (모드=비상제동 0x11)
+#define DRV_ES_STEP_MODE_SET_WAIT		STEP1		// TPDO3 모드 = 0x11 확인
+#define DRV_ES_STEP_END					STEP2
 
 
 #pragma pack(push, 1)
@@ -151,14 +166,13 @@ typedef struct tag_st_DRV_torque_comm
 
 typedef struct tag_st_DRV_stop_comm
 {
-	uint8_t STOP_Mode;				// DRV_HW_MODE_STOP / EMG_STOP / FREE_STOP
+	uint8_t STOP_Mode;				// DRV_HW_MODE_STOP / FREE_STOP (EMG_STOP 은 긴급정지 시퀀스)
 }st_DRV_stop_comm;
 
 typedef struct tag_st_DRV_position_comm
 {
-	int32_t RelativePosition;		// 현재 위치에서 이동할 홀 카운트 (차량 전진 = +), 0 = 자리 유지
-	uint16_t Speed;					// 위치 이동속도 0.1Hz, 1~INT16_MAX (방향과 무관한 양수)
-	uint8_t mode_alive;				// 상대 명령 송신 직전 TPDO3 수신 카운터
+	int32_t LockPosition;			// 고정 위치 (드라이버 원시 절대 위치, 홀 카운트)
+	uint16_t Speed;					// 위치 이동(복귀) 속도 0.1Hz, 1~INT16_MAX (방향과 무관한 양수)
 }st_DRV_position_comm;
 
 typedef struct tag_st_DRV_limit_comm
@@ -227,6 +241,7 @@ void Example_Brake_CANOPEN_DRV(float brake_pct);
 void Example_Mode_Switch_CANOPEN_DRV(void);
 void Example_Drive_Ctrl_CANOPEN_DRV(void);
 void Example_Scenario_CANOPEN_DRV(void);
+void Example_Ch_Command_CANOPEN_DRV(void);
 
 
 #include "DRV_FL/DRV_FL_common.h"
