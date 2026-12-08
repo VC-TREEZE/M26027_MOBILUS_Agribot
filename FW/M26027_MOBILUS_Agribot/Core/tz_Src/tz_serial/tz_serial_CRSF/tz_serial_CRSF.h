@@ -58,7 +58,7 @@ typedef union tag_un_CRSF_UART_PK
 
 typedef struct tag_st_CRSF_RCV
 {
-	uint8_t IS_READY;										// 유효한 RC 프레임 수신 시 true
+	uint8_t IS_READY;										// 유효한 RC 프레임 수신 시 true (RMT_CRSF_PARSING_TIMEOUT_MS 무수신 시 파싱에서 false)
 	uint32_t SYS_ALIVE_CNT_PREV;
 	uint32_t SYS_ALIVE_CNT;									// 유효한 RC 프레임 수신 시 증가
 
@@ -78,7 +78,8 @@ typedef struct tag_st_CRSF_RCV
 #pragma pack()
 
 
-extern st_CRSF_RCV CRSF_RCV_DATA;
+extern volatile st_CRSF_RCV CRSF_RCV_DATA;		// ISR 수신 버퍼 (메인 루프에서 직접 읽지 않음)
+extern st_CRSF_RCV CRSF_PAR_DATA;					// 프로세서 처리용 (1_parsing/RMT_CRSF 에서 복사, 무수신 판정)
 
 
 void CRSF_Received_data(uint8_t _dt);

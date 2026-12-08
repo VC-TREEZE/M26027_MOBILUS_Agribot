@@ -20,6 +20,8 @@ void Porsing_Data_Initialize(void)
 	Initialize_USER_CMD();						// [USER_CMD 데모] 검증 후 삭제
 
 	Initialize_MOBILUS_CMD();
+
+	Initialize_RMT_CRSF();
 }
 
 
@@ -82,6 +84,12 @@ void Parsing_Communication_Data(void)
 
 	// MOBILUS_CMD - J1939 명령제어 -> VCU (CAN1)
 	if(true != Data_Parsing_MOBILUS_CMD())
+	{
+		//Data Parsing Error//
+	}
+
+	// RMT_CRSF - 리모컨 (LPUART1, CRSF) : 500ms 무수신 시 끊김
+	if(true != Data_Parsing_RMT_CRSF())
 	{
 		//Data Parsing Error//
 	}

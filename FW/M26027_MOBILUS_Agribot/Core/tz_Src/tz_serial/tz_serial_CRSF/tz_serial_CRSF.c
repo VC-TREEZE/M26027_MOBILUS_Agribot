@@ -8,7 +8,8 @@
 
 volatile un_CRSF_UART_PK CRSF_UART_RCV;
 
-st_CRSF_RCV CRSF_RCV_DATA;
+volatile st_CRSF_RCV CRSF_RCV_DATA;		// UART 수신 인터럽트(DMA 이벤트)에서 갱신
+st_CRSF_RCV CRSF_PAR_DATA;					// 프로세서 처리용 : 1_parsing/RMT_CRSF 에서 CRSF_RCV_DATA 를 복사
 
 uint8_t _crsf_uart_pk_seq = CRSF_UART_PK_STX;
 uint8_t _crsf_uart_dt_cnt = 0;

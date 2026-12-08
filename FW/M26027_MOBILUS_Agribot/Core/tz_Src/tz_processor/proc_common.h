@@ -105,6 +105,50 @@ typedef struct tag_st_proc_str_motor
 	float angle_deg_st;						// 현재 조향 각도 deg (직진 = 0, 부호 = CANOPEN_STR_ANGLE_DIR_xx)
 }st_proc_str_motor, *pst_proc_str_motor;
 
+// 리모컨 스위치 번호 (proc_comm.rmt.sw_st[] 인덱스) : RadioMaster TX16S MK3
+#define PROC_RMT_SW_A		0
+#define PROC_RMT_SW_B		1
+#define PROC_RMT_SW_C		2
+#define PROC_RMT_SW_D		3
+#define PROC_RMT_SW_E		4
+#define PROC_RMT_SW_F		5
+#define PROC_RMT_SW_G		6
+#define PROC_RMT_SW_H		7
+#define PROC_RMT_SW_CNT		8
+
+// 리모컨 스위치 위치 (proc_comm.rmt.sw_st[])
+#define PROC_RMT_SW_UP		0		// 위   (채널 -100%)
+#define PROC_RMT_SW_MID		1		// 가운데 (채널 0%, 3단 스위치만)
+#define PROC_RMT_SW_DOWN	2		// 아래 (채널 +100%)
+#define PROC_RMT_SW_UNKNOWN	0xFF	// 리모컨 무수신
+
+// 리모컨 다이얼/슬라이더 번호 (proc_comm.rmt.pot_pct_st[] 인덱스)
+#define PROC_RMT_POT_S1		0		// 다이얼 S1
+#define PROC_RMT_POT_S2		1		// 다이얼 S2
+#define PROC_RMT_POT_LS		2		// 왼쪽 슬라이더
+#define PROC_RMT_POT_RS		3		// 오른쪽 슬라이더
+#define PROC_RMT_POT_CNT	4
+
+// 리모컨 수신 값 (proc_comm.rmt) : RadioMaster TX16S MK3 -> ER8GV (ELRS, CRSF)
+//  파싱 PAR_RMT_CRSF_PROC.c 에서만 갱신, 다른 곳은 읽기만
+//  ready_st = 0 (무수신) 이면 스틱/다이얼 = 0, 스위치 = PROC_RMT_SW_UNKNOWN
+typedef struct tag_st_proc_rmt
+{
+	uint8_t ready_st;						// 1: 리모컨 정상 수신 (RMT_CRSF_PARSING_TIMEOUT_MS 이내 RC 프레임 수신)
+	uint8_t link_lq_st;						// 링크 품질 Uplink LQ % (진단용, 0 = 정보 없음)
+	uint32_t alive_st;						// RC 프레임 수신 카운트
+	uint32_t rcv_tick;						// 마지막 RC 프레임 수신 시각 1ms
+
+	// 스틱 -100 ~ +100 % (중립 = 0, 불감대 RMT_CRSF_STICK_DEADBAND_PCT 적용) : 종 = 위(앞) +, 횡 = 오른쪽 +
+	float l_stick_x_pct_st;					// 좌 스틱 횡방향 (Rudder)
+	float l_stick_y_pct_st;					// 좌 스틱 종방향 (Throttle, 중립 복귀 없음 - 아래 끝 -100)
+	float r_stick_x_pct_st;					// 우 스틱 횡방향 (Aileron)
+	float r_stick_y_pct_st;					// 우 스틱 종방향 (Elevator)
+
+	uint8_t sw_st[PROC_RMT_SW_CNT];			// 스위치 SA ~ SH 위치 PROC_RMT_SW_*
+	float pot_pct_st[PROC_RMT_POT_CNT];		// 다이얼 S1/S2, 슬라이더 LS/RS -100 ~ +100 %
+}st_proc_rmt, *pst_proc_rmt;
+
 
 typedef struct tag_st_proc_common_set
 {
@@ -160,6 +204,9 @@ typedef struct tag_st_proc_common_set
 	// 모터 채널 [PROC_CH_FL / FR / RL / RR]
 	st_proc_drv_motor drv_motor[PROC_CH_CNT];		// 구동 모터
 	st_proc_str_motor str_motor[PROC_CH_CNT];		// 조향 장치
+
+	// 리모컨 수신 값 (파싱 PAR_RMT_CRSF_PROC.c 에서 갱신)
+	st_proc_rmt rmt;
 
 }st_proc_common_set, *pst_proc_common_set;
 extern st_proc_common_set proc_comm;

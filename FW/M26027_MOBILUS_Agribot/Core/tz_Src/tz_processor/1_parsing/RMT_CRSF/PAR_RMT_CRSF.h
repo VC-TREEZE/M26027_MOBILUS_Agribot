@@ -1,0 +1,69 @@
+#ifndef __PROC_PARSING_RMT_CRSF_H_
+#define __PROC_PARSING_RMT_CRSF_H_
+
+#include "common_ot_util.h"
+
+/*
+ * ============================================================================================
+ *  RMT_CRSF : 리모컨 수신 파싱  (RadioMaster TX16S MK3 -> ER8GV 수신기, ExpressLRS, CRSF 420000bps)
+ * ============================================================================================
+ *  수신 : tz_serial_CRSF.c (UART 인터럽트) -> CRSF_RCV_DATA (volatile)
+ *  파싱 : PAR_RMT_CRSF.c      -> CRSF_PAR_DATA 복사, RMT_CRSF_PARSING_TIMEOUT_MS 무수신 시 IS_READY = false
+ *  처리 : PAR_RMT_CRSF_PROC.c -> proc_comm.rmt (스틱 % / 스위치 위치 / 다이얼 %)
+ *
+ *  채널 배정 (송신기 모델 Mixes 설정과 맞춰야 함, 번호는 0부터 = CH1 - 1)
+ *   CH1  우 스틱 횡  (Aileron)        CH7  SB  (3단)        CH13 S1 다이얼   (*)
+ *   CH2  우 스틱 종  (Elevator)       CH8  SC  (3단)        CH14 S2 다이얼   (*)
+ *   CH3  좌 스틱 종  (Throttle)       CH9  SD  (3단)        CH15 LS 슬라이더 (*)
+ *   CH4  좌 스틱 횡  (Rudder)         CH10 SE  (3단)        CH16 RS 슬라이더 (*)
+ *   CH5  SF  (2단)  : ELRS AUX1      CH11 SG  (3단)
+ *   CH6  SA  (3단)                   CH12 SH  (2단 복귀형)
+ *   - ELRS AUX1(CH5) 은 2단(1bit)만 전달 -> 2단 스위치 SF 배정
+ *   - (*) CH13 ~ CH16 은 ELRS Switch Mode 가 16ch(Full Res) 일 때만 전달 (12ch 모드면 값 무의미)
+ *   - 스틱 방향이 반대면 RMT_CRSF_DIR_xx 를 -1 로 바꾼다
+ *
+ *  무수신 : ELRS 수신기는 링크가 끊기면 RC 프레임 출력을 멈춘다 (Failsafe "No Pulses")
+ *           -> RMT_CRSF_PARSING_TIMEOUT_MS 동안 RC 프레임이 없으면 IS_READY = false
+ * ============================================================================================
+ */
+
+#define RMT_CRSF_PARSING_TIMEOUT_MS		(500U)		// 이 시간 동안 RC 프레임 미수신 시 수신 끊김
+
+// 채널 번호 (CRSF_PAR_DATA.CH_RAW[] 인덱스 = CHn - 1)
+#define RMT_CRSF_CH_R_STICK_X			0			// CH1  Aileron
+#define RMT_CRSF_CH_R_STICK_Y			1			// CH2  Elevator
+#define RMT_CRSF_CH_L_STICK_Y			2			// CH3  Throttle
+#define RMT_CRSF_CH_L_STICK_X			3			// CH4  Rudder
+#define RMT_CRSF_CH_SW_F				4			// CH5  SF (ELRS AUX1, 2단)
+#define RMT_CRSF_CH_SW_A				5			// CH6
+#define RMT_CRSF_CH_SW_B				6			// CH7
+#define RMT_CRSF_CH_SW_C				7			// CH8
+#define RMT_CRSF_CH_SW_D				8			// CH9
+#define RMT_CRSF_CH_SW_E				9			// CH10
+#define RMT_CRSF_CH_SW_G				10			// CH11
+#define RMT_CRSF_CH_SW_H				11			// CH12
+#define RMT_CRSF_CH_POT_S1				12			// CH13
+#define RMT_CRSF_CH_POT_S2				13			// CH14
+#define RMT_CRSF_CH_POT_LS				14			// CH15
+#define RMT_CRSF_CH_POT_RS				15			// CH16
+
+// 스틱 방향 (+1 : 종 = 위 +, 횡 = 오른쪽 +, 반대면 -1)
+#define RMT_CRSF_DIR_R_STICK_X			(1.0f)
+#define RMT_CRSF_DIR_R_STICK_Y			(1.0f)
+#define RMT_CRSF_DIR_L_STICK_Y			(1.0f)
+#define RMT_CRSF_DIR_L_STICK_X			(1.0f)
+
+// 원시값 -> % : CRSF 11bit 172 ~ 992 ~ 1811 = EdgeTX -100 ~ 0 ~ +100 %
+#define RMT_CRSF_RAW_CENTER				(992.0f)
+#define RMT_CRSF_RAW_SPAN				(820.0f)	// 100 % 에 해당하는 원시값 폭
+#define RMT_CRSF_STICK_DEADBAND_PCT		(3.0f)		// 스틱 중립 불감대 % (밖은 0 ~ 100 % 로 다시 펼침)
+#define RMT_CRSF_SW_LOW_PCT				(-50.0f)	// 이 값 미만 = PROC_RMT_SW_UP
+#define RMT_CRSF_SW_HIGH_PCT			(50.0f)		// 이 값 초과 = PROC_RMT_SW_DOWN, 그 사이 = PROC_RMT_SW_MID
+
+
+void Initialize_RMT_CRSF(void);
+uint8_t Data_Parsing_RMT_CRSF(void);
+uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state);
+
+
+#endif // __PROC_PARSING_RMT_CRSF_H_
