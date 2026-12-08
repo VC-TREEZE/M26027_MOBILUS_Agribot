@@ -90,8 +90,6 @@ typedef struct tag_st_proc_str_motor
 	float dec_dps2_cmd;						// 각감속도 deg/s^2      (0 = CANOPEN_STR_DEF_DEC_DPS2)
 	uint8_t home_cmd;						// 1: 원점 요청 (채널 명령이 접수 후 0)
 	uint8_t stroke_cmd;						// 1: 스트로크 측정 -> 원점 요청 (채널 명령이 접수 후 0)
-	uint8_t stop_cmd;						// 1: 정지 (현재 위치에서 정지, 각도 지령 중단, 해제 = Ctrl_Release_STR_CH)
-	uint8_t emg_cmd;						// 1: 긴급정지 (최우선, 해제 = Ctrl_Release_STR_CH)
 
 	// 조향 프로세스가 모터로 보낸 지령
 	uint8_t act_cmd;						// 지령 종류 STR_ACT_* (str_ch_cmd.h)

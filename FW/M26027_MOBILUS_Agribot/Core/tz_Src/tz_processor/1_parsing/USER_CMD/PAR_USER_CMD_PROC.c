@@ -8,8 +8,8 @@
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // [0x010] 조향
-//  - 원점(0x01) : Ctrl_Home_STR_CH(FL, STR_HOME_SQ2) 을 명령이 원점으로 바뀔 때 1회 호출
-//  - 스트로크(0x03) : Ctrl_Home_STR_CH(FL, STR_HOME_STROKE) 을 명령이 스트로크로 바뀔 때 1회 호출 (측정 -> 원점)
+//  - 원점(0x01) : Ctrl_Home_STR_CH(FL) 을 명령이 원점으로 바뀔 때 1회 호출
+//  - 스트로크(0x03) : Ctrl_Stroke_STR_CH(FL) 을 명령이 스트로크로 바뀔 때 1회 호출 (측정 -> 원점)
 //  - 조향(0x02) : -100.0 ~ 100.0 % -> 각도 (100 % = 스트로크 절반 = CANOPEN_STR_STROKE_DEG / 2)
 //                 Ctrl_Steer_STR_CH(FL, 각도, 기본 각속도) -> 조향 채널 명령(str_ch_cmd)이 위치 지령
 //                 (원점 완료 후 적용, 채널 소프트 리밋 적용)
@@ -38,7 +38,7 @@ uint8_t Proc_Parsing_Data_USER_CMD_STR(uint8_t rcv_state)
 				// 명령이 원점으로 바뀔 때 1회 (접수 실패 시 다음 수신에서 재시도)
 				if(_cmd_st_prev_USER_CMD != USER_CMD_CMD_HOME)
 				{
-					if(Ctrl_Home_STR_CH(PROC_CH_FL, STR_HOME_SQ2) != STR_CMD_OK)	{return false;}
+					if(Ctrl_Home_STR_CH(PROC_CH_FL) != STR_CMD_OK)	{return false;}
 				}
 			}
 			break;
@@ -47,7 +47,7 @@ uint8_t Proc_Parsing_Data_USER_CMD_STR(uint8_t rcv_state)
 				// 명령이 스트로크로 바뀔 때 1회 (접수 실패 시 다음 수신에서 재시도)
 				if(_cmd_st_prev_USER_CMD != USER_CMD_CMD_STROKE)
 				{
-					if(Ctrl_Home_STR_CH(PROC_CH_FL, STR_HOME_STROKE) != STR_CMD_OK)	{return false;}
+					if(Ctrl_Stroke_STR_CH(PROC_CH_FL) != STR_CMD_OK)	{return false;}
 				}
 			}
 			break;

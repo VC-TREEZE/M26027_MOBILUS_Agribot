@@ -22,9 +22,11 @@
  *          모드가 바뀌면 (주행 중 포함) 모드 전환 -> 에코 확인 -> 지령 적용. 토크는 램프로 순차 변화
  *
  *  정지 (1회 호출)
- *   Ctrl_Stop_DRV_CH(ch)       정상정지 0x10 (정지 후 유지력 없음). 해제 = 가속 > 0 또는 Ctrl_Release_DRV_CH
- *   Ctrl_Emg_Stop_DRV_CH(ch)   긴급정지 0x11 (최우선, 주행 명령 거부). 해제 = Ctrl_Release_DRV_CH 만
- *   Ctrl_Release_DRV_CH(ch)    정상정지 / 긴급정지 해제. 긴급정지 해제 후에는 가속 0 을 한 번 받아야 가속 적용
+ *   Ctrl_Emg_Stop_DRV_CH(ch)   긴급정지 0x11 (최우선, 주행 명령 거부) : 긴급정지 스위치(토글) ON 시
+ *   Ctrl_Release_DRV_CH(ch)    긴급정지 해제 : 스위치 OFF 시. 해제 후 가속 0 을 한 번 받아야 가속 적용 (밟은 채 해제 시 출발 방지)
+ *                              ※ 긴급정지 중에는 가속으로 풀리지 않는다.
+ *   Ctrl_Stop_DRV_CH(ch)       정상정지 0x10 (FailSafe 용, 정지 후 유지력 없음 -> 경사로 밀림). 해제 = Ctrl_Release_DRV_CH
+ *                              평소 정지는 Ctrl_Brake_DRV_CH (제동 -> 위치 고정)
  *
  *  설정 : Ctrl_Set_Limit_DRV_CH(ch, max_speed_mps, acc_mps2, dec_mps2)  (0 = 기본값)
  */

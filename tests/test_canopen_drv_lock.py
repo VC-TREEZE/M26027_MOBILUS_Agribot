@@ -327,7 +327,7 @@ def main():
         run(60)
         assert act() == ACT['DRIVE'], act()
 
-        # 13. normal stop : 0x10 only, accel > 0 releases it (mode change confirm -> drive)
+        # 13. normal stop (FailSafe) : 0x10 only, accel does not release it, Release does (mode change confirm -> drive)
         set_pedal(value=0.0)
         run(20)
         frames.clear()
@@ -335,6 +335,9 @@ def main():
         run(50)
         assert act() == ACT['STOP'] and [f[1][0] for f in frames] == [0x10]
         set_pedal(value=0.5)
+        run(200)
+        assert d_get('stop_cmd') == 1 and act() == ACT['STOP'] and [f[1][0] for f in frames] == [0x10], act()
+        call('Ctrl_Release_DRV_CH', idx)
         run(60)
         assert d_get('stop_cmd') == 0 and act() == ACT['DRIVE'], act()
 
@@ -364,7 +367,7 @@ def main():
         run(20)
         assert d_get('cmd_lost_st') == 0 and act() == ACT['LOCK']
         print(f'PASS {ch}: P lock, gear rules, release confirm, brake ignores accel -> lock wait -> lock, gear change hold, '
-              f'fault no-stop, release fail, coast, mode change confirm, torque ramp, rollback brake, R sign, EMG wait, STOP, N, timeout')
+              f'fault no-stop, release fail, coast, mode change confirm, torque ramp, rollback brake, R sign, EMG wait, STOP release, N, timeout')
 
 if __name__ == '__main__':
     main()

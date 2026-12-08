@@ -73,7 +73,7 @@ static uint8_t Gear_Accept_DRV_CH(pst_proc_drv_motor drv, uint8_t gear)
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // 채널 하나 처리
 
-// 주행 : 기어 -> (긴급정지 해제 대기) -> 모드 / 가속. 가속 > 0 이면 정상정지 해제
+// 주행 : 기어 -> (긴급정지 해제 대기) -> 모드 / 가속 (정상정지 / 긴급정지는 Ctrl_Release_DRV_CH 로만 해제)
 static uint8_t Drive_Ch_DRV_CH(pst_proc_drv_motor drv, const st_DRV_CH_ARG *arg)
 {
 	uint8_t accel_on = (arg->mode == DRV_CH_MODE_TORQUE) ? (arg->torque_001a > 0U) : (arg->speed_mps > 0.0f);
@@ -104,7 +104,6 @@ static uint8_t Drive_Ch_DRV_CH(pst_proc_drv_motor drv, const st_DRV_CH_ARG *arg)
 	drv->mode_cmd = arg->mode;
 	drv->speed_mps_cmd = arg->speed_mps;
 	drv->torque_001a_cmd = arg->torque_001a;
-	if(accel_on == true)	{drv->stop_cmd = 0;}
 	return DRV_CMD_OK;
 }
 

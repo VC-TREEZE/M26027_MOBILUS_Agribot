@@ -36,9 +36,11 @@
  *             위치 고정 중이면 고정 해제 -> 모드 전환 확인 -> 주행
  *
  *  정지 (1회 호출)
- *  Ctrl_Stop_DRV_CH(ch)          정상정지 0x10 (정지 후 유지력 없음). 해제 = 가속 > 0 또는 Ctrl_Release_DRV_CH
- *  Ctrl_Emg_Stop_DRV_CH(ch)      긴급정지 0x11 (최우선, 주행 명령은 DRV_CMD_REJ_EMG). 해제 = Ctrl_Release_DRV_CH 만
- *  Ctrl_Release_DRV_CH(ch)       해제. 긴급정지 해제 후에는 가속 0 을 한 번 받아야 가속 적용 (그 전 DRV_CMD_REJ_WAIT)
+ *  Ctrl_Emg_Stop_DRV_CH(ch)      긴급정지 0x11 (최우선, 주행 명령은 DRV_CMD_REJ_EMG) : 긴급정지 스위치(토글) ON
+ *  Ctrl_Release_DRV_CH(ch)       해제 : 스위치 OFF. 긴급정지 중에는 가속으로 풀리지 않는다
+ *                                해제 후 가속 0 을 한 번 받아야 가속 적용 (밟은 채 해제 시 DRV_CMD_REJ_WAIT)
+ *  Ctrl_Stop_DRV_CH(ch)          정상정지 0x10 (FailSafe 용, 정지 후 유지력 없음). 해제 = Ctrl_Release_DRV_CH
+ *                                평소 정지는 Ctrl_Brake_DRV_CH (제동 -> 위치 고정)
  *
  *  설정  Ctrl_Set_Limit_DRV_CH(ch, max_speed_mps, acc_mps2, dec_mps2)   0 = 기본값 (13.9 m/s, 5.0, 5.0 m/s^2)
  *
@@ -180,9 +182,9 @@
  *      Ctrl_Drive_Speed_DRV_CH(DRV_CH_ALL, DRV_CH_GEAR_P, 0.0f);         // 정지 후 P (주행 중이면 DRV_CMD_REJ_GEAR)
  *
  *  (명령 API) 1회
- *      Ctrl_Stop_DRV_CH(DRV_CH_ALL);         // 정상정지 (0x10), 가속 > 0 이면 해제
- *      Ctrl_Emg_Stop_DRV_CH(DRV_CH_ALL);     // 긴급정지 (0x11)
- *      Ctrl_Release_DRV_CH(DRV_CH_ALL);      // 해제 (긴급정지 후에는 가속 0 을 한 번 넣은 뒤 출발)
+ *      if(emg_sw == ON)  Ctrl_Emg_Stop_DRV_CH(DRV_CH_ALL);    // 긴급정지 스위치 ON  -> 0x11
+ *      else if(emg_sw_prev == ON)  Ctrl_Release_DRV_CH(DRV_CH_ALL);   // 스위치 OFF -> 해제
+ *      Ctrl_Stop_DRV_CH(DRV_CH_ALL);         // FailSafe 정상정지 (0x10), 해제 = Ctrl_Release_DRV_CH
  *
  *  (명령 API) 제로턴 : 좌측 D / 우측 R (채널별 기어)
  *      Ctrl_Drive_Speed_DRV_CH(DRV_CH_FL, DRV_CH_GEAR_D, 0.3f);   Ctrl_Drive_Speed_DRV_CH(DRV_CH_RL, DRV_CH_GEAR_D, 0.3f);
@@ -532,7 +534,7 @@ void Example_Scenario_CANOPEN_DRV(void)
 // [예제 8] 명령 API (FL 한 채널) : 기어 / 가속 / 제동 / 위치 고정 / 정상정지 / 긴급정지
 //  - 채널마다 독립 동작 (다른 채널 상태는 보지 않는다). 확인 : Get_Act_DRV_CH(DRV_CH_FL) / IS_Lock_DRV_CH / Get_Speed_Mps_DRV_CH
 //  P 고정 -> D 토크 20% 3초 -> 관성 1초 -> 브레이크 30% -> 위치 고정 -> 기어 R (고정 유지) 2초
-//  -> R 속도 0.5 m/s 3초 -> 정상정지 2초 -> D 속도 0.5 m/s (가속이 정상정지 해제) 2초 -> 긴급정지 2초 -> 해제 -> P
+//  -> R 속도 0.5 m/s 3초 -> 정상정지 2초 -> 해제 -> D 속도 0.5 m/s 2초 -> 긴급정지 2초 -> 해제 -> P
 void Example_Ch_Command_CANOPEN_DRV(void)
 {
 	static uint8_t step = 0;
@@ -566,11 +568,11 @@ void Example_Ch_Command_CANOPEN_DRV(void)
 			gear = DRV_CH_GEAR_R;	accel = 0.5f;
 			if(elapsed >= 3000)	{Ctrl_Stop_DRV_CH(DRV_CH_FL);	tick = HAL_GetTick();	step = 6;}
 			break;
-		case 6:		// 정상정지 (0x10) : 가속 0 유지 (가속 > 0 이면 정상정지 해제)
+		case 6:		// 정상정지 (0x10, FailSafe) : Release 전까지 가속 무시
 			gear = DRV_CH_GEAR_R;
-			if(elapsed >= 2000)	{tick = HAL_GetTick();	step = 7;}
+			if(elapsed >= 2000)	{Ctrl_Release_DRV_CH(DRV_CH_FL);	tick = HAL_GetTick();	step = 7;}
 			break;
-		case 7:		// D 속도 0.5 m/s : 정상정지 해제 -> 속도 모드 전환 확인 후 주행
+		case 7:		// D 속도 0.5 m/s : 속도 모드 전환 확인 후 주행
 			gear = DRV_CH_GEAR_D;	accel = 0.5f;
 			if(elapsed >= 2000)	{Ctrl_Emg_Stop_DRV_CH(DRV_CH_FL);	tick = HAL_GetTick();	step = 8;}
 			break;

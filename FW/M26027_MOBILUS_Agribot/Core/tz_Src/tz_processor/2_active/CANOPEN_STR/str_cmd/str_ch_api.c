@@ -11,7 +11,6 @@ typedef struct
 {
 	float angle_deg;
 	float speed_dps;
-	uint8_t home_mode;
 	float acc_dps2;
 	float dec_dps2;
 }st_STR_CH_ARG;
@@ -42,9 +41,6 @@ static uint8_t Ch_Loop_STR_CH(uint8_t ch, STR_CH_FUNC func, const st_STR_CH_ARG 
 
 static uint8_t Steer_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 {
-	if(str->emg_cmd != 0)	{return STR_CMD_REJ_EMG;}
-	if(str->stop_cmd != 0)	{return STR_CMD_REJ_STOP;}
-
 	str->angle_deg_cmd = arg->angle_deg;
 	str->speed_dps_cmd = arg->speed_dps;
 	return STR_CMD_OK;
@@ -52,42 +48,15 @@ static uint8_t Steer_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 
 static uint8_t Home_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 {
-	if(str->emg_cmd != 0)	{return STR_CMD_REJ_EMG;}
-
-	if(arg->home_mode == STR_HOME_STROKE)	{str->stroke_cmd = true;}
-	else									{str->home_cmd = true;}
-	str->stop_cmd = 0;
+	(void)arg;
+	str->home_cmd = true;
 	return STR_CMD_OK;
 }
 
-static uint8_t Stop_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
+static uint8_t Stroke_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 {
 	(void)arg;
-	str->home_cmd = false;
-	str->stroke_cmd = false;
-	str->stop_cmd = 1;
-	return STR_CMD_OK;
-}
-
-static uint8_t Emg_Stop_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
-{
-	(void)arg;
-	str->home_cmd = false;
-	str->stroke_cmd = false;
-	str->emg_cmd = 1;
-	return STR_CMD_OK;
-}
-
-// 해제 : 목표 각도 = 현재 각도 (각도 유효할 때) -> 해제 즉시 이전 목표로 움직이지 않음
-static uint8_t Release_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
-{
-	(void)arg;
-	if(((str->stop_cmd != 0) || (str->emg_cmd != 0)) && (str->angle_valid_st == true))
-	{
-		str->angle_deg_cmd = str->angle_deg_st;
-	}
-	str->stop_cmd = 0;
-	str->emg_cmd = 0;
+	str->stroke_cmd = true;
 	return STR_CMD_OK;
 }
 
@@ -116,29 +85,16 @@ uint8_t Ctrl_Steer_STR_CH(uint8_t ch, float angle_deg, float speed_dps)
 	return Ch_Loop_STR_CH(ch, Steer_Ch_STR_CH, &arg);
 }
 
-// home_mode : STR_HOME_SQ2 / STR_HOME_STROKE
-uint8_t Ctrl_Home_STR_CH(uint8_t ch, uint8_t home_mode)
+// 원점 이동 (SQ2 끝 = 위치 0) : 완료 후 마지막 목표 각도로 이동
+uint8_t Ctrl_Home_STR_CH(uint8_t ch)
 {
-	st_STR_CH_ARG arg = {0};
-
-	if((home_mode != STR_HOME_SQ2) && (home_mode != STR_HOME_STROKE))	{return STR_CMD_REJ_CH;}
-	arg.home_mode = home_mode;
-	return Ch_Loop_STR_CH(ch, Home_Ch_STR_CH, &arg);
+	return Ch_Loop_STR_CH(ch, Home_Ch_STR_CH, NULL);
 }
 
-uint8_t Ctrl_Stop_STR_CH(uint8_t ch)
+// 스트로크 계산 (리미트 SQ1 / SQ2 왕복 측정) -> 원점 : 완료 후 마지막 목표 각도로 이동
+uint8_t Ctrl_Stroke_STR_CH(uint8_t ch)
 {
-	return Ch_Loop_STR_CH(ch, Stop_Ch_STR_CH, NULL);
-}
-
-uint8_t Ctrl_Emg_Stop_STR_CH(uint8_t ch)
-{
-	return Ch_Loop_STR_CH(ch, Emg_Stop_Ch_STR_CH, NULL);
-}
-
-uint8_t Ctrl_Release_STR_CH(uint8_t ch)
-{
-	return Ch_Loop_STR_CH(ch, Release_Ch_STR_CH, NULL);
+	return Ch_Loop_STR_CH(ch, Stroke_Ch_STR_CH, NULL);
 }
 
 // acc_dps2 / dec_dps2 : 각가속도 / 각감속도 deg/s^2 (0 = CANOPEN_STR_DEF_ACC_DPS2 / DEC_DPS2)
