@@ -174,6 +174,7 @@ int main(void)
   while (1)
   {
 		CAN_Recovery_Process();
+		service_uart_rx_watchdog();		// UART 무수신 시 수신 DMA 재시작 (CRSF)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

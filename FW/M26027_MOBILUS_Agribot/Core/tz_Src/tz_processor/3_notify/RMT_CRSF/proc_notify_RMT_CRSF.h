@@ -15,7 +15,7 @@
  * ============================================================================================
  */
 
-#define RMT_CRSF_TX_INTERVAL_MS			(10U)		// 패킷 송신 간격
+#define RMT_CRSF_TX_INTERVAL_MS			(50U)		// 패킷 송신 간격
 #define RMT_CRSF_TX_DONE_TIMEOUT_MS		(20U)		// DMA 시작 후 이 시간 안에 완료 안 되면 실패 (64byte @420000bps = 약 1.5ms)
 
 // 송신 단계 (순환 순서)
@@ -23,7 +23,7 @@
 #define RMT_CRSF_TX_STEP_GPS			1			// 0x02 GPS
 #define RMT_CRSF_TX_STEP_ATTITUDE		2			// 0x1E ATTITUDE
 #define RMT_CRSF_TX_STEP_FLIGHT_MODE	3			// 0x21 FLIGHT_MODE
-#define RMT_CRSF_TX_STEP_CNT			4			// 전체 주기 = 10ms x 4 = 40ms
+#define RMT_CRSF_TX_STEP_CNT			4			// 전체 주기 = 50ms x 4 = 200ms
 
 
 void Initialize_Notify_RMT_CRSF(void);

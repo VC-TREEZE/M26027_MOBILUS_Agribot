@@ -188,7 +188,13 @@ static HAL_StatusTypeDef start_uart_rx_dma(uint8_t uart_id)
 	return HAL_UART_Receive_DMA(huart, &_received_data[uart_id][0], 1);
 }
 
-// UART 오류 시 해당 채널의 DMA 수신을 중단 -> 플러시 -> 재시작
+// 무수신 감시 : 정상 프레임 카운트가 UART_RX_WATCHDOG_MS 동안 늘지 않으면 수신 DMA 재시작
+//  (HAL 상태는 BUSY_RX 인데 오류 콜백 없이 수신이 멈춘 경우 복구, 송신기 꺼짐 시에는 주기적으로 재시작만 반복)
+volatile uint32_t g_uart_watchdog_count[OT_UART_USED_MAX_NUM];
+static uint32_t _uart_rx_watch_tick[OT_UART_USED_MAX_NUM];
+static uint32_t _uart_rx_watch_alive[OT_UART_USED_MAX_NUM];
+
+// UART 오류 / 무수신 / 수신 시작 시 해당 채널의 DMA 수신을 중단 -> 플러시 -> 재시작
 static void restart_uart_rx_dma(uint8_t uart_id)
 {
 	UART_HandleTypeDef *huart = get_uart_handle(uart_id);
@@ -206,9 +212,39 @@ static void restart_uart_rx_dma(uint8_t uart_id)
 	{
 		g_uart_restart_fail_count[uart_id]++;
 	}
+	_uart_rx_watch_tick[uart_id] = HAL_GetTick();
 	__set_PRIMASK(primask);
 }
+
+static void uart_rx_watch(uint8_t uart_id, uint32_t alive, uint32_t now)
+{
+	if(get_uart_handle(uart_id) == 0x00) { return; }
+
+	if(alive != _uart_rx_watch_alive[uart_id])
+	{
+		_uart_rx_watch_alive[uart_id] = alive;
+		_uart_rx_watch_tick[uart_id] = now;
+		return;
+	}
+	if(CAL_DIFF_TIMER_TICK(_uart_rx_watch_tick[uart_id], now) >= UART_RX_WATCHDOG_MS)
+	{
+		g_uart_watchdog_count[uart_id]++;
+		restart_uart_rx_dma(uart_id);
+	}
+}
 #endif
+
+// 메인 루프에서 호출 : 채널별 무수신 감시 (감시할 채널과 정상 프레임 카운트를 여기에 등록)
+void service_uart_rx_watchdog(void)
+{
+#if(UART_RCV_TYPE == OT_UART_TYPE_DMA)
+	uint32_t now = HAL_GetTick();
+
+#if(TASK_ENABLE_LPUART1 == ENABLE)
+	uart_rx_watch(OT_LPUART1_ID, CRSF_RCV_DATA.SYS_ALIVE_CNT, now);		// CRSF : 유효 RC 프레임 수
+#endif
+#endif
+}
 void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 {
 	switch(UART_ID)
@@ -219,7 +255,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart1, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		start_uart_rx_dma(OT_UART1_ID);
+		restart_uart_rx_dma(OT_UART1_ID);		// 부팅 중 쌓인 데이터 · 오류 플래그 비우고 시작
 #endif
 		break;
 #endif
@@ -230,7 +266,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart2, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		start_uart_rx_dma(OT_UART2_ID);
+		restart_uart_rx_dma(OT_UART2_ID);		// 부팅 중 쌓인 데이터 · 오류 플래그 비우고 시작
 #endif
 		break;
 #endif
@@ -241,7 +277,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart3, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		start_uart_rx_dma(OT_UART3_ID);
+		restart_uart_rx_dma(OT_UART3_ID);		// 부팅 중 쌓인 데이터 · 오류 플래그 비우고 시작
 #endif
 		break;
 #endif
@@ -252,7 +288,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart4, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		start_uart_rx_dma(OT_UART4_ID);
+		restart_uart_rx_dma(OT_UART4_ID);		// 부팅 중 쌓인 데이터 · 오류 플래그 비우고 시작
 #endif
 		break;
 #endif
@@ -263,7 +299,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart5, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		start_uart_rx_dma(OT_UART5_ID);
+		restart_uart_rx_dma(OT_UART5_ID);		// 부팅 중 쌓인 데이터 · 오류 플래그 비우고 시작
 #endif
 		break;
 #endif
@@ -274,7 +310,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_uart6, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		start_uart_rx_dma(OT_UART6_ID);
+		restart_uart_rx_dma(OT_UART6_ID);		// 부팅 중 쌓인 데이터 · 오류 플래그 비우고 시작
 #endif
 		break;
 #endif
@@ -285,7 +321,7 @@ void set_uart_target(int UART_ID, UART_HandleTypeDef * p_uart)
 #if(UART_RCV_TYPE == OT_UART_TYPE_INT)
 		__HAL_UART_ENABLE_IT(g_lpuart1, UART_IT_RXNE);
 #elif(UART_RCV_TYPE == OT_UART_TYPE_DMA)
-		start_uart_rx_dma(OT_LPUART1_ID);
+		restart_uart_rx_dma(OT_LPUART1_ID);		// 부팅 중 쌓인 데이터 · 오류 플래그 비우고 시작
 #endif
 		break;
 #endif

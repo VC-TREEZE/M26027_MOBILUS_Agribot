@@ -108,6 +108,8 @@ void OT_UART_IRQHandler(UART_HandleTypeDef *huart);
 
 void uart_rx_proc(uint8_t uart_id, uint8_t data);		// 채널별 프로토콜 파서 연결
 void uart_rx_reset(uint8_t uart_id);					// UART 수신 재시작 시 파서 초기화
+void service_uart_rx_watchdog(void);					// 메인 루프 : 무수신 시 수신 DMA 재시작
+#define UART_RX_WATCHDOG_MS			(1000U)			// 이 시간 동안 정상 프레임 없으면 수신 DMA 재시작
 
 #define _UART_GET_DATA_MAX_LENGTH		0x1000
 
