@@ -1,9 +1,9 @@
-"""Run the built STM32 firmware in Unicorn and check the drive channel command flow
-(gear / accel / brake -> lock wait -> absolute position lock -> release, stop, emergency stop).
+"""Run the built STM32 firmware in Unicorn and check the drive command API and channel command flow
+(gear rules / accel / mode change confirm / brake -> lock wait -> absolute position lock -> release, stop, emergency stop).
 
 Build first, then run with Python 3 and `pip install unicorn`:
   python tests/test_canopen_drv_lock.py --tool-bin <ARM GCC bin directory> [--elf <elf>]
-Default elf: FW/M26027_MOBILUS_Agribot/Debug/M26027_MOBILUS_Agribot.elf (build with -O0).
+Default elf: FW/M26027_MOBILUS_Agribot/Debug/M26027_MOBILUS_Agribot.elf (with --gc-sections, keep unused APIs: -u Ctrl_Brake_DRV_CH -u Ctrl_Stop_DRV_CH -u Ctrl_Emg_Stop_DRV_CH -u Ctrl_Emg_Release_DRV_CH).
 Generated metadata stays under artifacts/. No connected motor is required.
 """
 import argparse
@@ -17,12 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if importlib.util.find_spec('unicorn') is None:
     sys.path.insert(0, str(ROOT / 'artifacts/test-deps'))
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_C1_C0_2
+from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_S0, UC_ARM_REG_C1_C0_2
 
 CH = ['FL', 'FR', 'RL', 'RR']
 DIR = {'FL': 1, 'FR': -1, 'RL': 1, 'RR': -1}            # CANOPEN_DRV_DIR_xx
 GEAR_P, GEAR_R, GEAR_N, GEAR_D = 0, 1, 2, 3
-ACT = {'NONE': 0, 'LOCK': 1, 'DRIVE': 2, 'BRAKE': 3, 'COAST': 4, 'LOCK_WAIT': 5, 'RELEASE': 6, 'STOP': 7, 'EMG': 8}
+ACT = {'NONE': 0, 'LOCK': 1, 'DRIVE': 2, 'BRAKE': 3, 'COAST': 4, 'LOCK_WAIT': 5, 'RELEASE': 6, 'STOP': 7, 'EMG': 8, 'MODE_CHG': 9}
 
 
 def main():
@@ -95,11 +95,13 @@ def main():
             ret(1)
     uc.hook_add(UC_HOOK_CODE, hook)
 
-    def call(name, *params):
+    def call(name, *params, f0=None):
         uc.reg_write(UC_ARM_REG_SP, 0x2001F000)
         uc.reg_write(UC_ARM_REG_LR, 0x1001)
         for reg, value in zip([UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3], params):
             uc.reg_write(reg, value & 0xFFFFFFFF)
+        if f0 is not None:                                    # hard-float ABI : first float argument in S0
+            uc.reg_write(UC_ARM_REG_S0, struct.unpack('<I', struct.pack('<f', f0))[0])
         uc.emu_start(symbols[name] | 1, 0x1000, count=200000)
         assert uc.reg_read(UC_ARM_REG_PC) == 0x1000, name + ' did not return'
         return uc.reg_read(UC_ARM_REG_R0)
@@ -154,17 +156,32 @@ def main():
         put(proc, 'st_CANOPEN_DRV_PROC', 'IS_DEFAULT_SENT', 1)
         frames.clear()
 
+        # Command API (drv_ch_api.h) for this channel
+        def gear(g):
+            return call('Ctrl_Gear_DRV_CH', idx, g) & 0xFF
+
+        def speed(mps):
+            return call('Ctrl_Speed_DRV_CH', idx, f0=mps) & 0xFF
+
+        def torque(a001):
+            return call('Ctrl_Torque_DRV_CH', idx, a001) & 0xFF
+
+        def brake(pct):
+            return call('Ctrl_Brake_DRV_CH', idx, f0=pct) & 0xFF
+
+        def coast():
+            return call('Ctrl_Coast_DRV_CH', idx) & 0xFF
+
         # 1. P : absolute position lock at the raw driver position
         run(50)
         assert act() == ACT['LOCK'], act()
         assert decode(frames[-1]) == (0x03, 100, 0, 12345), decode(frames[-1])
         assert d_get('lock_st') == 1
+        assert speed(0.5) == 0                                  # accel refused in P
 
         # 2. D + speed 0.5 m/s : release -> speed mode with 0 -> echo confirmed -> drive (vehicle sign x wheel dir)
         frames.clear()
-        d_put('gear_cmd', GEAR_D)
-        d_put('mode_cmd', 0)
-        d_put('speed_mps_cmd', 0.5, 'f')
+        assert gear(GEAR_D) == 1 and speed(0.5) == 1
         run(10)
         assert act() == ACT['RELEASE'], act()
         assert decode(frames[0])[:2] == (0x01, 0)
@@ -172,11 +189,12 @@ def main():
         assert act() == ACT['DRIVE'], act()
         assert decode(frames[-1])[:2] == (0x01, 796 * DIR[ch]), decode(frames[-1])
 
-        # 3. moving forward + brake 50% : accel forced 0, reverse torque (torque mode), gear sign + = forward
+        # 3. moving forward : R / P refused, then brake 50% -> accel forced 0, reverse torque, gear sign + = forward
         motor['speed'] = 796 * DIR[ch]
         run(30)
         assert d_get('speed_01hz_st', 'i') == 796
-        d_put('brake_pct_cmd', 50.0, 'f')
+        assert gear(GEAR_R) == 0 and gear(GEAR_P) == 0 and d_get('gear_cmd') == GEAR_D
+        assert brake(50.0) == 1 and d_get('speed_mps_cmd', 'f') == 0.0
         run(30)
         assert act() == ACT['BRAKE']
         brake_tq = d_get('brake_torque_001a_cmd', 'h')
@@ -200,12 +218,11 @@ def main():
         assert decode(frames[-1]) == (0x03, 100, 0, 20000), decode(frames[-1])
 
         # 5. locked : brake 0 / gear R / gear N keep the lock and the same target
-        d_put('brake_pct_cmd', 0.0, 'f')
-        d_put('speed_mps_cmd', 0.0, 'f')
-        for gear in (GEAR_R, GEAR_N, GEAR_D):
-            d_put('gear_cmd', gear)
+        brake(0.0)
+        for g in (GEAR_R, GEAR_N, GEAR_D):
+            assert gear(g) == 1
             run(150)
-            assert act() == ACT['LOCK'], (gear, act())
+            assert act() == ACT['LOCK'], (g, act())
             assert decode(frames[-1])[3] == 20000
 
         # 6. fault / feedback lost while locked : no stop command, status only
@@ -218,8 +235,7 @@ def main():
 
         # 7. release fails (no echo) -> stays locked at the original target, no retry until accel goes to 0
         motor['echo'] = False
-        d_put('gear_cmd', GEAR_D)
-        d_put('speed_mps_cmd', 0.5, 'f')
+        speed(0.5)
         run(800)
         assert act() == ACT['LOCK'], act()
         assert d_get('lock_position_cmd', 'i') == 20000
@@ -227,18 +243,37 @@ def main():
         n = len(frames)
         run(300)
         assert act() == ACT['LOCK'] and all(f[1][0] == 0x03 for f in frames[n:])
-        d_put('speed_mps_cmd', 0.0, 'f')
+        coast()
         run(20)
-        d_put('speed_mps_cmd', 0.5, 'f')
+        speed(0.5)
         run(60)
         assert act() == ACT['DRIVE'], act()
 
         # 8. accel 0 + brake 0 while moving : coast (torque 0)
-        d_put('speed_mps_cmd', 0.0, 'f')
+        motor['speed'] = 300 * DIR[ch]
+        coast()
         run(20)
         assert act() == ACT['COAST'] and decode(frames[-1])[:2] == (0x02, 0)
 
-        # 9. D + accel 0 + rolling backwards : automatic brake in gear direction -> lock
+        # 9. mode change while moving : torque(coast) -> speed starts from the actual speed, value after echo
+        frames.clear()
+        speed(0.5)
+        run(10)
+        assert act() == ACT['MODE_CHG'], act()
+        assert decode(frames[0])[:2] == (0x01, 300 * DIR[ch]), decode(frames[0])
+        run(30)
+        assert act() == ACT['DRIVE'] and decode(frames[-1])[:2] == (0x01, 796 * DIR[ch]), (act(), decode(frames[-1]))
+        #    speed -> torque : torque 0 first, value after echo
+        frames.clear()
+        torque(200)
+        run(10)
+        assert act() == ACT['MODE_CHG'] and decode(frames[0])[:2] == (0x02, 0), (act(), decode(frames[0]))
+        run(30)
+        assert act() == ACT['DRIVE'] and decode(frames[-1])[:2] == (0x02, 200 * DIR[ch]), (act(), decode(frames[-1]))
+        coast()
+        run(20)
+
+        # 10. D + accel 0 + rolling backwards : automatic brake in gear direction -> lock
         motor['speed'] = -200 * DIR[ch]
         run(20)
         assert act() == ACT['BRAKE'] and d_get('rollback_brk_cmd') == 1
@@ -247,30 +282,39 @@ def main():
         run(1100)
         assert act() == ACT['LOCK']
 
-        # 10. R gear sign : moving backwards = + (wheel dir and gear applied in parsing)
-        d_put('gear_cmd', GEAR_R)
+        # 11. R gear sign : moving backwards = + (wheel dir and gear applied in parsing)
+        assert gear(GEAR_R) == 1
         motor['speed'] = -300 * DIR[ch]
         run(20)
         assert d_get('speed_01hz_st', 'i') == 300
 
-        # 11. emergency stop : 0x11 only, kept after release until accel
+        # 12. emergency stop : 0x11 only, accel refused, kept after release until accel
         motor['speed'] = 0
         frames.clear()
-        d_put('emg_cmd', 1)
+        call('Ctrl_Emg_Stop_DRV_CH', idx)
         run(50)
         assert act() == ACT['EMG'] and [f[1][0] for f in frames] == [0x11]
-        d_put('emg_cmd', 0)
+        assert speed(0.5) == 0
+        call('Ctrl_Emg_Release_DRV_CH', idx)
         run(100)
         assert act() == ACT['EMG'] and [f[1][0] for f in frames] == [0x11]
 
-        # 12. normal stop : 0x10 only
+        # 13. normal stop : 0x10 only, accel releases it (mode change confirm -> drive)
         frames.clear()
-        d_put('stop_cmd', 1)
+        call('Ctrl_Stop_DRV_CH', idx)
         run(50)
         assert act() == ACT['STOP'] and [f[1][0] for f in frames] == [0x10]
-        d_put('stop_cmd', 0)
-        print(f'PASS {ch}: P lock, release confirm, brake -> lock wait -> lock, gear change hold, fault no-stop, release fail, coast, rollback brake, R sign, EMG, STOP')
+        assert speed(0.5) == 1 and d_get('stop_cmd') == 0
+        run(60)
+        assert act() == ACT['DRIVE'], act()
 
+        # 14. N is always accepted (accel 0 -> coast), accel refused in N
+        motor['speed'] = -300 * DIR[ch]
+        assert gear(GEAR_N) == 1 and speed(0.5) == 0
+        run(20)
+        assert act() == ACT['COAST'], act()
+        print(f'PASS {ch}: P lock, gear rules, release confirm, brake -> lock wait -> lock, gear change hold, fault no-stop, '
+              f'release fail, coast, mode change confirm, rollback brake, R sign, EMG, STOP, N')
 
 if __name__ == '__main__':
     main()

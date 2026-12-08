@@ -285,5 +285,6 @@ uint16_t Str_Rpm_To_U16(float rpm);
 #include "STR_RR/STR_RR_common.h"
 
 #include "str_cmd/str_ch_cmd.h"
+#include "str_cmd/str_ch_api.h"
 
 #endif // __PROC_CANOPEN_STR_COMMON_H_

@@ -115,6 +115,20 @@ static int16_t Gear_Dir_CANOPEN_DRV(uint8_t gear)
 	return (gear == DRV_CH_GEAR_R) ? -1 : 1;		// R = -1, D / N / P = +1 (N 은 D 와 같음)
 }
 
+// 속도 모드 전환 첫 지령 (현재 실제 속도, 차량 방향 부호) 범위 제한
+static int16_t Seed_Clamp_CANOPEN_DRV(int32_t value)
+{
+	if(value > INT16_MAX)	{return INT16_MAX;}
+	if(value < -INT16_MAX)	{return -INT16_MAX;}
+	return (int16_t)value;
+}
+
+// 채널 모드 전환 확인 : 요청 모드 = 실행 모드 (TPDO3 모드 에코 확인 완료)
+static uint8_t Mode_Ready_CANOPEN_DRV(const st_CANOPEN_DRV_PROC *proc, uint8_t mode)
+{
+	return ((proc->mot_mode_comm == mode) && (proc->mot_mode_run == mode)) ? true : false;
+}
+
 // 고정 대기 시작 : 정지 근사 시작 시각 / 위치 기록
 static void Lock_Wait_Start_CANOPEN_DRV(pst_proc_drv_motor drv)
 {
@@ -184,6 +198,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	int16_t drive_cmd;							// 가속 지령 : 속도 0.1Hz 또는 토크 0.01A (크기)
 	float brake_pct = drv->brake_pct_cmd;
 	uint8_t release_mode;						// 고정 해제 시 전환할 모드 DRV_MOT_MODE_VELOCITY / TORQUE
+	uint8_t drive_mode;							// 주행 모드 DRV_MOT_MODE_VELOCITY / TORQUE (가속 모드)
 
 	if(drv->ready_st != true)
 	{
@@ -210,7 +225,8 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	if(brake_pct > 0.0f)	{drive_cmd = 0;}
 	if(drive_cmd == 0)		{_release_fail_prev_CANOPEN_DRV[w] = false;}
 
-	release_mode = ((drv->gear_cmd == DRV_CH_GEAR_N) || (drv->mode_cmd == DRV_CH_MODE_TORQUE)) ? DRV_MOT_MODE_TORQUE : DRV_MOT_MODE_VELOCITY;
+	drive_mode = (drv->mode_cmd == DRV_CH_MODE_TORQUE) ? DRV_MOT_MODE_TORQUE : DRV_MOT_MODE_VELOCITY;
+	release_mode = (drv->gear_cmd == DRV_CH_GEAR_N) ? DRV_MOT_MODE_TORQUE : drive_mode;
 
 	// 기어 변경 : 부호가 바뀌므로 부호 판단(0 통과 / 밀림 / 고정 대기)을 새로 시작. 유지 역토크는 같은 물리 방향 유지
 	if(drv->gear_cmd != drv->gear_cmd_prev)
@@ -262,7 +278,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		if((drive_cmd > 0) && (_release_fail_prev_CANOPEN_DRV[w] != true))
 		{
 			act_cmd = DRV_ACT_RELEASE;
-			if((ch->proc->mot_mode_comm == release_mode) && (ch->proc->mot_mode_run == release_mode))
+			if(Mode_Ready_CANOPEN_DRV(ch->proc, release_mode) == true)
 			{
 				act_cmd = (drv->gear_cmd == DRV_CH_GEAR_N) ? DRV_ACT_COAST : DRV_ACT_DRIVE;		// 전환 확인 -> 주행 (N 은 관성)
 			}
@@ -294,7 +310,8 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		}
 		else if((drive_cmd > 0) && (drv->gear_cmd != DRV_CH_GEAR_N))
 		{
-			act_cmd = DRV_ACT_DRIVE;
+			// 가속 모드가 채널 실행 모드와 다르면 (관성/제동/정상정지 후, 속도 <-> 토크) 모드 전환 확인 후 지령 적용
+			act_cmd = (Mode_Ready_CANOPEN_DRV(ch->proc, drive_mode) == true) ? DRV_ACT_DRIVE : DRV_ACT_MODE_CHG;
 		}
 		else
 		{
@@ -329,6 +346,13 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 				// 설정 모드 전환 : 첫 지령 0
 				if(release_mode == DRV_MOT_MODE_TORQUE)	{ch->Torque(0);}
 				else									{ch->Velocity(0);}
+			}
+			break;
+		case DRV_ACT_MODE_CHG:
+			{
+				// 주행 모드 전환 : 속도 = 현재 실제 속도(차량 방향)부터, 토크 = 0 부터 -> 에코 확인 후 DRIVE 에서 목표 지령
+				if(drive_mode == DRV_MOT_MODE_TORQUE)	{ch->Torque(0);}
+				else									{ch->Velocity(Seed_Clamp_CANOPEN_DRV(dir_gear * drv->speed_01hz_st));}
 			}
 			break;
 		case DRV_ACT_BRAKE:

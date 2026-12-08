@@ -5,7 +5,25 @@
  *  - 채널     : XX = FL / FR / RL / RR  (Node ID 1 / 2 / 3 / 4)
  *  - 아래 함수/변수 이름의 XX를 채널명으로 바꿔서 사용한다.
  *      예) Ctrl_Position_Mode_CANOPEN_STR_XX -> Ctrl_Position_Mode_CANOPEN_STR_FR
- *  - 선언 위치 : STR_XX/STR_XX_common.h (명령 API), tz_can/CANOPEN_STR/tz_can_CANOPEN_STR.h (피드백 구조체)
+ *  - 선언 위치 : str_cmd/str_ch_api.h (명령 API), STR_XX/STR_XX_common.h (채널 API),
+ *               tz_can/CANOPEN_STR/tz_can_CANOPEN_STR.h (피드백 구조체)
+ *
+ *  ※ 사용 방식
+ *     (A) 명령 API (기본) : Ctrl_Angle_STR_CH / Ctrl_Home_STR_CH ... 만 호출 -> str_cmd/str_ch_cmd.c 가 채널 API 호출
+ *     (B) 채널 API 직접 (아래 1~3) : 벤치 시험용. CANOPEN_STR_CH_CMD_ENABLE = 0 으로 채널 명령을 끄고 사용
+ *
+ * --------------------------------------------------------------------------------------------
+ *  0. 명령 API (str_cmd/str_ch_api.h) - ch = PROC_CH_FL / FR / RL / RR / STR_CH_ALL, 반환 true = 접수
+ * --------------------------------------------------------------------------------------------
+ *  Ctrl_Angle_STR_CH(ch, angle_deg, speed_dps)   각도 (직진 = 0, ±스트로크/2 제한, 0 deg/s = 기본 각속도), 정지 해제
+ *                                                 원점 전/중 입력은 원점 완료 후 적용. 긴급정지 중 거부
+ *  Ctrl_Home_STR_CH(ch) / Ctrl_Stroke_STR_CH(ch) 원점 / 스트로크 측정 -> 원점 (진행 중 각도 지령 중단). 긴급정지 중 거부
+ *  Ctrl_Stop_STR_CH(ch)                           현재 위치 정지 (원점 중이면 취소). 해제 = Ctrl_Angle / Home / Stroke
+ *  Ctrl_Emg_Stop_STR_CH(ch)                       긴급정지 (최우선). 해제 = Ctrl_Emg_Release_STR_CH (목표 = 현재 각도)
+ *  Ctrl_Set_Acc_Dec_STR_CH(ch, acc, dec)          각가감속도 deg/s^2 (0 = 기본값)
+ *  상태 : IS_Ready_STR_CH / IS_Homed_STR_CH / IS_Angle_Valid_STR_CH / IS_Angle_Reached_STR_CH(ch, tol_deg)
+ *         Get_Act_STR_CH (STR_ACT_NONE / WAIT / ANGLE / HOME / STOP / EMG) / Get_Err_STR_CH / Get_Angle_Deg_STR_CH
+ *  사용 예 : str_cmd/str_ch_cmd.c Example_Angle_CANOPEN_STR()
  *
  * --------------------------------------------------------------------------------------------
  *  1. 상태 확인
@@ -74,7 +92,7 @@
  *  Ctrl_Set_Limit_CANOPEN_STR_XX(float max_speed_dps, float acc_dps2, float dec_dps2)
  *      최대 각속도 deg/s / 각가속도 deg/s^2 / 각감속도 deg/s^2 -> 모터 RPM 변환 후 RPDO2 (값 변경 시에만 송신)
  *      Default : CANOPEN_STR_DEF_MAX_SPEED_DPS 28 / CANOPEN_STR_DEF_ACC_DPS2 150 / CANOPEN_STR_DEF_DEC_DPS2 150
- *      ※ 조향 채널 명령(proc_comm.str_motor[].acc_dps2_cmd 등) 사용 중에는 채널 명령 값이 우선
+ *      ※ 명령 API(Ctrl_Set_Acc_Dec_STR_CH) 사용 중에는 채널 명령이 주기마다 그 값으로 덮어쓴다.
  *
  *  Ctrl_Set_Current_Limit_CANOPEN_STR_XX(uint16_t current_limit_001A, uint16_t current_rate_001A_s)
  *      current_limit_001A  : 최대(작업) 전류 0.01A -> SDO 0x4087 (0 = 송신 안 함, PC 설정값 유지)
@@ -107,6 +125,16 @@
  * --------------------------------------------------------------------------------------------
  *  5. 사용 예
  * --------------------------------------------------------------------------------------------
+ *  (A) 명령 API
+ *  Ctrl_Set_Acc_Dec_STR_CH(STR_CH_ALL, 100.0f, 100.0f);           // 4륜 각가감속 100 deg/s^2
+ *  Ctrl_Angle_STR_CH(STR_CH_ALL, 10.0f, 15.0f);                    // 4륜 10도, 15 deg/s
+ *  Ctrl_Angle_STR_CH(PROC_CH_FL, -5.0f, 0.0f);                     // FL 만 -5도 (기본 각속도)
+ *  if(IS_Angle_Reached_STR_CH(PROC_CH_FL, 0.5f)) { ... }          // 도착 확인 (±0.5도)
+ *  Ctrl_Home_STR_CH(PROC_CH_FL);                                   // 원점 다시 잡기
+ *  Ctrl_Stop_STR_CH(STR_CH_ALL);                                   // 정지
+ *  Ctrl_Emg_Stop_STR_CH(STR_CH_ALL);  Ctrl_Emg_Release_STR_CH(STR_CH_ALL);   // 긴급정지 / 해제
+ *
+ *  (B) 채널 API 직접 (CANOPEN_STR_CH_CMD_ENABLE = 0)
  *  if(IS_Ready_CANOPEN_STR_XX())
  *  {
  *      Ctrl_Set_Limit_CANOPEN_STR_XX(28.0f, 150.0f, 150.0f);       // 최대 28 deg/s, 가감속 150 deg/s^2

@@ -6,6 +6,7 @@
 /*
  * 구동 모터 채널 명령 처리 (proc_comm 채널별 변수 -> 채널 API) : 채널마다 독립 동작
  *  - 채널 데이터 : proc_comm.drv_motor[ch] (st_proc_drv_motor, proc_common.h)
+ *      입력은 명령 API(drv_ch_api.h : Ctrl_Gear_DRV_CH / Ctrl_Speed_DRV_CH ...)로만 쓴다.
  *      입력 : gear_cmd / mode_cmd / speed_mps_cmd / torque_001a_cmd / brake_pct_cmd / stop_cmd / emg_cmd
  *             max_speed_mps_cmd / acc_mps2_cmd / dec_mps2_cmd / position_speed_01hz_cmd (0 = 기본값)
  *      출력 : act_cmd / brake_torque_001a_cmd / rollback_brk_cmd / lock_position_cmd
@@ -34,6 +35,7 @@
  *        대기 중 속도/위치가 벗어나면   -> 다시 제동
  *   5. 가속 0 + 브레이크 0 + D/R + 기어 반대 방향 밀림 -> 자동 제동 (DRV_ROLLBACK_BRAKE_PCT) -> 4와 같은 흐름
  *   6. 가속 > 0 + 브레이크 0 + R/D   -> 주행 (속도/토크 모드, 방향 = 기어)
+ *        채널 실행 모드가 가속 모드와 다르면 -> 모드 전환 (속도 = 현재 속도, 토크 = 0) -> 에코 확인 -> 목표 지령
  *   7. 그 외 (가속 0 / N)             -> 관성 (토크 0)
  */
 
@@ -65,6 +67,7 @@
 #define DRV_ACT_RELEASE					6		// 고정 해제 : 설정 모드 전환 확인 중 (지령 0)
 #define DRV_ACT_STOP					7		// 정상정지 (0x10)
 #define DRV_ACT_EMG						8		// 긴급정지 (0x11)
+#define DRV_ACT_MODE_CHG				9		// 주행 모드 전환 확인 중 (속도 = 현재 속도 / 토크 = 0 지령 -> 에코 확인 후 DRIVE)
 
 // Drv_Brake_Calc 반환
 #define DRV_BRK_RUN						0		// 제동 중 (역토크 계산)

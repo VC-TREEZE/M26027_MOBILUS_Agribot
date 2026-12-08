@@ -79,13 +79,18 @@ typedef struct tag_st_proc_drv_motor
 // 조향 장치 채널 (proc_comm.str_motor[PROC_CH_CNT])
 typedef struct tag_st_proc_str_motor
 {
-	// 상위 입력 지령 (조향 프로세스는 읽기만, 원점 완료 후 적용)
+	// 상위 입력 지령 (명령 API str_ch_api.h 로만 입력, 각도는 원점 완료 후 적용)
 	float angle_deg_cmd;					// 목표 조향 각도 deg (직진 = 0, 부호 = CANOPEN_STR_ANGLE_DIR_xx)
 	float speed_dps_cmd;					// 이동 각속도 deg/s     (0 = CANOPEN_STR_DEF_SPEED_DPS, 상한 CANOPEN_STR_DEF_MAX_SPEED_DPS)
 	float acc_dps2_cmd;						// 각가속도 deg/s^2      (0 = CANOPEN_STR_DEF_ACC_DPS2)
 	float dec_dps2_cmd;						// 각감속도 deg/s^2      (0 = CANOPEN_STR_DEF_DEC_DPS2)
+	uint8_t home_cmd;						// 1: 원점 요청 (채널 명령이 접수 후 0)
+	uint8_t stroke_cmd;						// 1: 스트로크 측정 -> 원점 요청 (채널 명령이 접수 후 0)
+	uint8_t stop_cmd;						// 1: 정지 (현재 위치에서 정지, 각도 지령 중단)
+	uint8_t emg_cmd;						// 1: 긴급정지 (최우선, 해제 = Ctrl_Emg_Release_STR_CH)
 
 	// 조향 프로세스가 모터로 보낸 지령
+	uint8_t act_cmd;						// 지령 종류 STR_ACT_* (str_ch_cmd.h)
 	int32_t position_cmd;					// 송신한 목표 위치 count (소프트 리밋 전)
 
 	// 조향 모터에서 읽은 값 (파싱 PAR_CANOPEN_STR_PROC.c 에서 가공/갱신)

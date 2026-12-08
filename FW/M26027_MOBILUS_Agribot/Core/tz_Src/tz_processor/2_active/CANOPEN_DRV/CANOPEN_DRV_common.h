@@ -252,5 +252,6 @@ void Example_Ch_Command_CANOPEN_DRV(void);
 #include "drv_ctrl/drv_ctrl_core.h"
 #include "drv_ctrl/ctrl_drv_motor_comm.h"
 #include "drv_cmd/drv_ch_cmd.h"
+#include "drv_cmd/drv_ch_api.h"
 
 #endif // __PROC_CANOPEN_DRV_COMMON_H_
