@@ -158,23 +158,40 @@ sequenceDiagram
 
 `CRSF_RCV_DATA` 필드 : `IS_READY`, `SYS_ALIVE_CNT`(+`_PREV` 예약), `RC_LAST_TICK`, `CH_RAW[16]`, `CH_US[16]`, `LINK_LQ_READY`, `LINK_UPLINK_LQ`, `LINK_LAST_TICK`, 진단 카운터(CRC/LEN/IGNORED).
 
-### 5.2 CAN 장치와의 차이
+### 5.2 파싱 단계 (1_parsing/RMT_CRSF)
 
 | 항목 | CAN(조향/구동) | 리모컨(CRSF) |
 |---|---|---|
 | ISR에서 하는 일 | 프레임 복사 + ALIVE++ | **프레임 조립 + CRC + 채널 디코드까지** |
-| ISR 버퍼 | `volatile` RCV_DATA → 메인에서 PARSING_DATA로 복사 | `CRSF_RCV_DATA` 하나 (non-volatile), 복사 단계 없음 |
-| 무수신 감시 | 파싱 단계 1000ms 타임아웃 | `RC_LAST_TICK` 만 기록, 감시 코드 없음 |
-| 메인 루프 파싱 | `Data_Parsing_*` 있음 | **없음** |
-| Active 연결 | 채널 명령 → 상태머신 | **없음** |
+| ISR 버퍼 | `volatile` RCV_DATA → 메인에서 PARSING_DATA로 복사 | `volatile CRSF_RCV_DATA` → 메인에서 `CRSF_PAR_DATA` 로 복사 (`SYS_ALIVE_CNT` 변화 시, 인터럽트 잠금) |
+| 무수신 감시 | 파싱 단계 1000ms 타임아웃 | `RC_LAST_TICK` 기준 **500ms** (`RMT_CRSF_PARSING_TIMEOUT_MS`) → `IS_READY = false` |
+| 메인 루프 파싱 | `Data_Parsing_*` | `Data_Parsing_RMT_CRSF()` → `Proc_Parsing_Data_RMT_CRSF()` |
+| 처리 결과 | `proc_comm.str_motor[] / drv_motor[]` 의 `*_st` | `proc_comm.rmt` (스틱 % · 스위치 위치 · 다이얼 %) |
+
+채널 배정 (TX16S MK3 모델 Mixes 를 이 순서로 맞춤, [PAR_RMT_CRSF.h](../FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_processor/1_parsing/RMT_CRSF/PAR_RMT_CRSF.h)) :
+
+| CH | 입력 | `proc_comm.rmt` | CH | 입력 | `proc_comm.rmt` |
+|---|---|---|---|---|---|
+| 1 | 우 스틱 횡 (Ail) | `r_stick_x_pct_st` | 9 | SD (3단) | `sw_st[PROC_RMT_SW_D]` |
+| 2 | 우 스틱 종 (Ele) | `r_stick_y_pct_st` | 10 | SE (3단) | `sw_st[PROC_RMT_SW_E]` |
+| 3 | 좌 스틱 종 (Thr) | `l_stick_y_pct_st` | 11 | SG (3단) | `sw_st[PROC_RMT_SW_G]` |
+| 4 | 좌 스틱 횡 (Rud) | `l_stick_x_pct_st` | 12 | SH (2단 복귀형) | `sw_st[PROC_RMT_SW_H]` |
+| 5 | SF (2단, ELRS AUX1) | `sw_st[PROC_RMT_SW_F]` | 13 | S1 다이얼 (*) | `pot_pct_st[PROC_RMT_POT_S1]` |
+| 6 | SA (3단) | `sw_st[PROC_RMT_SW_A]` | 14 | S2 다이얼 (*) | `pot_pct_st[PROC_RMT_POT_S2]` |
+| 7 | SB (3단) | `sw_st[PROC_RMT_SW_B]` | 15 | LS 슬라이더 (*) | `pot_pct_st[PROC_RMT_POT_LS]` |
+| 8 | SC (3단) | `sw_st[PROC_RMT_SW_C]` | 16 | RS 슬라이더 (*) | `pot_pct_st[PROC_RMT_POT_RS]` |
+
+- 스틱 −100 ~ +100 % (종 = 위 +, 횡 = 오른쪽 +, 중립 불감대 3 %). 스위치 −100 % = UP, 0 % = MID, +100 % = DOWN.
+- 무수신 시 스틱·다이얼 = 0, 스위치 = `PROC_RMT_SW_UNKNOWN`, `ready_st = 0`.
+- ELRS AUX1(CH5)은 2단만 전달 → 2단 스위치 SF 배정. (*) CH13~16 은 ELRS Switch Mode 16ch(Full Res)에서만 전달.
 
 ### 5.3 리모컨 → 차량 명령 연결 상태
 
-현재 `CRSF_RCV_DATA` 를 읽는 코드가 없다. 의도된 연결 지점은 남아 있으나 비어 있다.
-
 ```
-CRSF_RCV_DATA.CH_US[]                      ← 여기까지 동작
-   ✗ (파싱 단계 없음)
+CRSF_RCV_DATA (volatile, ISR)
+   ↓ 1_parsing/RMT_CRSF : 복사 + 500ms 무수신 판정
+CRSF_PAR_DATA → proc_comm.rmt                ← 여기까지 동작
+   ✗ (스위치 → 제어권 · EMS · 기어 · 조향 모드 배정 미정)
 proc_comm.remote_key_*                     ← 변수만 선언 (thr_steer/acc/brk, gear, ctrl_mode, steer_md, ems ...)
    ↓
 Processor_Sys_Control()                    sys_control.c:141
