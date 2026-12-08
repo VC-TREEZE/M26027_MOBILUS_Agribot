@@ -234,6 +234,7 @@ static uint8_t _crsf_put_u32_be(uint8_t *p, uint32_t v)
 }
 
 // 송신 프레임 생성 : snd 의 TYPE 값을 pk 에 [ADDR][LEN][TYPE][PAYLOAD(빅엔디안)][CRC] 로 만든다.
+//  (사용자 타입 0x7F AGRIBOT 은 바이트 배열 그대로 복사)
 //  반환 = 전송할 바이트 수 (pk->b8[0] 부터), 0 = 미지원 TYPE
 //  pk 는 DMA 송신 버퍼로 그대로 사용하므로, 송신 완료 전에는 다시 만들지 않는다.
 uint8_t CRSF_Generate_Packet(uint8_t type, const st_CRSF_SND *snd, pun_CRSF_UART_PK pk)
@@ -280,6 +281,12 @@ uint8_t CRSF_Generate_Packet(uint8_t type, const st_CRSF_SND *snd, pun_CRSF_UART
 					p[n++] = (uint8_t)snd->FLIGHT_MODE.TEXT[i];
 				}
 				p[n++] = '\0';
+			}
+			break;
+		case CRSF_UART_TYPE_AGRIBOT:
+			{
+				memcpy(&p[n], &snd->AGRIBOT, sizeof(snd->AGRIBOT));
+				n += (uint8_t)sizeof(snd->AGRIBOT);
 			}
 			break;
 		default:

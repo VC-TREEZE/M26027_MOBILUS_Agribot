@@ -9,20 +9,21 @@
  *  참고 : M26016_01_HL_Mando_ECM_ECU_CTRL 3_notify/dash_board (UART DMA 송신, is_busy)
  *
  *  매 호출 흐름
- *   1) 송신 완료 대기 중 : is_busy 해제(TxCplt) -> 다음 단계
+ *   1) 송신 완료 대기 중 : is_busy 해제(TxCplt) -> 순번 +1, 다음 단계
  *                          RMT_CRSF_TX_DONE_TIMEOUT_MS 초과 -> 실패, 같은 단계 다시
  *   2) 마지막 송신 시작 후 RMT_CRSF_TX_INTERVAL_MS 경과 확인
- *   3) switch(단계) : CRSF_Generate_Packet 으로 송신 버퍼 생성
- *   4) DMA 송신 시작 : 실패하면 같은 단계 (다음 호출에서 다시)
+ *   3) switch(단계) : 송신 값 채움 + CRSF_Generate_Packet 으로 송신 버퍼 생성
+ *   4) DMA 시작 : 실패하면 같은 단계 (다음 호출에서 다시)
  */
 
 
 static un_CRSF_UART_PK _rmt_crsf_tx_buf;		// DMA 송신 버퍼 (송신 완료 전에는 다시 만들지 않음)
 static uint8_t _rmt_crsf_tx_size = 0;
 
-static uint8_t _STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_BATTERY;
+static uint8_t _STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_AGRIBOT;
 static uint8_t _rmt_crsf_tx_wait_done = false;	// 1: DMA 송신 중 (완료 대기)
 static uint32_t _rmt_crsf_tx_tick = 0;			// 마지막 송신 시작 시각 1ms
+static uint8_t _rmt_crsf_tx_seq = 0;			// AGRIBOT 순번 (송신 완료마다 +1, Lua 에서 누락 확인)
 
 // 진단 카운터
 uint32_t g_rmt_crsf_tx_ok_cnt = 0;				// 송신 완료
@@ -33,43 +34,34 @@ uint32_t g_rmt_crsf_tx_done_fail_cnt = 0;		// 송신 완료 시간 초과
 void Initialize_Notify_RMT_CRSF(void)
 {
 	memset(&CRSF_SND_DATA, 0, sizeof(CRSF_SND_DATA));
-	CRSF_SND_DATA.GPS.ALTITUDE = 1000U;			// 초기값 0 m (O -1000)
+	CRSF_SND_DATA.GPS.ALTITUDE = 1000U;			// 초기값 0 m (O -1000), 표준 타입 사용 시
 	memset(&_rmt_crsf_tx_buf, 0, sizeof(_rmt_crsf_tx_buf));
 	_rmt_crsf_tx_size = 0;
 
-	_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_BATTERY;
+	_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_AGRIBOT;
 	_rmt_crsf_tx_wait_done = false;
 	_rmt_crsf_tx_tick = HAL_GetTick();
+	_rmt_crsf_tx_seq = 0;
 }
 
 
-// 송신 값 채움 (proc_comm -> CRSF_SND_DATA)
-//  값 입력은 추후 : 아래 줄은 주석 처리, 현재는 초기값(Initialize_Notify_RMT_CRSF) 그대로 송신
-//  원시값 = (물리값 - O) / F,  범위를 넘으면 경계값으로 제한한 뒤 넣는다
-static void Update_Data_RMT_CRSF(void)
+// 0x7F AGRIBOT 송신 값 채움 (MOBILUS_MON_SEND -> CRSF_SND_DATA.AGRIBOT)
+//  J1939 모니터링 송신 버퍼를 바이트 그대로 복사 : 값 채우기는 3_notify/MOBILUS_MON 에서 (CAN 과 같은 값)
+//  같은 메인 루프에서 MOBILUS_MON 이 먼저 갱신하므로 복사 중 값이 바뀌지 않음
+static void Update_Data_AGRIBOT_RMT_CRSF(void)
 {
-	// 0x08 BATTERY_SENSOR
-//	CRSF_SND_DATA.BATTERY.VOLTAGE     = (uint16_t)(0.0f / 0.1f);			// 전압 V       F(0.1)  O(0)     : 0 ~ 6553.5 V
-//	CRSF_SND_DATA.BATTERY.CURRENT     = (uint16_t)(0.0f / 0.1f);			// 전류 A       F(0.1)  O(0)     : 0 ~ 6553.5 A
-//	CRSF_SND_DATA.BATTERY.CAPACITY    = (uint32_t)(0U);						// 사용량 mAh   F(1)    O(0)     : 0 ~ 16777215 mAh
-//	CRSF_SND_DATA.BATTERY.REMAINING   = (uint8_t)(0U);						// 잔량 %       F(1)    O(0)     : 0 ~ 100 %
+	pst_CRSF_SND_AGRIBOT agri = &CRSF_SND_DATA.AGRIBOT;
 
-	// 0x02 GPS
-//	CRSF_SND_DATA.GPS.LATITUDE        = (int32_t)(0.0 / 0.0000001);		// 위도 deg     F(1e-7) O(0)     : -90 ~ +90 deg
-//	CRSF_SND_DATA.GPS.LONGITUDE       = (int32_t)(0.0 / 0.0000001);		// 경도 deg     F(1e-7) O(0)     : -180 ~ +180 deg
-//	CRSF_SND_DATA.GPS.GROUNDSPEED     = (uint16_t)(0.0f / 0.1f);			// 속도 km/h    F(0.1)  O(0)     : 0 ~ 6553.5 km/h
-//	CRSF_SND_DATA.GPS.HEADING         = (uint16_t)(0.0f / 0.01f);			// 방향 deg     F(0.01) O(0)     : 0 ~ 359.99 deg
-//	CRSF_SND_DATA.GPS.ALTITUDE        = (uint16_t)((0.0f + 1000.0f) / 1.0f);	// 고도 m       F(1)    O(-1000) : -1000 ~ 64535 m
-//	CRSF_SND_DATA.GPS.SATELLITES      = (uint8_t)(0U);						// 위성 수      F(1)    O(0)     : 0 ~ 255
-
-	// 0x1E ATTITUDE
-//	CRSF_SND_DATA.ATTITUDE.PITCH      = (int16_t)(0.0f / 0.0001f);			// 피치 rad     F(1e-4) O(0)     : -3.1416 ~ +3.1416 rad
-//	CRSF_SND_DATA.ATTITUDE.ROLL       = (int16_t)(0.0f / 0.0001f);			// 롤 rad       F(1e-4) O(0)     : -3.1416 ~ +3.1416 rad
-//	CRSF_SND_DATA.ATTITUDE.YAW        = (int16_t)(0.0f / 0.0001f);			// 요 rad       F(1e-4) O(0)     : -3.1416 ~ +3.1416 rad
-
-	// 0x21 FLIGHT_MODE
-//	strncpy(CRSF_SND_DATA.FLIGHT_MODE.TEXT, "", CRSF_SND_FLIGHT_MODE_TEXT_MAX - 1);	// 문자열 : ASCII 최대 15자
-//	CRSF_SND_DATA.FLIGHT_MODE.TEXT[CRSF_SND_FLIGHT_MODE_TEXT_MAX - 1] = '\0';
+	agri->FORMAT = CRSF_AGRIBOT_FORMAT;
+	agri->SEQ = _rmt_crsf_tx_seq;
+	memcpy(agri->VCU_SYS_ST, MOBILUS_MON_SEND.VCU_SYS_ST_0x0CFF3080.b8, 8);
+	memcpy(agri->VCU_BULK_DRV_ST, MOBILUS_MON_SEND.VCU_BULK_DRV_ST_0x0CFF3580.b8, 8);
+	memcpy(agri->VCU_BULK_STR_ST, MOBILUS_MON_SEND.VCU_BULK_STR_ST_0x0CFF3680.b8, 8);
+	memcpy(agri->VCU_DRV_MOT_ST, MOBILUS_MON_SEND.VCU_DRV_MOT_ST_0x18FF3A80.b8, 8);
+	memcpy(agri->VCU_DRV_MOT_ST3, MOBILUS_MON_SEND.VCU_DRV_MOT_ST3_0x18FF3C80.b8, 8);
+	memcpy(agri->VCU_STEER_MOT_ST, MOBILUS_MON_SEND.VCU_STEER_MOT_ST_0x18FF4080.b8, 8);
+	memcpy(agri->VCU_BAT_ST, MOBILUS_MON_SEND.VCU_BAT_ST_0x18FF4580.b8, 8);
+	memset(agri->RESERVED, CRSF_AGRIBOT_RESERVED_FILL, sizeof(agri->RESERVED));
 }
 
 
@@ -93,14 +85,15 @@ static uint8_t Check_Transmit_Done_RMT_CRSF(uint32_t now)
 {
 	if(_rmt_crsf_tx_wait_done == false)	{return true;}
 
-	// 송신 완료 -> 다음 단계
+	// 송신 완료 -> 순번 +1, 다음 단계
 	if(g_lpuart1_get_data.is_busy == false)
 	{
 		_rmt_crsf_tx_wait_done = false;
 		g_rmt_crsf_tx_ok_cnt++;
+		_rmt_crsf_tx_seq++;
 
 		_STEP_NOTIFY_RMT_CRSF++;
-		if(_STEP_NOTIFY_RMT_CRSF >= RMT_CRSF_TX_STEP_CNT)	{_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_BATTERY;}
+		if(_STEP_NOTIFY_RMT_CRSF >= RMT_CRSF_TX_STEP_CNT)	{_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_AGRIBOT;}
 		return true;
 	}
 
@@ -125,33 +118,17 @@ uint8_t Notify_Data_RMT_CRSF(void)
 
 	if(CAL_DIFF_TIMER_TICK(_rmt_crsf_tx_tick, now) < RMT_CRSF_TX_INTERVAL_MS)	{return true;}
 
-	Update_Data_RMT_CRSF();
-
 	switch(_STEP_NOTIFY_RMT_CRSF)
 	{
-		case RMT_CRSF_TX_STEP_BATTERY:
+		case RMT_CRSF_TX_STEP_AGRIBOT:
 			{
-				_rmt_crsf_tx_size = CRSF_Generate_Packet(CRSF_UART_TYPE_BATTERY_SENSOR, &CRSF_SND_DATA, &_rmt_crsf_tx_buf);
-			}
-			break;
-		case RMT_CRSF_TX_STEP_GPS:
-			{
-				_rmt_crsf_tx_size = CRSF_Generate_Packet(CRSF_UART_TYPE_GPS, &CRSF_SND_DATA, &_rmt_crsf_tx_buf);
-			}
-			break;
-		case RMT_CRSF_TX_STEP_ATTITUDE:
-			{
-				_rmt_crsf_tx_size = CRSF_Generate_Packet(CRSF_UART_TYPE_ATTITUDE, &CRSF_SND_DATA, &_rmt_crsf_tx_buf);
-			}
-			break;
-		case RMT_CRSF_TX_STEP_FLIGHT_MODE:
-			{
-				_rmt_crsf_tx_size = CRSF_Generate_Packet(CRSF_UART_TYPE_FLIGHT_MODE, &CRSF_SND_DATA, &_rmt_crsf_tx_buf);
+				Update_Data_AGRIBOT_RMT_CRSF();
+				_rmt_crsf_tx_size = CRSF_Generate_Packet(CRSF_UART_TYPE_AGRIBOT, &CRSF_SND_DATA, &_rmt_crsf_tx_buf);
 			}
 			break;
 		default:
 			{
-				_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_BATTERY;
+				_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_AGRIBOT;
 			}
 			return false;
 	}

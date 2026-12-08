@@ -152,7 +152,6 @@ BO_ 2566861184 VCU_COMMUNICATION_ST: 8 VCU
  SG_ SteerMot2_Comm_St : 18|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ SteerMot3_Comm_St : 20|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ SteerMot4_Comm_St : 22|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ IMU_Comm_St : 40|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ Battery_Comm_St : 42|2@1+ (1,0) [0|3] "" CMD_CTRL
 
 BO_ 2365535616 VCU_BULK_DRV_ST: 8 VCU
@@ -529,7 +528,6 @@ BA_ "SPN" SG_ 2566861184 SteerMot1_Comm_St 520279;
 BA_ "SPN" SG_ 2566861184 SteerMot2_Comm_St 520280;
 BA_ "SPN" SG_ 2566861184 SteerMot3_Comm_St 520281;
 BA_ "SPN" SG_ 2566861184 SteerMot4_Comm_St 520282;
-BA_ "SPN" SG_ 2566861184 IMU_Comm_St 520283;
 BA_ "SPN" SG_ 2566861184 Battery_Comm_St 520284;
 BA_ "SPN" SG_ 2365534336 VCU_Error_Level 520285;
 BA_ "SPN" SG_ 2365534336 VCU_Error_Code 520286;
@@ -641,7 +639,6 @@ VAL_ 2566861184 SteerMot1_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2566861184 SteerMot2_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2566861184 SteerMot3_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2566861184 SteerMot4_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566861184 IMU_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2566861184 Battery_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365534336 VCU_Error_Level 0 "Alarm" 1 "Warning1" 2 "Warning2" 3 "Warning3" 4 "Emergency" 7 "Not_Available" ;
 

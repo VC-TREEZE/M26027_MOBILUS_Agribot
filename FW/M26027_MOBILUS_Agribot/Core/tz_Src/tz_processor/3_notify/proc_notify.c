@@ -51,7 +51,7 @@ void Notify_Communication_Data(void)
 		//Data Send Error//
 	}
 
-	// LPUART1 - RMT_CRSF (VCU -> ER8GV 텔레메트리, 50ms 간격 순환)
+	// LPUART1 - RMT_CRSF (VCU -> ER8GV 텔레메트리, 0x7F AGRIBOT 200ms)
 	if(true != Notify_Data_RMT_CRSF())
 	{
 		//Data Send Error//
