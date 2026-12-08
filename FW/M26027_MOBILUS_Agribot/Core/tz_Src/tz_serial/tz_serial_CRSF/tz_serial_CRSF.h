@@ -68,40 +68,42 @@ typedef union tag_un_CRSF_UART_PK
 	uint8_t b8[CRSF_RCV_PK_MAX_SIZE];
 }un_CRSF_UART_PK, *pun_CRSF_UART_PK;
 
-// ---- TX PAYLOAD (원시값, 배율 적용 후 정수) : 송신 버퍼는 CRSF_Generate_Packet 으로 만든다 ---- //
+// ---- TX PAYLOAD (원시값) : 송신 버퍼는 CRSF_Generate_Packet 으로 만든다 ---- //
+//  물리값 = 원시값 x F(Factor) + O(Offset)  ->  원시값 = (물리값 - O) / F
+//  범위 = 물리값 기준 (괄호 안 = 원시값)
 
 // 0x02 GPS
 typedef struct tag_st_CRSF_SND_GPS
 {
-	int32_t LATITUDE;										// deg x 1e7
-	int32_t LONGITUDE;										// deg x 1e7
-	uint16_t GROUNDSPEED;									// km/h x 10
-	uint16_t HEADING;										// deg x 100
-	uint16_t ALTITUDE;										// m + 1000 (1000 = 0 m)
-	uint8_t SATELLITES;										// 위성 수
+	int32_t LATITUDE;			// 위도     F(0.0000001) O(0) deg   : -90 ~ +90          (-900000000 ~ 900000000)
+	int32_t LONGITUDE;			// 경도     F(0.0000001) O(0) deg   : -180 ~ +180        (-1800000000 ~ 1800000000)
+	uint16_t GROUNDSPEED;		// 속도     F(0.1)       O(0) km/h  : 0 ~ 6553.5         (0 ~ 65535)
+	uint16_t HEADING;			// 방향     F(0.01)      O(0) deg   : 0 ~ 359.99         (0 ~ 35999)
+	uint16_t ALTITUDE;			// 고도     F(1)     O(-1000) m     : -1000 ~ 64535      (0 ~ 65535, 1000 = 0 m)
+	uint8_t SATELLITES;			// 위성 수  F(1)         O(0) 개    : 0 ~ 255            (0 ~ 255)
 }st_CRSF_SND_GPS, *pst_CRSF_SND_GPS;
 
 // 0x08 BATTERY_SENSOR
 typedef struct tag_st_CRSF_SND_BATTERY
 {
-	uint16_t VOLTAGE;										// V x 10
-	uint16_t CURRENT;										// A x 10
-	uint32_t CAPACITY;										// mAh (24bit 사용)
-	uint8_t REMAINING;										// %
+	uint16_t VOLTAGE;			// 전압     F(0.1)       O(0) V     : 0 ~ 6553.5         (0 ~ 65535)
+	uint16_t CURRENT;			// 전류     F(0.1)       O(0) A     : 0 ~ 6553.5         (0 ~ 65535)
+	uint32_t CAPACITY;			// 사용량   F(1)         O(0) mAh   : 0 ~ 16777215       (24bit 만 송신)
+	uint8_t REMAINING;			// 잔량     F(1)         O(0) %     : 0 ~ 100            (0 ~ 100)
 }st_CRSF_SND_BATTERY, *pst_CRSF_SND_BATTERY;
 
 // 0x1E ATTITUDE
 typedef struct tag_st_CRSF_SND_ATTITUDE
 {
-	int16_t PITCH;											// rad x 10000
-	int16_t ROLL;											// rad x 10000
-	int16_t YAW;											// rad x 10000
+	int16_t PITCH;				// 피치     F(0.0001)    O(0) rad   : -3.1416 ~ +3.1416  (-31416 ~ 31416)
+	int16_t ROLL;				// 롤       F(0.0001)    O(0) rad   : -3.1416 ~ +3.1416  (-31416 ~ 31416)
+	int16_t YAW;				// 요       F(0.0001)    O(0) rad   : -3.1416 ~ +3.1416  (-31416 ~ 31416)
 }st_CRSF_SND_ATTITUDE, *pst_CRSF_SND_ATTITUDE;
 
 // 0x21 FLIGHT_MODE
 typedef struct tag_st_CRSF_SND_FLIGHT_MODE
 {
-	char TEXT[CRSF_SND_FLIGHT_MODE_TEXT_MAX];				// 표시 문자열 ('\0' 종료, 최대 15자)
+	char TEXT[CRSF_SND_FLIGHT_MODE_TEXT_MAX];	// 표시 문자열 : ASCII 최대 15자 + '\0'
 }st_CRSF_SND_FLIGHT_MODE, *pst_CRSF_SND_FLIGHT_MODE;
 
 typedef struct tag_st_CRSF_SND

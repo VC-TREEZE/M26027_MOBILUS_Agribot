@@ -33,6 +33,7 @@ uint32_t g_rmt_crsf_tx_done_fail_cnt = 0;		// 송신 완료 시간 초과
 void Initialize_Notify_RMT_CRSF(void)
 {
 	memset(&CRSF_SND_DATA, 0, sizeof(CRSF_SND_DATA));
+	CRSF_SND_DATA.GPS.ALTITUDE = 1000U;			// 초기값 0 m (O -1000)
 	memset(&_rmt_crsf_tx_buf, 0, sizeof(_rmt_crsf_tx_buf));
 	_rmt_crsf_tx_size = 0;
 
@@ -42,9 +43,33 @@ void Initialize_Notify_RMT_CRSF(void)
 }
 
 
-// 송신 값 채움 (proc_comm -> CRSF_SND_DATA) - 값 입력은 추후 작성
+// 송신 값 채움 (proc_comm -> CRSF_SND_DATA)
+//  값 입력은 추후 : 아래 줄은 주석 처리, 현재는 초기값(Initialize_Notify_RMT_CRSF) 그대로 송신
+//  원시값 = (물리값 - O) / F,  범위를 넘으면 경계값으로 제한한 뒤 넣는다
 static void Update_Data_RMT_CRSF(void)
 {
+	// 0x08 BATTERY_SENSOR
+//	CRSF_SND_DATA.BATTERY.VOLTAGE     = (uint16_t)(0.0f / 0.1f);			// 전압 V       F(0.1)  O(0)     : 0 ~ 6553.5 V
+//	CRSF_SND_DATA.BATTERY.CURRENT     = (uint16_t)(0.0f / 0.1f);			// 전류 A       F(0.1)  O(0)     : 0 ~ 6553.5 A
+//	CRSF_SND_DATA.BATTERY.CAPACITY    = (uint32_t)(0U);						// 사용량 mAh   F(1)    O(0)     : 0 ~ 16777215 mAh
+//	CRSF_SND_DATA.BATTERY.REMAINING   = (uint8_t)(0U);						// 잔량 %       F(1)    O(0)     : 0 ~ 100 %
+
+	// 0x02 GPS
+//	CRSF_SND_DATA.GPS.LATITUDE        = (int32_t)(0.0 / 0.0000001);		// 위도 deg     F(1e-7) O(0)     : -90 ~ +90 deg
+//	CRSF_SND_DATA.GPS.LONGITUDE       = (int32_t)(0.0 / 0.0000001);		// 경도 deg     F(1e-7) O(0)     : -180 ~ +180 deg
+//	CRSF_SND_DATA.GPS.GROUNDSPEED     = (uint16_t)(0.0f / 0.1f);			// 속도 km/h    F(0.1)  O(0)     : 0 ~ 6553.5 km/h
+//	CRSF_SND_DATA.GPS.HEADING         = (uint16_t)(0.0f / 0.01f);			// 방향 deg     F(0.01) O(0)     : 0 ~ 359.99 deg
+//	CRSF_SND_DATA.GPS.ALTITUDE        = (uint16_t)((0.0f + 1000.0f) / 1.0f);	// 고도 m       F(1)    O(-1000) : -1000 ~ 64535 m
+//	CRSF_SND_DATA.GPS.SATELLITES      = (uint8_t)(0U);						// 위성 수      F(1)    O(0)     : 0 ~ 255
+
+	// 0x1E ATTITUDE
+//	CRSF_SND_DATA.ATTITUDE.PITCH      = (int16_t)(0.0f / 0.0001f);			// 피치 rad     F(1e-4) O(0)     : -3.1416 ~ +3.1416 rad
+//	CRSF_SND_DATA.ATTITUDE.ROLL       = (int16_t)(0.0f / 0.0001f);			// 롤 rad       F(1e-4) O(0)     : -3.1416 ~ +3.1416 rad
+//	CRSF_SND_DATA.ATTITUDE.YAW        = (int16_t)(0.0f / 0.0001f);			// 요 rad       F(1e-4) O(0)     : -3.1416 ~ +3.1416 rad
+
+	// 0x21 FLIGHT_MODE
+//	strncpy(CRSF_SND_DATA.FLIGHT_MODE.TEXT, "", CRSF_SND_FLIGHT_MODE_TEXT_MAX - 1);	// 문자열 : ASCII 최대 15자
+//	CRSF_SND_DATA.FLIGHT_MODE.TEXT[CRSF_SND_FLIGHT_MODE_TEXT_MAX - 1] = '\0';
 }
 
 
