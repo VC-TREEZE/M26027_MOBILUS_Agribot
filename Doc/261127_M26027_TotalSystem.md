@@ -185,7 +185,19 @@ sequenceDiagram
 - 무수신 시 스틱·다이얼 = 0, 스위치 = `PROC_RMT_SW_UNKNOWN`, `ready_st = 0`.
 - ELRS AUX1(CH5)은 2단만 전달 → 2단 스위치 SF 배정. (*) CH13~16 은 ELRS Switch Mode 16ch(Full Res)에서만 전달.
 
-### 5.3 리모컨 → 차량 명령 연결 상태
+### 5.3 텔레메트리 송신 (3_notify/RMT_CRSF)
+
+| 항목 | 내용 |
+|---|---|
+| 경로 | `CRSF_SND_DATA` → `CRSF_Generate_Packet()` (tz_serial_CRSF.c) → `HAL_UART_Transmit_DMA(&hlpuart1)` → ER8GV → 송신기 |
+| 프레임 | `0xC8` + LEN + TYPE + PAYLOAD(빅엔디안) + CRC8(0xD5) |
+| 순환 | `switch` 단계 BATTERY(0x08) → GPS(0x02) → ATTITUDE(0x1E) → FLIGHT_MODE(0x21) → 처음, 멈춤 없음 |
+| 간격 | 패킷당 10ms (`RMT_CRSF_TX_INTERVAL_MS`), 전체 주기 10ms × 4 = 40ms |
+| 실패 | DMA 시작 실패 또는 20ms 안에 완료 안 됨(`HAL_UART_AbortTransmit`) → 같은 단계 다시. 완료(`TxCplt` → `is_busy = false`) → 다음 단계 |
+| 값 | `Update_Data_RMT_CRSF()` 비어 있음 (현재 0 / 빈 문자열 송신) |
+| 송신기 설정 | ELRS Telem Ratio 를 Off 가 아닌 값으로 두어야 송신기에 표시 |
+
+### 5.4 리모컨 → 차량 명령 연결 상태
 
 ```
 CRSF_RCV_DATA (volatile, ISR)
