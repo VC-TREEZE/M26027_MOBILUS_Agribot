@@ -40,7 +40,7 @@ typedef struct tag_st_timer
 //  부호 : XXX_st 속도/위치는 "기어 진행 방향 = +" (D/N/P : 차량 전진 = +, R : 차량 후진 = +)
 typedef struct tag_st_proc_drv_motor
 {
-	// 상위 입력 지령 (구동 프로세스는 읽기만)
+	// 상위 입력 지령 (명령 API drv_ch_api.h 로만 입력, 구동 프로세스는 읽기만)
 	uint8_t gear_cmd;						// 0:P(위치 고정), 1:R, 2:N, 3:D  (vcu_gear_mode 와 같은 값, 채널별 지정 가능 - 제로턴)
 	uint8_t mode_cmd;						// 가속 모드 0:속도, 1:토크
 	float speed_mps_cmd;					// 속도 모드 가속 지령 m/s (크기만, 방향 = 기어, 내부에서 0.1Hz로 변환)
@@ -52,6 +52,8 @@ typedef struct tag_st_proc_drv_motor
 	uint16_t position_speed_01hz_cmd;		// 위치 고정 복귀 속도 0.1Hz (0 = CANOPEN_DRV_POSITION_SPEED_01HZ)
 	uint8_t stop_cmd;						// 1: 정상정지 (0x10, 정지 후 유지력 없음), 0 으로 해제
 	uint8_t emg_cmd;						// 1: 긴급정지 (0x11 명령만), 0 으로 해제 (해제 후 가속 시 모드 전환 확인 후 주행)
+	uint8_t emg_release_wait_cmd;			// 1: 긴급정지 해제 후 가속 0 확인 대기 (해제 즉시 출발 방지)
+	uint32_t cmd_tick;						// 마지막 명령 API 호출 시각 (명령 끊김 판단)
 
 	// 구동 프로세스가 모터로 보낸 지령 / 내부 상태
 	uint8_t act_cmd;						// 지령 종류 DRV_ACT_* (drv_ch_cmd.h)
@@ -62,6 +64,8 @@ typedef struct tag_st_proc_drv_motor
 	uint32_t lock_wait_tick;				// 고정 대기 시작 시각 (정지 근사 시작)
 	int32_t lock_wait_position_st_prev;		// 고정 대기 시작 위치 (드라이버 원시) : 대기 중 미끄러짐 감지
 	uint8_t gear_cmd_prev;					// 이전 기어 (기어 변경 시 부호 판단 새로 시작)
+	int16_t torque_ramp_001a_cmd;			// 토크 모드 가속 램프 현재값 0.01A (크기, DRV_TORQUE_RAMP_001A_S)
+	uint8_t cmd_lost_st;					// 1: 명령 API 끊김 (DRV_CMD_TIMEOUT_MS) -> 제동 -> 위치 고정
 
 	// 구동 모터에서 읽은 값 (파싱 PAR_CANOPEN_DRV_PROC.c 에서 가공/갱신)
 	uint8_t ready_st;						// 1: 통신 정상 + Init 완료
@@ -86,8 +90,8 @@ typedef struct tag_st_proc_str_motor
 	float dec_dps2_cmd;						// 각감속도 deg/s^2      (0 = CANOPEN_STR_DEF_DEC_DPS2)
 	uint8_t home_cmd;						// 1: 원점 요청 (채널 명령이 접수 후 0)
 	uint8_t stroke_cmd;						// 1: 스트로크 측정 -> 원점 요청 (채널 명령이 접수 후 0)
-	uint8_t stop_cmd;						// 1: 정지 (현재 위치에서 정지, 각도 지령 중단)
-	uint8_t emg_cmd;						// 1: 긴급정지 (최우선, 해제 = Ctrl_Emg_Release_STR_CH)
+	uint8_t stop_cmd;						// 1: 정지 (현재 위치에서 정지, 각도 지령 중단, 해제 = Ctrl_Release_STR_CH)
+	uint8_t emg_cmd;						// 1: 긴급정지 (최우선, 해제 = Ctrl_Release_STR_CH)
 
 	// 조향 프로세스가 모터로 보낸 지령
 	uint8_t act_cmd;						// 지령 종류 STR_ACT_* (str_ch_cmd.h)

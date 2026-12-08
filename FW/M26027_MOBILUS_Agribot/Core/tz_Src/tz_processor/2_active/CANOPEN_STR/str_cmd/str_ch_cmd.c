@@ -205,41 +205,42 @@ void Example_Angle_CANOPEN_STR(void)
 	switch(step)
 	{
 		case 0:		// 원점 완료 대기 (직진 유지, 원점 전 입력은 원점 완료 후 적용)
-			Ctrl_Set_Acc_Dec_STR_CH(STR_CH_ALL, 100.0f, 100.0f);
-			Ctrl_Angle_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
+			Ctrl_Set_Limit_STR_CH(STR_CH_ALL, 100.0f, 100.0f);
+			Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
 			if(all_homed == true)	{tick = HAL_GetTick();	step = 1;}
 			break;
 		case 1:		// 10도 3초
-			Ctrl_Angle_STR_CH(STR_CH_ALL, 10.0f, 15.0f);
+			Ctrl_Steer_STR_CH(STR_CH_ALL, 10.0f, 15.0f);
 			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 2;}
 			break;
 		case 2:		// -10도 3초
-			Ctrl_Angle_STR_CH(STR_CH_ALL, -10.0f, 15.0f);
+			Ctrl_Steer_STR_CH(STR_CH_ALL, -10.0f, 15.0f);
 			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 3;}
 			break;
 		case 3:		// 30도 : 4륜 도착 확인 (±0.5도)
-			Ctrl_Angle_STR_CH(STR_CH_ALL, 30.0f, 15.0f);
+			Ctrl_Steer_STR_CH(STR_CH_ALL, 30.0f, 15.0f);
 			if(EX_All_Reached_CANOPEN_STR(0.5f) == true)	{tick = HAL_GetTick();	step = 4;}
 			break;
-		case 4:		// 직진으로 이동 중 1초 후 정지 (현재 위치에서 멈춤)
-			if(elapsed < 1000)	{Ctrl_Angle_STR_CH(STR_CH_ALL, 0.0f, 15.0f);	break;}
+		case 4:		// 직진으로 이동 중 1초 후 정지 (현재 위치에서 멈춤, 이후 Ctrl_Steer 는 STR_CMD_REJ_STOP)
+			if(elapsed < 1000)	{Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);	break;}
 			Ctrl_Stop_STR_CH(STR_CH_ALL);
 			tick = HAL_GetTick();
 			step = 5;
 			break;
-		case 5:		// 2초 후 직진 재개 (Ctrl_Angle 이 정지 해제)
+		case 5:		// 2초 후 해제 -> 직진 재개
 			if(elapsed < 2000)	{break;}
-			Ctrl_Angle_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
+			Ctrl_Release_STR_CH(STR_CH_ALL);
+			Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
 			tick = HAL_GetTick();
 			step = 6;
 			break;
-		case 6:		// 긴급정지 (최우선) : 긴급정지 중 Ctrl_Angle 은 거부 (false)
+		case 6:		// 긴급정지 (최우선) : 긴급정지 중 Ctrl_Steer 는 STR_CMD_REJ_EMG
 			Ctrl_Emg_Stop_STR_CH(STR_CH_ALL);
 			if(elapsed >= 2000)	{step = 7;}
 			break;
 		case 7:		// 해제 : 목표 = 현재 각도 (바로 움직이지 않음) -> 직진 지령
-			Ctrl_Emg_Release_STR_CH(STR_CH_ALL);
-			Ctrl_Angle_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
+			Ctrl_Release_STR_CH(STR_CH_ALL);
+			Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
 			step = 8;
 			break;
 		default:
@@ -247,8 +248,8 @@ void Example_Angle_CANOPEN_STR(void)
 	}
 
 	// 단일 채널 예
-	//  Ctrl_Angle_STR_CH(PROC_CH_FL, 15.0f, 0.0f);       // FL 만 15도 (각속도 기본값)
-	//  Ctrl_Stroke_STR_CH(PROC_CH_FL);                    // FL 스트로크 측정 -> 원점 (진행 중 Get_Act = STR_ACT_HOME)
+	//  Ctrl_Steer_STR_CH(PROC_CH_FL, 15.0f, 0.0f);            // FL 만 15도 (각속도 기본값)
+	//  Ctrl_Home_STR_CH(PROC_CH_FL, STR_HOME_STROKE);          // FL 스트로크 측정 -> 원점 (진행 중 Get_Act = STR_ACT_HOME)
 }
 
 #endif

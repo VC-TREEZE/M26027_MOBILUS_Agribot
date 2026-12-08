@@ -5,7 +5,7 @@
 
 /*
  * 조향 장치 채널 명령 처리 (proc_comm.str_motor[ch] -> 채널 API) : 채널마다 독립 동작
- *  - 입력은 명령 API(str_ch_api.h : Ctrl_Angle_STR_CH / Ctrl_Home_STR_CH ...)로만 쓴다.
+ *  - 입력은 명령 API(str_ch_api.h : Ctrl_Steer_STR_CH / Ctrl_Home_STR_CH ...)로만 쓴다.
  *  - 입력 : angle_deg_cmd (직진 = 0) / speed_dps_cmd (각속도) / acc_dps2_cmd, dec_dps2_cmd (각가감속도)
  *           home_cmd / stroke_cmd (요청, 접수 후 0) / stop_cmd / emg_cmd
  *  - 출력 : act_cmd (STR_ACT_*) / position_cmd (각도 -> 위치 count 변환 값)

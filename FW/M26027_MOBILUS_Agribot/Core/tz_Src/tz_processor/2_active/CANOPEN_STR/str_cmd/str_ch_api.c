@@ -6,167 +6,149 @@
  */
 
 
-// ch 범위 : STR_CH_ALL = 0 ~ PROC_CH_CNT-1, 그 외 한 채널 (잘못된 값 = false)
-static uint8_t Ch_Range_STR_CH(uint8_t ch, uint8_t *first, uint8_t *last)
+// 명령 인자 (채널 반복 처리용)
+typedef struct
 {
-	if(ch == STR_CH_ALL)
+	float angle_deg;
+	float speed_dps;
+	uint8_t home_mode;
+	float acc_dps2;
+	float dec_dps2;
+}st_STR_CH_ARG;
+
+typedef uint8_t (*STR_CH_FUNC)(pst_proc_str_motor, const st_STR_CH_ARG *);
+
+
+// ch 범위 반복 : STR_CH_ALL = 4륜. 반환 = 첫 거부 이유 (나머지 채널도 처리)
+static uint8_t Ch_Loop_STR_CH(uint8_t ch, STR_CH_FUNC func, const st_STR_CH_ARG *arg)
+{
+	uint8_t w, first, last, res, ret = STR_CMD_OK;
+
+	if(ch == STR_CH_ALL)			{first = 0;		last = PROC_CH_CNT - 1;}
+	else if(ch < PROC_CH_CNT)		{first = ch;	last = ch;}
+	else							{return STR_CMD_REJ_CH;}
+
+	for(w = first; w <= last; w++)
 	{
-		*first = 0;
-		*last = PROC_CH_CNT - 1;
-		return true;
+		res = func(&proc_comm.str_motor[w], arg);
+		if((res != STR_CMD_OK) && (ret == STR_CMD_OK))	{ret = res;}
 	}
-	if(ch >= PROC_CH_CNT)	{return false;}
-	*first = ch;
-	*last = ch;
-	return true;
+	return ret;
 }
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// 각도 / 원점 / 정지 (채널 하나 처리 -> ch 범위 반복)
+// 채널 하나 처리
 
-// angle_deg : 목표 각도 (직진 = 0), speed_dps : 이동 각속도 (0 = CANOPEN_STR_DEF_SPEED_DPS)
-static uint8_t Angle_Ch_STR_CH(pst_proc_str_motor str, float angle_deg, float speed_dps)
+static uint8_t Steer_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 {
-	float max_deg = CANOPEN_STR_STROKE_DEG * 0.5f;
+	if(str->emg_cmd != 0)	{return STR_CMD_REJ_EMG;}
+	if(str->stop_cmd != 0)	{return STR_CMD_REJ_STOP;}
 
-	if(str->emg_cmd != 0)	{return false;}
-
-	if(angle_deg > max_deg)		{angle_deg = max_deg;}
-	if(angle_deg < -max_deg)	{angle_deg = -max_deg;}
-	if(speed_dps < 0.0f)		{speed_dps = 0.0f;}
-
-	str->angle_deg_cmd = angle_deg;
-	str->speed_dps_cmd = speed_dps;
-	str->stop_cmd = 0;
-	return true;
+	str->angle_deg_cmd = arg->angle_deg;
+	str->speed_dps_cmd = arg->speed_dps;
+	return STR_CMD_OK;
 }
 
-static uint8_t Home_Ch_STR_CH(pst_proc_str_motor str)
+static uint8_t Home_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 {
-	if(str->emg_cmd != 0)	{return false;}
+	if(str->emg_cmd != 0)	{return STR_CMD_REJ_EMG;}
 
-	str->home_cmd = true;
+	if(arg->home_mode == STR_HOME_STROKE)	{str->stroke_cmd = true;}
+	else									{str->home_cmd = true;}
 	str->stop_cmd = 0;
-	return true;
+	return STR_CMD_OK;
 }
 
-static uint8_t Stroke_Ch_STR_CH(pst_proc_str_motor str)
+static uint8_t Stop_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 {
-	if(str->emg_cmd != 0)	{return false;}
-
-	str->stroke_cmd = true;
-	str->stop_cmd = 0;
-	return true;
-}
-
-static uint8_t Stop_Ch_STR_CH(pst_proc_str_motor str)
-{
+	(void)arg;
 	str->home_cmd = false;
 	str->stroke_cmd = false;
 	str->stop_cmd = 1;
-	return true;
+	return STR_CMD_OK;
 }
 
-static uint8_t Emg_Stop_Ch_STR_CH(pst_proc_str_motor str)
+static uint8_t Emg_Stop_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 {
+	(void)arg;
 	str->home_cmd = false;
 	str->stroke_cmd = false;
 	str->emg_cmd = 1;
-	return true;
+	return STR_CMD_OK;
 }
 
-// 해제 : 목표 각도 = 현재 각도 (각도 유효할 때), 정지 해제
-static uint8_t Emg_Release_Ch_STR_CH(pst_proc_str_motor str)
+// 해제 : 목표 각도 = 현재 각도 (각도 유효할 때) -> 해제 즉시 이전 목표로 움직이지 않음
+static uint8_t Release_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
 {
-	if(str->angle_valid_st == true)	{str->angle_deg_cmd = str->angle_deg_st;}
+	(void)arg;
+	if(((str->stop_cmd != 0) || (str->emg_cmd != 0)) && (str->angle_valid_st == true))
+	{
+		str->angle_deg_cmd = str->angle_deg_st;
+	}
 	str->stop_cmd = 0;
 	str->emg_cmd = 0;
-	return true;
+	return STR_CMD_OK;
+}
+
+static uint8_t Limit_Ch_STR_CH(pst_proc_str_motor str, const st_STR_CH_ARG *arg)
+{
+	str->acc_dps2_cmd = (arg->acc_dps2 > 0.0f) ? arg->acc_dps2 : 0.0f;
+	str->dec_dps2_cmd = (arg->dec_dps2 > 0.0f) ? arg->dec_dps2 : 0.0f;
+	return STR_CMD_OK;
 }
 
 
-uint8_t Ctrl_Angle_STR_CH(uint8_t ch, float angle_deg, float speed_dps)
-{
-	uint8_t w, first, last, ret = true;
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// 명령
 
-	if(Ch_Range_STR_CH(ch, &first, &last) != true)	{return false;}
-	for(w = first; w <= last; w++)
-	{
-		if(Angle_Ch_STR_CH(&proc_comm.str_motor[w], angle_deg, speed_dps) != true)	{ret = false;}
-	}
-	return ret;
+// angle_deg : 목표 각도 (직진 = 0, ±CANOPEN_STR_STROKE_DEG/2 제한), speed_dps : 각속도 (0 = CANOPEN_STR_DEF_SPEED_DPS)
+uint8_t Ctrl_Steer_STR_CH(uint8_t ch, float angle_deg, float speed_dps)
+{
+	st_STR_CH_ARG arg = {0};
+	float max_deg = CANOPEN_STR_STROKE_DEG * 0.5f;
+
+	if(angle_deg > max_deg)		{angle_deg = max_deg;}
+	if(angle_deg < -max_deg)	{angle_deg = -max_deg;}
+
+	arg.angle_deg = angle_deg;
+	arg.speed_dps = (speed_dps > 0.0f) ? speed_dps : 0.0f;
+	return Ch_Loop_STR_CH(ch, Steer_Ch_STR_CH, &arg);
 }
 
-uint8_t Ctrl_Home_STR_CH(uint8_t ch)
+// home_mode : STR_HOME_SQ2 / STR_HOME_STROKE
+uint8_t Ctrl_Home_STR_CH(uint8_t ch, uint8_t home_mode)
 {
-	uint8_t w, first, last, ret = true;
+	st_STR_CH_ARG arg = {0};
 
-	if(Ch_Range_STR_CH(ch, &first, &last) != true)	{return false;}
-	for(w = first; w <= last; w++)
-	{
-		if(Home_Ch_STR_CH(&proc_comm.str_motor[w]) != true)	{ret = false;}
-	}
-	return ret;
-}
-
-uint8_t Ctrl_Stroke_STR_CH(uint8_t ch)
-{
-	uint8_t w, first, last, ret = true;
-
-	if(Ch_Range_STR_CH(ch, &first, &last) != true)	{return false;}
-	for(w = first; w <= last; w++)
-	{
-		if(Stroke_Ch_STR_CH(&proc_comm.str_motor[w]) != true)	{ret = false;}
-	}
-	return ret;
+	if((home_mode != STR_HOME_SQ2) && (home_mode != STR_HOME_STROKE))	{return STR_CMD_REJ_CH;}
+	arg.home_mode = home_mode;
+	return Ch_Loop_STR_CH(ch, Home_Ch_STR_CH, &arg);
 }
 
 uint8_t Ctrl_Stop_STR_CH(uint8_t ch)
 {
-	uint8_t w, first, last;
-
-	if(Ch_Range_STR_CH(ch, &first, &last) != true)	{return false;}
-	for(w = first; w <= last; w++)	{Stop_Ch_STR_CH(&proc_comm.str_motor[w]);}
-	return true;
+	return Ch_Loop_STR_CH(ch, Stop_Ch_STR_CH, NULL);
 }
 
 uint8_t Ctrl_Emg_Stop_STR_CH(uint8_t ch)
 {
-	uint8_t w, first, last;
-
-	if(Ch_Range_STR_CH(ch, &first, &last) != true)	{return false;}
-	for(w = first; w <= last; w++)	{Emg_Stop_Ch_STR_CH(&proc_comm.str_motor[w]);}
-	return true;
+	return Ch_Loop_STR_CH(ch, Emg_Stop_Ch_STR_CH, NULL);
 }
 
-uint8_t Ctrl_Emg_Release_STR_CH(uint8_t ch)
+uint8_t Ctrl_Release_STR_CH(uint8_t ch)
 {
-	uint8_t w, first, last;
-
-	if(Ch_Range_STR_CH(ch, &first, &last) != true)	{return false;}
-	for(w = first; w <= last; w++)	{Emg_Release_Ch_STR_CH(&proc_comm.str_motor[w]);}
-	return true;
+	return Ch_Loop_STR_CH(ch, Release_Ch_STR_CH, NULL);
 }
-
-
-/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// 제한값 (0 = 기본값, 채널 명령이 주기마다 채널에 적용 : 값이 같으면 송신 생략)
 
 // acc_dps2 / dec_dps2 : 각가속도 / 각감속도 deg/s^2 (0 = CANOPEN_STR_DEF_ACC_DPS2 / DEC_DPS2)
-uint8_t Ctrl_Set_Acc_Dec_STR_CH(uint8_t ch, float acc_dps2, float dec_dps2)
+uint8_t Ctrl_Set_Limit_STR_CH(uint8_t ch, float acc_dps2, float dec_dps2)
 {
-	uint8_t w, first, last;
+	st_STR_CH_ARG arg = {0};
 
-	if(Ch_Range_STR_CH(ch, &first, &last) != true)	{return false;}
-	if(acc_dps2 < 0.0f)	{acc_dps2 = 0.0f;}
-	if(dec_dps2 < 0.0f)	{dec_dps2 = 0.0f;}
-	for(w = first; w <= last; w++)
-	{
-		proc_comm.str_motor[w].acc_dps2_cmd = acc_dps2;
-		proc_comm.str_motor[w].dec_dps2_cmd = dec_dps2;
-	}
-	return true;
+	arg.acc_dps2 = acc_dps2;
+	arg.dec_dps2 = dec_dps2;
+	return Ch_Loop_STR_CH(ch, Limit_Ch_STR_CH, &arg);
 }
 
 

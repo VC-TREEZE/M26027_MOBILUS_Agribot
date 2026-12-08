@@ -5,10 +5,9 @@
 
 // USER_CMD : 데모(시험용) 명령 패킷 파싱 (CAN1 0x010 조향 / 0x011 구동) ※ 검증 후 삭제 예정
 
-#define USER_CMD_PARSING_TIMEOUT_MS		(1000U)		// 이 시간 동안 미수신 시 수신 끊김 (조향 : 마지막 지령 유지 / 구동 : 속도·토크 0)
+#define USER_CMD_PARSING_TIMEOUT_MS		(1000U)		// 이 시간 동안 미수신 시 수신 끊김 (조향 : 마지막 지령 유지 / 구동 : 명령 API 끊김 -> 제동 -> 위치 고정)
 
-// [0x011] 토크 스로틀 100 % 에 해당하는 토크 지령 0.01A (드라이버 최대 부하전류 24.50A)
-#define USER_CMD_DRV_TORQUE_MAX_001A	(CANOPEN_DRV_TORQUE_CMD_MAX)
+// [0x011] 토크 스로틀 100 % = DRV_TORQUE_100PCT_001A (drv_ch_api.h, 명령 API 가 환산)
 
 
 void Initialize_USER_CMD(void);

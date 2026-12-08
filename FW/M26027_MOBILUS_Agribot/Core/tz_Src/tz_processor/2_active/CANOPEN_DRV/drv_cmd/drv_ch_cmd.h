@@ -6,7 +6,7 @@
 /*
  * 구동 모터 채널 명령 처리 (proc_comm 채널별 변수 -> 채널 API) : 채널마다 독립 동작
  *  - 채널 데이터 : proc_comm.drv_motor[ch] (st_proc_drv_motor, proc_common.h)
- *      입력은 명령 API(drv_ch_api.h : Ctrl_Gear_DRV_CH / Ctrl_Speed_DRV_CH ...)로만 쓴다.
+ *      입력은 명령 API(drv_ch_api.h : Ctrl_Drive_Speed_DRV_CH / Ctrl_Drive_Torque_DRV_CH / Ctrl_Brake_DRV_CH ...)로만 쓴다.
  *      입력 : gear_cmd / mode_cmd / speed_mps_cmd / torque_001a_cmd / brake_pct_cmd / stop_cmd / emg_cmd
  *             max_speed_mps_cmd / acc_mps2_cmd / dec_mps2_cmd / position_speed_01hz_cmd (0 = 기본값)
  *      출력 : act_cmd / brake_torque_001a_cmd / rollback_brk_cmd / lock_position_cmd
@@ -22,6 +22,7 @@
  *  명령 시퀀스 (채널 API) : 속도 제어 / 토크 제어 / 위치 고정 / 정상정지 / 긴급정지
  *
  *  판단 순서 (채널별, DRV_CH_CMD_PERIOD_MS 주기)
+ *   -. 명령 끊김 (명령 API 호출 없음 DRV_CMD_TIMEOUT_MS) -> 가속 0 + 브레이크 DRV_CMD_TIMEOUT_BRAKE_PCT (4번 흐름 -> 위치 고정)
  *   0. 긴급정지(emg_cmd)              -> 긴급정지 명령(0x11)만 송신 (기어/지령 무관 최우선, 해제 후에도 가속 전까지 0x11 유지)
  *   1. 정상정지(stop_cmd)             -> 정상정지(0x10) : 구동 중인 모터 정지만 (정지 후 유지력 없음)
  *   2. 기어 P                         -> 위치 고정 (현재 절대 위치 캡처, 가속 무시)
@@ -36,6 +37,7 @@
  *   5. 가속 0 + 브레이크 0 + D/R + 기어 반대 방향 밀림 -> 자동 제동 (DRV_ROLLBACK_BRAKE_PCT) -> 4와 같은 흐름
  *   6. 가속 > 0 + 브레이크 0 + R/D   -> 주행 (속도/토크 모드, 방향 = 기어)
  *        채널 실행 모드가 가속 모드와 다르면 -> 모드 전환 (속도 = 현재 속도, 토크 = 0) -> 에코 확인 -> 목표 지령
+ *        토크 모드는 DRV_TORQUE_RAMP_001A_S 로 순차 변화 (가속 0 이 되어도 램프가 0 이 될 때까지 감소, 제동 역토크는 즉시)
  *   7. 그 외 (가속 0 / N)             -> 관성 (토크 0)
  */
 
@@ -88,6 +90,13 @@
 #define DRV_LOCK_SETTLE_MS				(1000U)		// 정지 근사 유지 시간 -> 위치 고정
 #define DRV_LOCK_WAIT_POS_CNT			(30)		// 고정 대기 중 위치 변화 허용 홀 카운트 (초과 시 다시 제동, 0 = 사용 안 함) ※ 실기 결정
 #define DRV_LOCK_WAIT_TQ_DECAY			(0.8f)		// 고정 대기 중 유지 역토크가 바퀴를 미는 방향으로 움직이면 주기마다 곱하는 비율 (평지 반대 밀어냄 방지)
+
+// 토크 모드 가속 램프 : 0.01A/s (0 = 램프 없음). 1000 = 10.00A/s -> 0 ~ 100 % (DRV_TORQUE_100PCT_001A 15.00A) 1.5초 ※ 실기 결정
+#define DRV_TORQUE_RAMP_001A_S			(1000)
+
+// 명령 끊김 : 명령 API(Ctrl_Drive_* / Ctrl_Brake / 정지 / 해제) 호출이 없으면 제동 -> 위치 고정
+#define DRV_CMD_TIMEOUT_MS				(300U)		// 끊김 판단 시간 (상위는 이보다 짧은 주기로 호출)
+#define DRV_CMD_TIMEOUT_BRAKE_PCT		(50.0f)		// 끊김 시 제동 세기 % ※ 실기 결정
 
 // 가속 0 기어 반대 방향 밀림 자동 제동 (D/R, N 제외)
 #define DRV_ROLLBACK_DETECT_SPD_MPS		(0.07f)		// 감지 속도 m/s (측정 하한 ≈0.063 m/s 이상) ※ 실기 결정

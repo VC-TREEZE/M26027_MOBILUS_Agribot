@@ -236,7 +236,7 @@ uint16_t Drv_Limit_U16(int32_t value_01hz);
 // 사용 예제 (CANOPEN_DRV_common.c, CANOPEN_DRV_EXAMPLE_ENABLE = 1 일 때만 빌드)
 void Example_Limit_CANOPEN_DRV(void);
 void Example_Velocity_CANOPEN_DRV(uint8_t gear, float speed_mps);
-void Example_Torque_CANOPEN_DRV(uint8_t gear, uint16_t current_001A);
+void Example_Torque_CANOPEN_DRV(uint8_t gear, float accel_pct);
 void Example_Brake_CANOPEN_DRV(float brake_pct);
 void Example_Mode_Switch_CANOPEN_DRV(void);
 void Example_Drive_Ctrl_CANOPEN_DRV(void);

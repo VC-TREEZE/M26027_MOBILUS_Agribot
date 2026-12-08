@@ -96,6 +96,7 @@ void Initialize_Ch_Cmd_CANOPEN_DRV(void)
 		proc_comm.drv_motor[w].gear_cmd_prev = DRV_CH_GEAR_P;
 		proc_comm.drv_motor[w].mode_cmd = DRV_CH_MODE_SPEED;
 		proc_comm.drv_motor[w].act_cmd = DRV_ACT_NONE;
+		proc_comm.drv_motor[w].cmd_tick = HAL_GetTick();
 		_stop_cmd_prev_CANOPEN_DRV[w] = false;
 		_emg_cmd_prev_CANOPEN_DRV[w] = false;
 		_release_fail_prev_CANOPEN_DRV[w] = false;
@@ -113,6 +114,18 @@ static int16_t Cmd_Clamp_CANOPEN_DRV(int32_t value)
 static int16_t Gear_Dir_CANOPEN_DRV(uint8_t gear)
 {
 	return (gear == DRV_CH_GEAR_R) ? -1 : 1;		// R = -1, D / N / P = +1 (N 은 D 와 같음)
+}
+
+// 토크 램프 : 현재값 ramp 를 target 쪽으로 주기당 DRV_TORQUE_RAMP_001A_S x 주기 만큼 이동 (0.01A, 크기)
+static int16_t Torque_Ramp_CANOPEN_DRV(int16_t ramp, int16_t target)
+{
+	int32_t step = ((int32_t)DRV_TORQUE_RAMP_001A_S * (int32_t)DRV_CH_CMD_PERIOD_MS) / 1000;
+
+	if(DRV_TORQUE_RAMP_001A_S <= 0)		{return target;}
+	if(step < 1)						{step = 1;}
+	if(target > (ramp + step))			{return (int16_t)(ramp + step);}
+	if(target < (ramp - step))			{return (int16_t)(ramp - step);}
+	return target;
 }
 
 // 속도 모드 전환 첫 지령 (현재 실제 속도, 차량 방향 부호) 범위 제한
@@ -199,6 +212,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	float brake_pct = drv->brake_pct_cmd;
 	uint8_t release_mode;						// 고정 해제 시 전환할 모드 DRV_MOT_MODE_VELOCITY / TORQUE
 	uint8_t drive_mode;							// 주행 모드 DRV_MOT_MODE_VELOCITY / TORQUE (가속 모드)
+	int16_t ramp_cmd;							// 주행 지령 (토크 모드 = 램프 값, 속도 모드 = drive_cmd)
 
 	if(drv->ready_st != true)
 	{
@@ -209,8 +223,13 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		_stop_cmd_prev_CANOPEN_DRV[w] = false;
 		_emg_cmd_prev_CANOPEN_DRV[w] = false;
 		_release_fail_prev_CANOPEN_DRV[w] = false;
+		drv->torque_ramp_001a_cmd = 0;
 		return;
 	}
+
+	// 명령 끊김 : 상위가 명령 API 를 부르지 않음 -> 가속 0 + 제동 (정지 근사 후 위치 고정)
+	drv->cmd_lost_st = (CAL_DIFF_TIMER_TICK(drv->cmd_tick, HAL_GetTick()) >= DRV_CMD_TIMEOUT_MS) ? true : false;
+	if((drv->cmd_lost_st == true) && (brake_pct < DRV_CMD_TIMEOUT_BRAKE_PCT))	{brake_pct = DRV_CMD_TIMEOUT_BRAKE_PCT;}
 
 	// 최대 속도 / 가감속 (m/s, m/s^2 -> 채널에서 0.1Hz 변환, 값이 같으면 송신 생략)
 	ch->Set_Limit((drv->max_speed_mps_cmd > 0.0f) ? drv->max_speed_mps_cmd : CANOPEN_DRV_DEF_MAX_SPEED_MPS,
@@ -224,6 +243,13 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 													  : Cmd_Clamp_CANOPEN_DRV(Drv_Mps_To_01Hz(drv->speed_mps_cmd));
 	if(brake_pct > 0.0f)	{drive_cmd = 0;}
 	if(drive_cmd == 0)		{_release_fail_prev_CANOPEN_DRV[w] = false;}
+
+	// 토크 모드 램프 : 주행 중이면 이전 램프 값에서, 아니면 0 에서 시작 (브레이크 > 0 이면 아래 판단에서 제동이 우선)
+	ramp_cmd = drive_cmd;
+	if(drv->mode_cmd == DRV_CH_MODE_TORQUE)
+	{
+		ramp_cmd = Torque_Ramp_CANOPEN_DRV((act_cmd_prev == DRV_ACT_DRIVE) ? drv->torque_ramp_001a_cmd : 0, drive_cmd);
+	}
 
 	drive_mode = (drv->mode_cmd == DRV_CH_MODE_TORQUE) ? DRV_MOT_MODE_TORQUE : DRV_MOT_MODE_VELOCITY;
 	release_mode = (drv->gear_cmd == DRV_CH_GEAR_N) ? DRV_MOT_MODE_TORQUE : drive_mode;
@@ -308,7 +334,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		{
 			act_cmd = Brake_Act_CANOPEN_DRV(drv, act_cmd_prev, brake_pct);
 		}
-		else if((drive_cmd > 0) && (drv->gear_cmd != DRV_CH_GEAR_N))
+		else if(((drive_cmd > 0) || (ramp_cmd > 0)) && (drv->gear_cmd != DRV_CH_GEAR_N))
 		{
 			// 가속 모드가 채널 실행 모드와 다르면 (관성/제동/정상정지 후, 속도 <-> 토크) 모드 전환 확인 후 지령 적용
 			act_cmd = (Mode_Ready_CANOPEN_DRV(ch->proc, drive_mode) == true) ? DRV_ACT_DRIVE : DRV_ACT_MODE_CHG;
@@ -363,7 +389,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		case DRV_ACT_DRIVE:
 			{
-				if(drv->mode_cmd == DRV_CH_MODE_TORQUE)	{ch->Torque(dir_gear * drive_cmd);}
+				if(drv->mode_cmd == DRV_CH_MODE_TORQUE)	{ch->Torque(dir_gear * ramp_cmd);}
 				else									{ch->Velocity(dir_gear * drive_cmd);}
 			}
 			break;
@@ -379,6 +405,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 	}
 
+	drv->torque_ramp_001a_cmd = ((act_cmd == DRV_ACT_DRIVE) && (drv->mode_cmd == DRV_CH_MODE_TORQUE)) ? ramp_cmd : 0;
 	drv->act_cmd = act_cmd;
 }
 

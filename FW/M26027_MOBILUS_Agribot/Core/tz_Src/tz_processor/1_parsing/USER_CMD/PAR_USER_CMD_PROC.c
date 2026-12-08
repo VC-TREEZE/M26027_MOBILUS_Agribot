@@ -8,10 +8,10 @@
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // [0x010] 조향
-//  - 원점(0x01) : Ctrl_Home_STR_CH(FL) 을 명령이 원점으로 바뀔 때 1회 호출
-//  - 스트로크(0x03) : Ctrl_Stroke_STR_CH(FL) 을 명령이 스트로크로 바뀔 때 1회 호출 (측정 -> 원점)
+//  - 원점(0x01) : Ctrl_Home_STR_CH(FL, STR_HOME_SQ2) 을 명령이 원점으로 바뀔 때 1회 호출
+//  - 스트로크(0x03) : Ctrl_Home_STR_CH(FL, STR_HOME_STROKE) 을 명령이 스트로크로 바뀔 때 1회 호출 (측정 -> 원점)
 //  - 조향(0x02) : -100.0 ~ 100.0 % -> 각도 (100 % = 스트로크 절반 = CANOPEN_STR_STROKE_DEG / 2)
-//                 Ctrl_Angle_STR_CH(FL, 각도, 기본 각속도) -> 조향 채널 명령(str_ch_cmd)이 위치 지령
+//                 Ctrl_Steer_STR_CH(FL, 각도, 기본 각속도) -> 조향 채널 명령(str_ch_cmd)이 위치 지령
 //                 (원점 완료 후 적용, 채널 소프트 리밋 적용)
 //  수신 끊김(rcv_state = false) : 마지막 지령 유지
 
@@ -38,7 +38,7 @@ uint8_t Proc_Parsing_Data_USER_CMD_STR(uint8_t rcv_state)
 				// 명령이 원점으로 바뀔 때 1회 (접수 실패 시 다음 수신에서 재시도)
 				if(_cmd_st_prev_USER_CMD != USER_CMD_CMD_HOME)
 				{
-					if(Ctrl_Home_STR_CH(PROC_CH_FL) != true)	{return false;}
+					if(Ctrl_Home_STR_CH(PROC_CH_FL, STR_HOME_SQ2) != STR_CMD_OK)	{return false;}
 				}
 			}
 			break;
@@ -47,7 +47,7 @@ uint8_t Proc_Parsing_Data_USER_CMD_STR(uint8_t rcv_state)
 				// 명령이 스트로크로 바뀔 때 1회 (접수 실패 시 다음 수신에서 재시도)
 				if(_cmd_st_prev_USER_CMD != USER_CMD_CMD_STROKE)
 				{
-					if(Ctrl_Stroke_STR_CH(PROC_CH_FL) != true)	{return false;}
+					if(Ctrl_Home_STR_CH(PROC_CH_FL, STR_HOME_STROKE) != STR_CMD_OK)	{return false;}
 				}
 			}
 			break;
@@ -57,7 +57,7 @@ uint8_t Proc_Parsing_Data_USER_CMD_STR(uint8_t rcv_state)
 				if(steer_pct > 100.0f)		{steer_pct = 100.0f;}
 				if(steer_pct < -100.0f)		{steer_pct = -100.0f;}
 
-				Ctrl_Angle_STR_CH(PROC_CH_FL, steer_pct * 0.01f * (CANOPEN_STR_STROKE_DEG * 0.5f), 0.0f);
+				Ctrl_Steer_STR_CH(PROC_CH_FL, steer_pct * 0.01f * (CANOPEN_STR_STROKE_DEG * 0.5f), 0.0f);
 			}
 			break;
 		default:
@@ -71,72 +71,88 @@ uint8_t Proc_Parsing_Data_USER_CMD_STR(uint8_t rcv_state)
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // [0x011] 구동
-//  대상 비트(B1)의 채널마다 명령 API(drv_ch_api.h) 호출 -> 구동 채널 명령(drv_ch_cmd)이 모터 지령
-//  - 최대 속도(0x01) : Ctrl_Set_Max_Speed_DRV_CH (0 = 기본 CANOPEN_DRV_DEF_MAX_SPEED_MPS) / 기어·모드는 그대로
-//  - 속도 제어(0x02) : Ctrl_Gear_DRV_CH -> Ctrl_Set_Acc_Dec_DRV_CH (0 = 기본값) -> Ctrl_Speed_DRV_CH
-//  - 토크 제어(0x03) : Ctrl_Gear_DRV_CH -> Ctrl_Torque_DRV_CH (스로틀 % x USER_CMD_DRV_TORQUE_MAX_001A)
-//  - 기어 P = 잠김 (정지 상태만), N = 토크 0, R/D = 방향. 기어 변경이 거부되면 (반대 방향 주행 중 등) 관성
-//  - 가속 0 이면 관성 (Ctrl_Speed / Ctrl_Torque 0 -> 기어 P / N 에서는 거부되므로 Ctrl_Coast)
-//  수신 끊김(rcv_state = false) : 끊긴 순간 1회 모든 채널 Ctrl_Coast_DRV_CH (기어 유지 -> 감속 / 대기)
+//  대상 비트(B1)의 채널마다 받은 명령을 기억하고, 수신 중에는 매 루프 명령 API(drv_ch_api.h)로 넣는다.
+//  - 최대 속도(0x01) : Ctrl_Set_Limit_DRV_CH 최대 속도 (0 = 기본 CANOPEN_DRV_DEF_MAX_SPEED_MPS) / 주행 명령은 그대로
+//  - 속도 제어(0x02) : Ctrl_Set_Limit_DRV_CH 가감속 (0 = 기본값) + Ctrl_Drive_Speed_DRV_CH(ch, 기어, 속도)
+//  - 토크 제어(0x03) : Ctrl_Drive_Torque_DRV_CH(ch, 기어, 스로틀 %)  (100 % = DRV_TORQUE_100PCT_001A, 램프로 순차 변화)
+//  - 기어 / 가속 조건은 명령 API 가 처리 (P 정지 상태만, 반대 방향 주행 중 기어 거부 -> 관성 등)
+//  수신 끊김(rcv_state = false) : 명령 API 를 부르지 않음 -> DRV_CMD_TIMEOUT_MS 후 채널 명령이 제동 -> 위치 고정
 
-static uint8_t _rcv_st_prev_USER_CMD_DRV = false;				// 이전 수신 상태 (끊김 1회 처리 판단)
+typedef struct
+{
+	uint8_t valid;						// 주행 명령 수신
+	uint8_t gear;
+	uint8_t torque_md;					// 1: 토크 제어 (0x03), 0: 속도 제어 (0x02)
+	float value;						// 속도 m/s 또는 스로틀 %
+	float max_speed_mps;
+	float acc_mps2;
+	float dec_mps2;
+}st_USER_CMD_DRV_CH;
+
+static st_USER_CMD_DRV_CH _drv_ch_USER_CMD[PROC_CH_CNT];		// 채널별 마지막 명령
 
 
 uint8_t Proc_Parsing_Data_USER_CMD_DRV(uint8_t rcv_state)
 {
 	const st_USER_CMD_0x011 *pkt = &USER_CMD_PARSING_DATA.cmd_0x011.CMD;
+	st_USER_CMD_DRV_CH *c;
 	float throttle_pct;
-	uint16_t torque_001a;
 	uint8_t ch;
 
 	if(rcv_state != true)
 	{
-		if(_rcv_st_prev_USER_CMD_DRV == true)	{Ctrl_Coast_DRV_CH(DRV_CH_ALL);}
-		_rcv_st_prev_USER_CMD_DRV = false;
+		for(ch = 0; ch < PROC_CH_CNT; ch++)	{_drv_ch_USER_CMD[ch].valid = false;}		// 재수신 시 이전 주행 명령 사용 안 함
 		return false;
 	}
-	_rcv_st_prev_USER_CMD_DRV = true;
 
 	if((pkt->target & USER_CMD_DRV_TARGET_ALL) == 0U)	{return false;}
 	if(pkt->gear > USER_CMD_DRV_GEAR_D)					{return false;}
 
 	for(ch = 0; ch < PROC_CH_CNT; ch++)
 	{
-		if((pkt->target & (1U << ch)) == 0U)	{continue;}
+		c = &_drv_ch_USER_CMD[ch];
 
-		switch(pkt->cmd)
+		if((pkt->target & (1U << ch)) != 0U)
 		{
-			case USER_CMD_DRV_CMD_MAX_SPEED:
-				{
-					Ctrl_Set_Max_Speed_DRV_CH(ch, (float)pkt->max_speed_001mps * 0.01f);
-				}
-				break;
-			case USER_CMD_DRV_CMD_SPEED:
-				{
-					Ctrl_Set_Acc_Dec_DRV_CH(ch, (float)pkt->acc_01mps2 * 0.1f, (float)pkt->dec_01mps2 * 0.1f);
-					if((Ctrl_Gear_DRV_CH(ch, pkt->gear) != true) || (pkt->speed_001mps == 0U) ||
-					   (Ctrl_Speed_DRV_CH(ch, (float)pkt->speed_001mps * 0.01f) != true))
+			switch(pkt->cmd)
+			{
+				case USER_CMD_DRV_CMD_MAX_SPEED:
 					{
-						Ctrl_Coast_DRV_CH(ch);
+						c->max_speed_mps = (float)pkt->max_speed_001mps * 0.01f;
 					}
-				}
-				break;
-			case USER_CMD_DRV_CMD_TORQUE:
-				{
-					throttle_pct = (float)pkt->throttle_01pct * 0.1f;
-					if(throttle_pct > 100.0f)	{throttle_pct = 100.0f;}
+					break;
+				case USER_CMD_DRV_CMD_SPEED:
+					{
+						c->valid = true;
+						c->gear = pkt->gear;
+						c->torque_md = false;
+						c->value = (float)pkt->speed_001mps * 0.01f;
+						c->acc_mps2 = (float)pkt->acc_01mps2 * 0.1f;
+						c->dec_mps2 = (float)pkt->dec_01mps2 * 0.1f;
+					}
+					break;
+				case USER_CMD_DRV_CMD_TORQUE:
+					{
+						throttle_pct = (float)pkt->throttle_01pct * 0.1f;
+						if(throttle_pct > 100.0f)	{throttle_pct = 100.0f;}
 
-					torque_001a = (uint16_t)(throttle_pct * 0.01f * (float)USER_CMD_DRV_TORQUE_MAX_001A + 0.5f);
-					if((Ctrl_Gear_DRV_CH(ch, pkt->gear) != true) || (torque_001a == 0U) ||
-					   (Ctrl_Torque_DRV_CH(ch, torque_001a) != true))
-					{
-						Ctrl_Coast_DRV_CH(ch);
+						c->valid = true;
+						c->gear = pkt->gear;
+						c->torque_md = true;
+						c->value = throttle_pct;
 					}
-				}
-				break;
-			default:
-				break;
+					break;
+				default:
+					break;
+			}
 		}
+
+		// 매 루프 명령 API 호출 (끊김 판단 DRV_CMD_TIMEOUT_MS 갱신)
+		Ctrl_Set_Limit_DRV_CH(ch, c->max_speed_mps, c->acc_mps2, c->dec_mps2);
+		if(c->valid != true)	{continue;}
+		if(c->torque_md == true)	{Ctrl_Drive_Torque_DRV_CH(ch, c->gear, c->value);}
+		else						{Ctrl_Drive_Speed_DRV_CH(ch, c->gear, c->value);}
+		Ctrl_Brake_DRV_CH(ch, 0.0f);
 	}
 
 	return true;

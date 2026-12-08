@@ -1,9 +1,10 @@
 """Run the built STM32 firmware in Unicorn and check the drive command API and channel command flow
-(gear rules / accel / mode change confirm / brake -> lock wait -> absolute position lock -> release, stop, emergency stop).
+(Ctrl_Drive_Speed / Ctrl_Drive_Torque / Ctrl_Brake called every cycle like pedals : gear rules, mode change confirm,
+torque ramp, brake -> lock wait -> absolute position lock -> release, stop, emergency stop, command timeout).
 
 Build first, then run with Python 3 and `pip install unicorn`:
   python tests/test_canopen_drv_lock.py --tool-bin <ARM GCC bin directory> [--elf <elf>]
-Default elf: FW/M26027_MOBILUS_Agribot/Debug/M26027_MOBILUS_Agribot.elf (with --gc-sections, keep unused APIs: -u Ctrl_Brake_DRV_CH -u Ctrl_Stop_DRV_CH -u Ctrl_Emg_Stop_DRV_CH -u Ctrl_Emg_Release_DRV_CH).
+Default elf: FW/M26027_MOBILUS_Agribot/Debug/M26027_MOBILUS_Agribot.elf (with --gc-sections, keep unused APIs: -u Ctrl_Stop_DRV_CH -u Ctrl_Emg_Stop_DRV_CH -u Ctrl_Release_DRV_CH).
 Generated metadata stays under artifacts/. No connected motor is required.
 """
 import argparse
@@ -22,6 +23,8 @@ from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_AR
 CH = ['FL', 'FR', 'RL', 'RR']
 DIR = {'FL': 1, 'FR': -1, 'RL': 1, 'RR': -1}            # CANOPEN_DRV_DIR_xx
 GEAR_P, GEAR_R, GEAR_N, GEAR_D = 0, 1, 2, 3
+OK, REJ_GEAR, REJ_EMG, REJ_WAIT = 0, 4, 3, 5          # DRV_CMD_*
+RAMP_STEP = 10                                          # DRV_TORQUE_RAMP_001A_S 1000 x 10ms
 ACT = {'NONE': 0, 'LOCK': 1, 'DRIVE': 2, 'BRAKE': 3, 'COAST': 4, 'LOCK_WAIT': 5, 'RELEASE': 6, 'STOP': 7, 'EMG': 8, 'MODE_CHG': 9}
 
 
@@ -45,7 +48,7 @@ def main():
         'st_CANOPEN_DRV_PROC': ['IS_SET_MOT_INIT', 'IS_DEFAULT_SENT', 'mot_mode_comm', 'mot_mode_run', 'mot_state'],
         'st_CANOPEN_DRV_RCV': ['IS_READY', 'IS_RD_tpdo1', 'IS_RD_tpdo3', 'TIMER_tpdo1', 'TIMER_tpdo3',
                                'tpdo1.CMD.speed_01hz', 'tpdo1.CMD.position', 'tpdo3.CMD.mode', 'tpdo3.CMD.fault'],
-        'st_proc_drv_motor': ['gear_cmd', 'mode_cmd', 'speed_mps_cmd', 'torque_001a_cmd', 'brake_pct_cmd', 'stop_cmd', 'emg_cmd',
+        'st_proc_drv_motor': ['torque_ramp_001a_cmd', 'cmd_lost_st', 'gear_cmd', 'mode_cmd', 'speed_mps_cmd', 'torque_001a_cmd', 'brake_pct_cmd', 'stop_cmd', 'emg_cmd',
                               'act_cmd', 'brake_torque_001a_cmd', 'rollback_brk_cmd', 'lock_position_cmd',
                               'ready_st', 'fault_st', 'fb_lost_st', 'lock_st', 'speed_01hz_st', 'position_st', 'position_raw_st'],
     }
@@ -122,6 +125,13 @@ def main():
         par = symbols[f'CANOPEN_DRV_{ch}_PARSING_DATA']
         drv = symbols['proc_comm'] + layout['proc_comm.drv_motor'] + idx * layout['st_proc_drv_motor.size']
         motor = {'speed': 0, 'pos': 12345, 'fault': 0, 'echo': True}
+        # pedal : called every cycle through the command API (on = False -> no call -> command timeout)
+        pedal = {'on': True, 'gear': GEAR_P, 'torque': False, 'value': 0.0, 'brake': 0.0, 'ret': 0}
+
+        def send_pedal():
+            name = 'Ctrl_Drive_Torque_DRV_CH' if pedal['torque'] else 'Ctrl_Drive_Speed_DRV_CH'
+            pedal['ret'] = call(name, idx, pedal['gear'], f0=pedal['value']) & 0xFF
+            call('Ctrl_Brake_DRV_CH', idx, f0=pedal['brake'])
 
         def d_put(member, value, fmt='B'):
             put(drv, 'st_proc_drv_motor', member, value, fmt)
@@ -143,6 +153,8 @@ def main():
                 if motor['echo'] and frames:
                     put(par, 'st_CANOPEN_DRV_RCV', 'tpdo3.CMD.mode', frames[-1][1][0])
                 call(f'Proc_Parsing_Data_CANOPEN_DRV_{ch}', 1)
+                if pedal['on']:
+                    send_pedal()
                 call('Proc_Ch_Cmd_CANOPEN_DRV')
                 call(f'Processor_Active_CANOPEN_DRV_{ch}')
                 call(f'Processor_Active_CANOPEN_DRV_{ch}')
@@ -156,32 +168,21 @@ def main():
         put(proc, 'st_CANOPEN_DRV_PROC', 'IS_DEFAULT_SENT', 1)
         frames.clear()
 
-        # Command API (drv_ch_api.h) for this channel
-        def gear(g):
-            return call('Ctrl_Gear_DRV_CH', idx, g) & 0xFF
+        def set_pedal(**kw):
+            pedal.update(kw)
 
-        def speed(mps):
-            return call('Ctrl_Speed_DRV_CH', idx, f0=mps) & 0xFF
-
-        def torque(a001):
-            return call('Ctrl_Torque_DRV_CH', idx, a001) & 0xFF
-
-        def brake(pct):
-            return call('Ctrl_Brake_DRV_CH', idx, f0=pct) & 0xFF
-
-        def coast():
-            return call('Ctrl_Coast_DRV_CH', idx) & 0xFF
-
-        # 1. P : absolute position lock at the raw driver position
+        # 1. P : absolute position lock at the raw driver position, accel ignored in P
         run(50)
         assert act() == ACT['LOCK'], act()
         assert decode(frames[-1]) == (0x03, 100, 0, 12345), decode(frames[-1])
         assert d_get('lock_st') == 1
-        assert speed(0.5) == 0                                  # accel refused in P
+        set_pedal(value=0.5)
+        run(50)
+        assert act() == ACT['LOCK'] and pedal['ret'] == OK
 
         # 2. D + speed 0.5 m/s : release -> speed mode with 0 -> echo confirmed -> drive (vehicle sign x wheel dir)
         frames.clear()
-        assert gear(GEAR_D) == 1 and speed(0.5) == 1
+        set_pedal(gear=GEAR_D, value=0.5)
         run(10)
         assert act() == ACT['RELEASE'], act()
         assert decode(frames[0])[:2] == (0x01, 0)
@@ -189,14 +190,17 @@ def main():
         assert act() == ACT['DRIVE'], act()
         assert decode(frames[-1])[:2] == (0x01, 796 * DIR[ch]), decode(frames[-1])
 
-        # 3. moving forward : R / P refused, then brake 50% -> accel forced 0, reverse torque, gear sign + = forward
+        # 3. moving forward : R / P refused (old gear kept, accel 0 -> coast), brake 50% ignores accel
         motor['speed'] = 796 * DIR[ch]
         run(30)
         assert d_get('speed_01hz_st', 'i') == 796
-        assert gear(GEAR_R) == 0 and gear(GEAR_P) == 0 and d_get('gear_cmd') == GEAR_D
-        assert brake(50.0) == 1 and d_get('speed_mps_cmd', 'f') == 0.0
+        for g in (GEAR_R, GEAR_P):
+            set_pedal(gear=g)
+            run(10)
+            assert pedal['ret'] == REJ_GEAR and d_get('gear_cmd') == GEAR_D and act() == ACT['COAST'], (g, pedal['ret'], act())
+        set_pedal(gear=GEAR_D, value=0.5, brake=50.0)
         run(30)
-        assert act() == ACT['BRAKE']
+        assert act() == ACT['BRAKE'] and d_get('speed_mps_cmd', 'f') == 0.5        # accel kept but ignored
         brake_tq = d_get('brake_torque_001a_cmd', 'h')
         assert brake_tq == -400, brake_tq
         mode, value, _, _ = decode(frames[-1])
@@ -217,12 +221,12 @@ def main():
         assert act() == ACT['LOCK'], act()
         assert decode(frames[-1]) == (0x03, 100, 0, 20000), decode(frames[-1])
 
-        # 5. locked : brake 0 / gear R / gear N keep the lock and the same target
-        brake(0.0)
+        # 5. locked : brake 0 + accel 0 / gear R / gear N keep the lock and the same target
+        set_pedal(value=0.0, brake=0.0)
         for g in (GEAR_R, GEAR_N, GEAR_D):
-            assert gear(g) == 1
+            set_pedal(gear=g)
             run(150)
-            assert act() == ACT['LOCK'], (g, act())
+            assert pedal['ret'] == OK and act() == ACT['LOCK'], (g, act())
             assert decode(frames[-1])[3] == 20000
 
         # 6. fault / feedback lost while locked : no stop command, status only
@@ -235,7 +239,7 @@ def main():
 
         # 7. release fails (no echo) -> stays locked at the original target, no retry until accel goes to 0
         motor['echo'] = False
-        speed(0.5)
+        set_pedal(value=0.5)
         run(800)
         assert act() == ACT['LOCK'], act()
         assert d_get('lock_position_cmd', 'i') == 20000
@@ -243,35 +247,52 @@ def main():
         n = len(frames)
         run(300)
         assert act() == ACT['LOCK'] and all(f[1][0] == 0x03 for f in frames[n:])
-        coast()
+        set_pedal(value=0.0)
         run(20)
-        speed(0.5)
+        set_pedal(value=0.5)
         run(60)
         assert act() == ACT['DRIVE'], act()
 
         # 8. accel 0 + brake 0 while moving : coast (torque 0)
         motor['speed'] = 300 * DIR[ch]
-        coast()
+        set_pedal(value=0.0)
         run(20)
         assert act() == ACT['COAST'] and decode(frames[-1])[:2] == (0x02, 0)
 
         # 9. mode change while moving : torque(coast) -> speed starts from the actual speed, value after echo
         frames.clear()
-        speed(0.5)
+        set_pedal(value=0.5)
         run(10)
         assert act() == ACT['MODE_CHG'], act()
         assert decode(frames[0])[:2] == (0x01, 300 * DIR[ch]), decode(frames[0])
         run(30)
         assert act() == ACT['DRIVE'] and decode(frames[-1])[:2] == (0x01, 796 * DIR[ch]), (act(), decode(frames[-1]))
-        #    speed -> torque : torque 0 first, value after echo
+        #    speed -> torque 20 % (= 300) : torque 0 first, after echo ramp up RAMP_STEP per cycle
         frames.clear()
-        torque(200)
+        set_pedal(torque=True, value=20.0)
         run(10)
         assert act() == ACT['MODE_CHG'] and decode(frames[0])[:2] == (0x02, 0), (act(), decode(frames[0]))
         run(30)
-        assert act() == ACT['DRIVE'] and decode(frames[-1])[:2] == (0x02, 200 * DIR[ch]), (act(), decode(frames[-1]))
-        coast()
+        ramp = d_get('torque_ramp_001a_cmd', 'h')
+        assert act() == ACT['DRIVE'] and 0 < ramp < 300 and ramp % RAMP_STEP == 0, (act(), ramp)
+        run(400)
+        assert d_get('torque_ramp_001a_cmd', 'h') == 300 and decode(frames[-1])[:2] == (0x02, 300 * DIR[ch]), decode(frames[-1])
+        #    accel 0 : ramp down (still DRIVE) -> coast at 0
+        set_pedal(value=0.0)
+        run(50)
+        assert act() == ACT['DRIVE'] and d_get('torque_ramp_001a_cmd', 'h') == 300 - 5 * RAMP_STEP
+        run(300)
+        assert act() == ACT['COAST'] and d_get('torque_ramp_001a_cmd', 'h') == 0
+        #    brake while ramping : brake at once, ramp reset
+        set_pedal(value=20.0)
+        run(100)
+        assert act() == ACT['DRIVE'] and d_get('torque_ramp_001a_cmd', 'h') > 0
+        set_pedal(brake=50.0)
+        run(10)
+        assert act() == ACT['BRAKE'] and d_get('torque_ramp_001a_cmd', 'h') == 0
+        set_pedal(torque=False, value=0.0, brake=0.0)
         run(20)
+        assert act() == ACT['COAST'], act()
 
         # 10. D + accel 0 + rolling backwards : automatic brake in gear direction -> lock
         motor['speed'] = -200 * DIR[ch]
@@ -283,38 +304,67 @@ def main():
         assert act() == ACT['LOCK']
 
         # 11. R gear sign : moving backwards = + (wheel dir and gear applied in parsing)
-        assert gear(GEAR_R) == 1
+        set_pedal(gear=GEAR_R)
+        run(10)
         motor['speed'] = -300 * DIR[ch]
         run(20)
-        assert d_get('speed_01hz_st', 'i') == 300
+        assert d_get('gear_cmd') == GEAR_R and d_get('speed_01hz_st', 'i') == 300
 
-        # 12. emergency stop : 0x11 only, accel refused, kept after release until accel
+        # 12. emergency stop : 0x11 only, drive refused, after release accel must go 0 once
         motor['speed'] = 0
         frames.clear()
         call('Ctrl_Emg_Stop_DRV_CH', idx)
+        set_pedal(value=0.5)
         run(50)
-        assert act() == ACT['EMG'] and [f[1][0] for f in frames] == [0x11]
-        assert speed(0.5) == 0
-        call('Ctrl_Emg_Release_DRV_CH', idx)
+        assert act() == ACT['EMG'] and [f[1][0] for f in frames] == [0x11] and pedal['ret'] == REJ_EMG
+        call('Ctrl_Release_DRV_CH', idx)
         run(100)
-        assert act() == ACT['EMG'] and [f[1][0] for f in frames] == [0x11]
+        assert act() == ACT['EMG'] and [f[1][0] for f in frames] == [0x11] and pedal['ret'] == REJ_WAIT
+        set_pedal(value=0.0)
+        run(10)
+        assert pedal['ret'] == OK
+        set_pedal(value=0.5)
+        run(60)
+        assert act() == ACT['DRIVE'], act()
 
-        # 13. normal stop : 0x10 only, accel releases it (mode change confirm -> drive)
+        # 13. normal stop : 0x10 only, accel > 0 releases it (mode change confirm -> drive)
+        set_pedal(value=0.0)
+        run(20)
         frames.clear()
         call('Ctrl_Stop_DRV_CH', idx)
         run(50)
         assert act() == ACT['STOP'] and [f[1][0] for f in frames] == [0x10]
-        assert speed(0.5) == 1 and d_get('stop_cmd') == 0
+        set_pedal(value=0.5)
+        run(60)
+        assert d_get('stop_cmd') == 0 and act() == ACT['DRIVE'], act()
+
+        # 14. N is always accepted while moving, accel ignored -> coast
+        motor['speed'] = -300 * DIR[ch]
+        set_pedal(gear=GEAR_N)
+        run(20)
+        assert pedal['ret'] == OK and d_get('gear_cmd') == GEAR_N and act() == ACT['COAST'], act()
+
+        # 15. command timeout : no API call for 300ms -> brake -> lock
+        motor['speed'] = 0
+        set_pedal(gear=GEAR_D)
+        run(20)
+        motor['speed'] = 300 * DIR[ch]
         run(60)
         assert act() == ACT['DRIVE'], act()
-
-        # 14. N is always accepted (accel 0 -> coast), accel refused in N
-        motor['speed'] = -300 * DIR[ch]
-        assert gear(GEAR_N) == 1 and speed(0.5) == 0
+        pedal['on'] = False
+        run(250)
+        assert d_get('cmd_lost_st') == 0 and act() == ACT['DRIVE']
+        run(100)
+        assert d_get('cmd_lost_st') == 1 and act() == ACT['BRAKE'], act()
+        motor['speed'] = 0
+        run(1100)
+        assert act() == ACT['LOCK'], act()
+        pedal['on'] = True
+        set_pedal(value=0.0)
         run(20)
-        assert act() == ACT['COAST'], act()
-        print(f'PASS {ch}: P lock, gear rules, release confirm, brake -> lock wait -> lock, gear change hold, fault no-stop, '
-              f'release fail, coast, mode change confirm, rollback brake, R sign, EMG, STOP, N')
+        assert d_get('cmd_lost_st') == 0 and act() == ACT['LOCK']
+        print(f'PASS {ch}: P lock, gear rules, release confirm, brake ignores accel -> lock wait -> lock, gear change hold, '
+              f'fault no-stop, release fail, coast, mode change confirm, torque ramp, rollback brake, R sign, EMG wait, STOP, N, timeout')
 
 if __name__ == '__main__':
     main()
