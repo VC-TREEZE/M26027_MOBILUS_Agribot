@@ -3,7 +3,7 @@
 /*
  * MOBILUS_CMD : 명령제어 명령 처리
  *  수신한 명령을 제어 입력 proc_comm.cmd 에 넣는다. (리모컨 PAR_RMT_CRSF_PROC.c -> proc_comm.rmt 와 같은 역할)
- *   VCU_SYS_CMD   : 제어권 요청 · EMS · 제어 모드 (Bulk / Individual) -> sys_control
+ *   VCU_SYS_CMD   : 제어권 요청 · EMS · 제어 모드 (Bulk / Individual) · 부저 -> sys_control
  *   BULK_DRV_CMD  : 구동 모드 · 기어 · 가속 · 브레이크 · 목표 속도      -> ctrl_mode Bulk
  *   BULK_STR_CMD  : 조향 모드 · 조향 % · 각속도 제한                   -> ctrl_mode Bulk
  *   BULK_PARAM    : 최대 속도                                          -> ctrl_mode Bulk
@@ -26,7 +26,7 @@ static float Raw_To_Val_MOBILUS_CMD(uint16_t raw, float factor, float max)
 	return val;
 }
 
-// VCU_SYS_CMD : 제어권 요청 · EMS · 제어 모드
+// VCU_SYS_CMD : 제어권 요청 · EMS · 제어 모드 · 부저
 static void Proc_Sys_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 {
 	const st_VCU_SYS_CMD_0x0CFF0081 *sys = &MOBILUS_CMD_PARSING_DATA.VCU_SYS_CMD_0x0CFF0081.CMD;
@@ -36,12 +36,14 @@ static void Proc_Sys_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 		cmd->ctrl_req_cmd = 0;
 		cmd->ems_cmd = 0;
 		cmd->ctrl_md_cmd = 0;
+		cmd->buzzer_cmd = 0;
 		return;
 	}
 
 	cmd->ctrl_req_cmd = (sys->Request_Cmd_Ctrl_Md == 1U) ? 1 : 0;		// 1 Request (0 Release, 2 Error, 3 N/A = 요청 없음)
 	cmd->ems_cmd = (sys->Emergency != 0U) ? 1 : 0;						// 1 EMS, 2 Error, 3 N/A = EMS (안전 쪽)
 	cmd->ctrl_md_cmd = (sys->Control_Mode == 1U) ? 1 : 0;				// 1 Individual (2 Error, 3 N/A = Bulk)
+	cmd->buzzer_cmd = (sys->Buzzer == 1U) ? 1 : 0;						// 1 On (미사용 비트 = 1 이므로 3 N/A = Off)
 }
 
 // VCU_BULK_DRV_CMD : 구동 모드 · 기어 · 가속 · 브레이크 · 목표 속도 (최대 속도 먼저 정한 뒤 호출)
@@ -136,6 +138,7 @@ static void Reset_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 	cmd->ctrl_req_cmd = 0;
 	cmd->ems_cmd = 0;
 	cmd->ctrl_md_cmd = 0;
+	cmd->buzzer_cmd = 0;
 	cmd->drv_md_cmd = 0;
 	cmd->gear_cmd = DRV_CH_GEAR_P;
 	cmd->acc_pct_cmd = 0.0f;

@@ -186,7 +186,10 @@ void Proc_Command_Ctrl_Mode_Bulk(void)
 		spd = 0.0f;
 	}
 
-	// 8. 구동 명령 (매 주기, 바퀴 속도 비율 = 선회 반경 비율)
+	// 8. 구동 명령 (매 주기, 바퀴 속도 비율 = 선회 반경 비율). 적용 가속 (MON) : 속도 모드 = 목표 속도 / 최대 속도 %
+	if(proc_comm.vcu_drive_mode == 1U)	{proc_comm.vcu_acc_pct_cmd = acc;}
+	else								{proc_comm.vcu_acc_pct_cmd = (max_spd > 0.0f) ? (spd * 100.0f / max_spd) : 0.0f;}
+	proc_comm.vcu_brk_pct_cmd = brk;
 	for(ch = 0; ch < PROC_CH_CNT; ch++)
 	{
 		ratio = steer->whl_spd_ratio[ch];

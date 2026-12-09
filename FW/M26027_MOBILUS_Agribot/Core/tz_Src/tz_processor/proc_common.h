@@ -183,6 +183,7 @@ typedef struct tag_st_proc_cmd
 	uint8_t ctrl_req_cmd;					// 1: 제어권 요청 (Request_Cmd_Ctrl_Md = 1 Request) -> sys_control
 	uint8_t ems_cmd;						// 1: EMS (Emergency = 1 EMS · 2 Error · 3 N/A) -> sys_control emergency_stop_cmd bit2
 	uint8_t ctrl_md_cmd;					// 0: Bulk, 1: Individual (2 Error · 3 N/A = Bulk) -> sys_control vcu_ctrl_mode
+	uint8_t buzzer_cmd;						// 1: 부저 (Buzzer = 1 On, 0 · 2 · 3 = Off) -> sys_control Check_Buzzer (EMS 부저가 우선)
 
 	// VCU_BULK_DRV_CMD (0x0CFF0581)
 	uint8_t drv_md_cmd;						// 0: 속도, 1: 토크 (vcu_drive_mode 와 같은 번호, 2 · 3 = 속도 + 가속 0)
@@ -277,6 +278,8 @@ typedef struct tag_st_proc_common_set
 	uint8_t vcu_gear_mode;					// 0:P, 1:R, 2:N, 3:D
 	uint8_t is_vehicle_driving;				// 0:정지, 1:주행 중 (통합 주행 프로세스에서 설정, 모터 프로세스는 읽기만)
 	uint8_t vcu_steer_mode;					// 0:Front(''), 1:Rear(..), 2:Crab(//), 3:Opposite(>>), 4:ZeroTurn(O), 5:Parking(X)
+	float vcu_acc_pct_cmd;					// 적용 가속 0 ~ 100.0 % (리모컨 · Bulk : 토크 모드 = 가속 %, 속도 모드 = 목표 속도 / 최대 속도) -> MON Throttle_Applied
+	float vcu_brk_pct_cmd;					// 적용 브레이크 0 ~ 100.0 % (리모컨 · Bulk · 정지 시퀀스 역토크) -> MON Brake_Applied
 	double vcu_brake_press_target;			// Bulk/Remote brake request, 0~100.0%
 	double vcu_brake_press_set;			// Bulk/Remote ramped brake request, 0~100.0%
 

@@ -397,6 +397,7 @@ static uint8_t Proc_Stop_Ctrl_Mode(void)
 		return false;
 	}
 
+	proc_comm.vcu_brk_pct_cmd = _stop_brk_pct_Ctrl_Mode;
 	(void)Ctrl_Brake_DRV_CH(DRV_CH_ALL, _stop_brk_pct_Ctrl_Mode);
 	return true;
 }
@@ -427,6 +428,10 @@ static void Proc_Ctrl_Mode(void)
 //       proc_comm.stop_cmd != 0 || proc_comm.soft_stop_cmd != 0)
 //        Reset_Command_Zero_Turn();
 //    zero_turn_owner_prev = zero_turn_owner;
+
+	// 적용 가속 · 브레이크 (MON) : 제어 권한별 처리 · 정지 시퀀스에서 다시 씀
+	proc_comm.vcu_acc_pct_cmd = 0.0f;
+	proc_comm.vcu_brk_pct_cmd = 0.0f;
 
 	if((Proc_Emergency_Ctrl_Mode() == true) || (Proc_Stop_Ctrl_Mode() == true))
 	{

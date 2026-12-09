@@ -140,15 +140,15 @@ void Check_Emergency_Stop(void)               //Switch Type : Tact
     proc_comm.emergency_stop_cmd |= (btn == GPIO_PIN_SET ? 1 : 0);		// VCU 는 눌러야 0 (B 접점), M26027 은 눌러야 1
 }
 
-// 부저 (DO_RO_1) : EMS(차량 · 리모컨 · 명령 제어 중 하나라도) 이면 ON, 아니면 리모컨 SH 누름 동안 ON
-//  EMS 로 울리는 동안은 리모컨 SH 로 끄지 못함 (EMS 가 우선)
+// 부저 (DO_RO_1) : EMS(차량 · 리모컨 · 명령 제어 중 하나라도) 이면 ON, 아니면 리모컨 SH 누름 · 명령 제어 Buzzer = 1 동안 ON
+//  EMS 로 울리는 동안은 리모컨 SH · 명령 제어 Buzzer 로 끄지 못함 (EMS 가 우선)
 void Check_Buzzer(void)
 {
     if(proc_comm.emergency_stop_cmd != 0U)
     {
         GPIO_WritePin(BUZZER_OUTPUT, IO_OUTPUT_HIGH);
     }
-    else if(proc_comm.rmt.buzzer_cmd != 0U)
+    else if((proc_comm.rmt.buzzer_cmd != 0U) || (proc_comm.cmd.buzzer_cmd != 0U))
     {
         GPIO_WritePin(BUZZER_OUTPUT, IO_OUTPUT_HIGH);
     }

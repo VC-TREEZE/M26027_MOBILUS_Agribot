@@ -173,6 +173,8 @@ void Proc_Remote_Ctrl_Mode(void)
 	}
 
 	// 8. 구동 명령 (매 주기, 바퀴 속도 비율 = 선회 반경 비율)
+	proc_comm.vcu_acc_pct_cmd = acc;
+	proc_comm.vcu_brk_pct_cmd = brk;
 	for(ch = 0; ch < PROC_CH_CNT; ch++)
 	{
 		ratio = steer->whl_spd_ratio[ch];

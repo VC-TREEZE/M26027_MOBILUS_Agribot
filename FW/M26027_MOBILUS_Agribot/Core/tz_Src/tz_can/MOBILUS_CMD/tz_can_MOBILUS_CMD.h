@@ -39,7 +39,8 @@ typedef struct tag_st_VCU_SYS_CMD_0x0CFF0081
 	uint8_t Request_Cmd_Ctrl_Md : 2;    // Enum(0=Release, 1=Request, 2=Error, 3=Not_Available)
 	uint8_t Emergency : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
 	uint8_t Control_Mode : 2;    // Enum(0=Bulk, 1=Individual, 2=Error, 3=Not_Available)
-	uint32_t Known1 : 32;
+	uint8_t Buzzer : 2;    // Enum(0=Off, 1=On, 2=Error, 3=Not_Available) (261209 추가, 여분 비트 6|2)
+	uint32_t Known1 : 30;
 	uint32_t Known2 : 18;
 	uint8_t Msg_Counter : 4;
 	uint8_t Msg_Checksum : 4;
