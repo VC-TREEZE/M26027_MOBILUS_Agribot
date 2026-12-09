@@ -6,6 +6,7 @@
 
 | ID | 날짜 | 결정 | 근거 | 결정한 사람 | 관련 TBD |
 | --- | --- | --- | --- | --- | --- |
+| DEC-003 | 2026-12-09 | 배터리 BMS SPP121(표준 ID 0x501 ~ 0x519)은 CAN1 에 연결. CAN2 · CAN3 사용 안함 | 0x501 ~ 0x504 가 CANopen RPDO4 기본 COB-ID(0x500 + Node) 와 같아 CAN2(조향 Node 1 · 2) · CAN3(Node 3 · 4) 와 겹침. "CAN2 에서 겹치면 CAN1" 지시 | PJJ |  |
 | DEC-002 | 2026-12-08 | 리모컨 텔레메트리는 CRSF 사용자 타입 0x7F 1 프레임(64 byte, 200 ms)으로 송신하고 리모컨 Lua 위젯으로 표시. 페이로드 = FORMAT · SEQ + J1939 모니터링 7개 메시지(VCU_SYS_ST, BULK_DRV_ST, BULK_STR_ST, DRV_MOT_ST, DRV_MOT_ST3, STEER_MOT_ST, BAT_ST) 바이트 그대로 + 예약 2 byte. 표준 타입 송신 안 함. DEC-001 대체 | 표준 타입으로는 4륜 개별 값 · 상태 비트(EMS, 제어권, 조향 상태)를 읽을 수 있게 담기 어려움. 문서 `Doc/CAN DBC/리모컨 텔레메트리/M26027_CRSF_텔레메트리_프레임.md` | PJJ |  |
 | DEC-001 | 2026-12-08 | (DEC-002로 변경) 리모컨 텔레메트리는 CRSF 표준 타입(0x08 배터리, 0x02 GPS, 0x1E 자세, 0x21 비행 모드)으로 송신. 사용자 정의 타입(M26021 Chameleon의 0x7F CG1 방식)은 쓰지 않음 | 표준 타입은 EdgeTX 기본 센서로 바로 표시되어 Lua 위젯이 필요 없음. 0x7F는 ELRS 전달 여부가 실기에서 확인되지 않음 | PJJ |  |
 

@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261209 [개발] 배터리 BMS SPP121 CAN 수신 적용 (CAN1, 파싱 · proc_comm.bat · J1939 BAT_ST · 통신 상태) (Claude, 실기 미검증)
 - 261209 [작성] 코드 설계 규칙 문서 (틀 · 이름 · CAN · UART · 오류 처리 · 오류 코드 · FailSafe · CANopen) (TREEZE_PJJ)
 - 261209 [수정] 파싱 · 송신 · 주기 처리를 기존 틀(타이머 + STEP)로 복원, 리모컨 파싱 재작성, 항목명 이름 정리 (TREEZE_PJJ)
 - 261208 [개발,작성] 리모컨 텔레메트리를 CRSF 사용자 타입 0x7F(J1939 MON 7개 메시지, 64 byte, 200 ms)로 변경, Lua · GUI용 프레임 문서 (Claude, 실기 미검증)
@@ -47,5 +48,4 @@
 - 261203 [수정] CAN2·CAN3 수신 인터럽트 라인 설정 (TREEZE_PJJ)
 - 261203 [수정] 빌드 오류 확인 중 주석 처리한 CRSF 수신 복구 (TREEZE_PJJ)
 - 261203 [수정] 입출력 헤더의 pragma pack 범위 닫기 수정 (TREEZE_PJJ)
-- 261202 [수정] CRSF 수신을 LPUART1(PC0/PC1, 420000bps) 전용 채널로 분리, USART1은 RS232로 유지 (TREEZE_PJJ)
 <!-- recent-updates:end -->
