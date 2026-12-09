@@ -221,7 +221,7 @@ void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer)
 //  장착 방향(CANOPEN_DRV_DIR_xx 앞 +1 / 뒤 -1)이 채널 안에서 곱해져 모터 입력은
 //  우회전 Node 5 + / 6 - / 7 - / 8 + (5 · 8 과 6 · 7 반대)
 //  조건 (ctrl_mode) : 차량 기어 D 일 때만, 방향 바꿈은 4축 정지 + 기어 변경 완료 후,
-//                     회전 속도 = 가속 % x ZERO_TURN_MAX_SPD_MPS 이하, 멈출 때 = 브레이크
+//                     회전 속도 = 가속 % x ZERO_TURN_MAX_SPD_MPS (최대 속도 설정 무관), 멈출 때 = 브레이크
 void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT])
 {
 	if(dir == ZERO_TURN_DIR_RIGHT)

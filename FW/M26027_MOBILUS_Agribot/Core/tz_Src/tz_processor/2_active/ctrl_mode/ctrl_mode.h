@@ -26,9 +26,9 @@
 #define CTRL_STOP_BRK_STEP_PCT		(1.0f)		// stop sequence brake step % (VCU stop_cmd 1 %)
 #define CTRL_STOP_BRK_PERIOD_MS		(20U)		// stop sequence brake step period ms
 
-// Zero turn drive : vehicle gear D only, speed = accel % x min(max speed, ZERO_TURN_MAX_SPD_MPS)
+// Zero turn drive : vehicle gear D only, speed = accel % x ZERO_TURN_MAX_SPD_MPS (remote max speed setting not used)
 //  stick center = coast (N), stop = brake, direction change = 4 wheels stopped + gear change done
-#define ZERO_TURN_MAX_SPD_MPS		(4.0f)		// zero turn wheel speed limit m/s
+#define ZERO_TURN_MAX_SPD_MPS		(4.0f)		// zero turn wheel speed at accel 100 % m/s
 
 // Zero turn direction (rmt.zero_turn_dir_cmd) : +1 right (CW), -1 left (CCW), 0 none
 #define ZERO_TURN_DIR_RIGHT			(1)
