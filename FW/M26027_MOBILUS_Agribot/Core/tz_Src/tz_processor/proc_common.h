@@ -163,9 +163,9 @@ typedef struct tag_st_proc_rmt
 	uint8_t ems_cmd;						// 0:EMS OFF, 1:EMS ON (SF)
 	uint8_t ctrl_cmd;						// 0:제어권 OFF, 1:ON (SE)
 	uint8_t drv_md_cmd;						// 0:속도 제어, 1:토크 제어 (SE)
-	uint8_t gear_cmd;						// 0:P, 1:R, 2:N, 3:D (SB P 이면 P, 셀프 파킹이면 N, 그 외 SA)
-	uint8_t parking_cmd;					// 1:P (SB (1))
-	uint8_t stop_cmd;						// 1:정상정지 Ctrl_Stop_DRV_CH (SB (3), 셀프 파킹과 함께)
+	uint8_t gear_cmd;						// 0:P, 1:R, 2:N, 3:D (SB (1) · (3) 이면 P, 그 외 SA)
+	uint8_t parking_cmd;					// 1:P 위치 고정 (SB (1))
+	uint8_t stop_cmd;						// 1:정지 시퀀스 브레이크 감속 -> 위치 고정 (SB (3), 셀프 파킹과 함께)
 	uint8_t self_parking_cmd;				// 1:셀프 파킹 모드 (SB (3))
 	uint8_t steer_md_cmd;					// 0:Front, 1:Rear, 2:Crab, 3:Opposite(4WS), 4:ZeroTurn, 5:Parking(X) (vcu_steer_mode 와 같은 번호)
 }st_proc_rmt, *pst_proc_rmt;

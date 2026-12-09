@@ -216,9 +216,12 @@ void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer)
 	}
 }
 
-// 제로턴 바퀴별 기어 (0:P, 1:R, 2:N, 3:D) : 우회전 FL D / FR R / RL D / RR R, 좌회전 FL R / FR D / RL R / RR D, 방향 없음 = N
-//  장착 방향(CANOPEN_DRV_DIR_xx 앞 / 뒤 반대)이 곱해져 모터 입력은 Node 5 · 8 과 6 · 7 이 반대 값
-//  조건 (ctrl_mode) : 차량 기어 D 일 때만, 방향 바꿈은 4축 정지 + 기어 변경 완료 후, 회전 속도 = 가속 값, 멈출 때 = 브레이크
+// 제로턴 바퀴별 기어 (차량 기준 0:P, 1:R, 2:N, 3:D, 채널 API 기어와 같음)
+//  우회전 FL D / FR R / RL D / RR R, 좌회전 FL R / FR D / RL R / RR D, 방향 없음(스틱 중앙) = N (관성 회전)
+//  장착 방향(CANOPEN_DRV_DIR_xx 앞 +1 / 뒤 -1)이 채널 안에서 곱해져 모터 입력은
+//  우회전 Node 5 + / 6 - / 7 - / 8 + (5 · 8 과 6 · 7 반대)
+//  조건 (ctrl_mode) : 차량 기어 D 일 때만, 방향 바꿈은 4축 정지 + 기어 변경 완료 후,
+//                     회전 속도 = 가속 % x ZERO_TURN_MAX_SPD_MPS 이하, 멈출 때 = 브레이크
 void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT])
 {
 	if(dir == ZERO_TURN_DIR_RIGHT)
@@ -236,6 +239,24 @@ void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT])
 		gear[PROC_CH_FL] = 2;	gear[PROC_CH_FR] = 2;
 		gear[PROC_CH_RL] = 2;	gear[PROC_CH_RR] = 2;
 	}
+}
+
+// 조향 정렬 확인 : 4 바퀴 현재 각이 목표 각 ±STEER_ALIGN_TOL_DEG 안 (각도 유효 채널만 true 가능)
+//  모드 변경 · 제로턴 · 셀프 파킹 정렬 전에는 구동 금지
+uint8_t IS_Steer_Aligned(pst_proc_steer steer)
+{
+	uint8_t ch;
+	float diff;
+
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		if(IS_Angle_Valid_STR_CH(ch) != true)	{return false;}
+
+		diff = Get_Angle_Deg_STR_CH(ch) - steer->whl_deg_target[ch];
+		if(diff < 0.0f)	{diff = -diff;}
+		if(diff > STEER_ALIGN_TOL_DEG)	{return false;}
+	}
+	return true;
 }
 
 

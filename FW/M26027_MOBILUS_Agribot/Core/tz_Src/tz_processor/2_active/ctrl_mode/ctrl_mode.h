@@ -20,6 +20,16 @@
 #define STEER_ZERO_TURN_DEG			(45.0f)		// zero turn wheel angle (temporary) : FL +, FR -, RL -, RR +
 #define STEER_SELF_PARKING_DEG		(45.0f)		// self parking X wheel angle (temporary) : FL -, FR +, RL +, RR - (no drive)
 
+#define STEER_ALIGN_TOL_DEG			(3.0f)		// steer aligned : |angle_st - target| <= 3 deg (4 wheels) before drive
+
+// Stop sequence (brake = reverse torque decel) : brake += STEP every PERIOD, use max(sequence, remote brake)
+#define CTRL_STOP_BRK_STEP_PCT		(1.0f)		// stop sequence brake step % (VCU stop_cmd 1 %)
+#define CTRL_STOP_BRK_PERIOD_MS		(20U)		// stop sequence brake step period ms
+
+// Zero turn drive : vehicle gear D only, speed = accel % x min(max speed, ZERO_TURN_MAX_SPD_MPS)
+//  stick center = coast (N), stop = brake, direction change = 4 wheels stopped + gear change done
+#define ZERO_TURN_MAX_SPD_MPS		(4.0f)		// zero turn wheel speed limit m/s
+
 // Zero turn direction (rmt.zero_turn_dir_cmd) : +1 right (CW), -1 left (CCW), 0 none
 #define ZERO_TURN_DIR_RIGHT			(1)
 #define ZERO_TURN_DIR_LEFT			(-1)
@@ -50,6 +60,7 @@ void Calc_Steer_Cmd_Ackermann_2WS(pst_proc_steer steer);
 void Calc_Steer_Cmd_Ackermann_4WS(pst_proc_steer steer);
 void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer);
 void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT]);
+uint8_t IS_Steer_Aligned(pst_proc_steer steer);
 void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double steer_angle_deg, double* spd_fl, double* spd_fr, double* spd_rl, double* spd_rr);
 
 void Processor_Ctrl_Mode(void);

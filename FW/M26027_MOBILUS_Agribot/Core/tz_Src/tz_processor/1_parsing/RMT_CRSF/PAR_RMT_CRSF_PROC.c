@@ -12,8 +12,8 @@
  *    SF (2단) : (1) EMS OFF, (2) EMS ON
  *    SE : (1) 제어권 OFF, (2) 제어권 ON 속도 제어, (3) 제어권 ON 토크 제어
  *    SA : (1) D, (2) N, (3) R
- *    SB : (1) P, (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정상정지 + 셀프 파킹
- *         -> P 이면 기어 = P, 셀프 파킹이면 기어 = N (SA 무시)
+ *    SB : (1) P (위치 고정), (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정지 + 셀프 파킹
+ *         -> (1) · (3) 기어 = P (SA 무시). 주행 중이면 ctrl_mode 가 브레이크 감속 -> 위치 고정 (-> 셀프 파킹)
  *    SC : 2륜 조향 (1) 전륜, (2) 후륜, (3) 2륜 해제 -> SD
  *    SD : 4륜 조향 (1) 크랩(동위상), (2) 4WS(역위상), (3) 제로턴
  *    SG, SH : 미정
@@ -146,16 +146,12 @@ static void Proc_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 	// SB : (1) P, (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정상정지 + 셀프 파킹
 	rmt->parking_cmd = (rmt->sw_st[PROC_RMT_SW_B] == RMT_CRSF_SW_POS1) ? 1 : 0;
 	rmt->self_parking_cmd = (rmt->sw_st[PROC_RMT_SW_B] == RMT_CRSF_SW_POS3) ? 1 : 0;
-	rmt->stop_cmd = rmt->self_parking_cmd;		// 정상정지 (Ctrl_Stop_DRV_CH : 유지력 없음 -> 바퀴가 굴러 X 자 조향)
+	rmt->stop_cmd = rmt->self_parking_cmd;		// 정지 시퀀스 (브레이크 역토크 감속 -> 위치 고정 -> 셀프 파킹)
 
-	// SA : (1) D, (2) N, (3) R  (P 이면 기어 = P, 셀프 파킹이면 N)
-	if(rmt->parking_cmd == 1)
+	// SA : (1) D, (2) N, (3) R  (P · 셀프 파킹이면 기어 = P)
+	if((rmt->parking_cmd == 1) || (rmt->self_parking_cmd == 1))
 	{
 		rmt->gear_cmd = 0;		// P
-	}
-	else if(rmt->self_parking_cmd == 1)
-	{
-		rmt->gear_cmd = 2;		// N
 	}
 	else
 	{
