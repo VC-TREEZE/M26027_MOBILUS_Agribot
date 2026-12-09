@@ -209,7 +209,7 @@ sequenceDiagram
 |---|---|---|
 | 좌 스틱 종 | 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±20 불감대, 밖 800 폭 = 100 %) | `acc_pct_cmd`, `brk_pct_cmd` |
 | 우 스틱 종 | 최대 속도 : 아래 끝 0 % ~ 위 끝 100 % → 1 ~ 10 m/s (`RMT_CRSF_MAX_SPD_MIN/MAX_MPS`) | `max_spd_pct_cmd`, `max_spd_mps_cmd` |
-| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (왼쪽 +, 불감대 없음) | `steer_pct_cmd` |
+| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (왼쪽 +, 불감대 없음). 제로턴은 방향만 (±10 % 불감대) | `steer_pct_cmd`, `zero_turn_dir_cmd` (+1 왼쪽, −1 오른쪽) |
 | SF (2단) | (1) EMS OFF, (2) EMS ON | `ems_cmd` |
 | SE | (1) 제어권 OFF, (2) 제어권 ON · 속도 제어, (3) 제어권 ON · 토크 제어 | `ctrl_cmd`, `drv_md_cmd` (+ `remote_key_ctrl_mode_cmd`) |
 | SA | (1) D, (2) N, (3) R | `gear_cmd` (0:P, 1:R, 2:N, 3:D) |
@@ -228,11 +228,24 @@ sequenceDiagram
 
 | 항목 | 값 |
 |---|---|
-| 최대 · 최소 조향각 | ±90° (`STEER_ANGLE_MAX_DEG`), 차속 감응 최대각 없음 |
+| 최대 · 최소 조향각 | 기구 ±90° (`STEER_ANGLE_MAX_DEG`, 명령 각 제한), 차속 감응 최대각 없음 |
+| 전륜 · 후륜 · 역위상 | 바퀴(안쪽) 최대 30° (`STEER_ACKERMANN_MAX_DEG`, 설계 문서 4.2 κ_max 기준) |
+| 크랩 | 최대 ±90° (`STEER_CRAB_MAX_DEG`), R 에서 뒤집음 |
 | 제로턴 | FL −45°, FR +45°, RL +45°, RR −45° (`STEER_ZERO_TURN_DEG`, 임시) |
 | 셀프 파킹 (X) | FL +45°, FR −45°, RL −45°, RR +45° (`STEER_SELF_PARKING_DEG`, 임시) |
 | 목표 / 명령 | `Calc_Steer_Target_Deg` → `whl_deg_target[]`, `Calc_Steer_Cmd` (전륜 · 후륜 `_Ackermann_2WS`, 역위상 `_Ackermann_4WS`) → `whl_deg_cmd[]` · `whl_dps_cmd[]` · `whl_acc/dec_dps2_cmd[]` |
 | 지금 | 바이패스 `_cmd = _target` (각속도 · 각가감속도 0 = 기본값). 나중에 전송 주기마다 실시간 아커만 · 좌우 속도 동기 |
+
+**리모컨 제어 규칙 (ctrl_mode 작성 예정)**
+
+| 상황 | 처리 |
+|---|---|
+| SB (1) P, 주행 중 | 1 정상정지 → 2 위치 제동 (P) |
+| SB (3) 셀프 파킹, 주행 중 | 1 정상정지 → 2 위치 제동 → 3 셀프 파킹 (X자) |
+| SE 속도 ↔ 토크 전환 | 가속 0 → 정상 채널 4축 모드 전환 완료 → 설정 모드 · 가속 값 |
+| 제로턴 | 차량 기어 D 일 때만. 우 스틱 횡 = 방향, 좌 스틱 가속 = 바퀴별 속도, 멈출 때 = 브레이크 |
+| 제로턴 바퀴 기어 (`Calc_Zero_Turn_Gear`) | 우회전 FL D · FR R · RL D · RR R, 좌회전 FL R · FR D · RL R · RR D |
+| 제로턴 방향 바꿈 | 4축 모두 정지 + 기어 변경 완료 후 진행 |
 
 ```
 CRSF_PAR_DATA → proc_comm.rmt (*_st, *_cmd)          ← 여기까지 동작
