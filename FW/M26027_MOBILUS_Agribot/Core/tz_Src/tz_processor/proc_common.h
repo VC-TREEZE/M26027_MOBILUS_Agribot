@@ -172,6 +172,41 @@ typedef struct tag_st_proc_rmt
 }st_proc_rmt, *pst_proc_rmt;
 
 
+// 명령 제어 수신 값 (proc_comm.cmd) : MOBILUS_CMD J1939 (CAN1, SA 0x81)
+//  파싱 PAR_MOBILUS_CMD_PROC.c 에서만 갱신, 다른 곳은 읽기만 (리모컨 proc_comm.rmt.*_cmd 와 같은 역할)
+//  메시지 끊김 (IS_RD_XXX = false) : SYS = 제어권 요청 0 · EMS 0 / BULK_DRV = 가속 0 · 기어 P / BULK_STR = 조향 0 (모드 유지) / PARAM = 기본 최대 속도
+typedef struct tag_st_proc_cmd
+{
+	uint8_t ready_st;						// 1: MOBILUS_CMD 수신 중 (MOBILUS_CMD_PARSING_DATA.IS_READY)
+
+	// VCU_SYS_CMD (0x0CFF0081)
+	uint8_t ctrl_req_cmd;					// 1: 제어권 요청 (Request_Cmd_Ctrl_Md = 1 Request) -> sys_control
+	uint8_t ems_cmd;						// 1: EMS (Emergency = 1 EMS · 2 Error · 3 N/A) -> sys_control emergency_stop_cmd bit2
+	uint8_t ctrl_md_cmd;					// 0: Bulk, 1: Individual (2 Error · 3 N/A = Bulk) -> sys_control vcu_ctrl_mode
+
+	// VCU_BULK_DRV_CMD (0x0CFF0581)
+	uint8_t drv_md_cmd;						// 0: 속도, 1: 토크 (vcu_drive_mode 와 같은 번호, 2 · 3 = 속도 + 가속 0)
+	uint8_t gear_cmd;						// 0:P, 1:R, 2:N, 3:D (셀프 파킹이면 P)
+	float acc_pct_cmd;						// 가속 0 ~ 100.0 % (DrvMot_Throttle, 토크 모드)
+	float brk_pct_cmd;						// 브레이크 0 ~ 100.0 % (DrvMot_Brake, 역토크)
+	float spd_mps_cmd;						// 목표 속도 m/s (DrvMot_Speed, 속도 모드, max_spd_mps_cmd 이하)
+
+	// VCU_BULK_STR_CMD (0x0CFF0681)
+	uint8_t steer_md_cmd;					// 0:Front, 1:Rear, 2:Crab, 3:Opposite(4WS), 4:ZeroTurn, 5:Parking(X) (14 · 15 = 이전 값 유지)
+	uint8_t str_angvel_en_cmd;				// 0: 조향 기본 각속도 제한, 1: 제한 해제 (STR_SYNC_WHL_MAX_DPS)
+	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (오른쪽 + = 차량 조향각 부호, MOBILUS_CMD_STEER_DIR)
+	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 오른쪽, -1 왼쪽, 0 없음 (±MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT 불감대)
+
+	// VCU_BULK_PARAM_CMD (0x18FF0781)
+	float max_spd_mps_cmd;					// 최대 속도 m/s (DrvMot_Speed_Limit, N/A · 끊김 = MOBILUS_CMD_DEF_MAX_SPD_MPS)
+
+	// 기어 · 조향 모드에서 정함 (리모컨 SB 와 같은 처리)
+	uint8_t parking_cmd;					// 1: P 위치 고정 (기어 P)
+	uint8_t stop_cmd;						// 1: 정지 시퀀스 브레이크 감속 -> 위치 고정 (셀프 파킹과 함께)
+	uint8_t self_parking_cmd;				// 1: 셀프 파킹 (조향 모드 5)
+}st_proc_cmd, *pst_proc_cmd;
+
+
 // 조향 각 계산 (proc_comm.steer)
 //  _target : 조향 모드 · 입력으로 정한 목표 각 (최종 각) -> ctrl_mode (Calc_Steer_Target_Deg) 에서만 갱신
 //  _cmd    : 전송 주기마다 조향 API(Ctrl_Steer_STR_CH / Ctrl_Set_Limit_STR_CH) 로 보내는 값 -> STR_SYNC 에서만 갱신
@@ -264,6 +299,9 @@ typedef struct tag_st_proc_common_set
 
 	// 리모컨 수신 값 (파싱 PAR_RMT_CRSF_PROC.c 에서 갱신)
 	st_proc_rmt rmt;
+
+	// 명령 제어 수신 값 (파싱 PAR_MOBILUS_CMD_PROC.c 에서 갱신)
+	st_proc_cmd cmd;
 
 	// 조향 각 목표 · 명령 (Active ctrl_mode 에서 갱신)
 	st_proc_steer steer;

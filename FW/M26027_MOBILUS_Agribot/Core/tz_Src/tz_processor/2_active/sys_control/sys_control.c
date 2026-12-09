@@ -128,12 +128,12 @@ void Check_Ignition(void)               //Switch Type : Tact
 // EMS : 눌린 곳별 비트 (VCU 와 같은 배치) -> proc_comm.emergency_stop_cmd != 0 이면 EMS
 //  bit0 : 차량 EMS 버튼 (DIO_SP_6, 눌러야 1)
 //  bit1 : 리모컨 EMS (SF, proc_comm.rmt.ems_cmd)
-//  bit2 : 명령 제어 EMS (J1939 VCU_SYS_CMD Emergency : 0 Normal 외 값)
+//  bit2 : 명령 제어 EMS (proc_comm.cmd.ems_cmd, J1939 VCU_SYS_CMD Emergency : 0 Normal 외 값)
 void Check_Emergency_Stop(void)               //Switch Type : Tact
 {
     uint8_t btn = GPIO_ReadPin(EMERGENCY_SWITCH);
     uint8_t remote_ems = (proc_comm.rmt.ems_cmd != 0U) ? 1U : 0U;
-    uint8_t cmd_ctrl_ems = (MOBILUS_CMD_PARSING_DATA.VCU_SYS_CMD_0x0CFF0081.CMD.Emergency != 0U) ? 1U : 0U;
+    uint8_t cmd_ctrl_ems = (proc_comm.cmd.ems_cmd != 0U) ? 1U : 0U;
 
     proc_comm.emergency_stop_cmd = (cmd_ctrl_ems << 2);
     proc_comm.emergency_stop_cmd |= (remote_ems << 1);
@@ -160,12 +160,12 @@ void Check_Buzzer(void)
 
 
 
-// 제어 권한 (VCU 와 같은 순서) : 리모컨 SE 요청 > 명령 제어 J1939 요청 > 없음
+// 제어 권한 (VCU 와 같은 순서) : 리모컨 SE 요청 > 명령 제어 J1939 요청 (proc_comm.cmd.ctrl_req_cmd) > 없음
 //  권한이 바뀌어 None 이 되면 stop_cmd = 1 (정지 시퀀스), 권한을 얻으면 stop_cmd = 0
 //  M26016 VCU 의 조향 잠금(steer_locking_*_cmd, DO00~03)은 M26027 에 없음 (J1939 설계 : Locking 삭제)
 void Check_Prioritize_Control_Mode(void)
 {
-    const st_VCU_SYS_CMD_0x0CFF0081 *sys_cmd = &MOBILUS_CMD_PARSING_DATA.VCU_SYS_CMD_0x0CFF0081.CMD;
+    pst_proc_cmd cmd = &proc_comm.cmd;
 
     if(proc_comm.remote_key_ctrl_mode_cmd == 1)
     {
@@ -175,7 +175,7 @@ void Check_Prioritize_Control_Mode(void)
             proc_comm.stop_cmd = 0;
         }
     }
-    else if(sys_cmd->Request_Cmd_Ctrl_Md == 1)
+    else if(cmd->ctrl_req_cmd == 1)
     {
         if(proc_comm.vcu_ctrl_priority != 2)
         {
@@ -206,8 +206,8 @@ void Check_Prioritize_Control_Mode(void)
             break;
         case 2:     //CmdCtrl
 			{
-	            // 0:Bulk, 1:Individual (2 Error / 3 Not_Available 은 Bulk)
-	            proc_comm.vcu_ctrl_mode = (sys_cmd->Control_Mode == 1) ? 1 : 0;
+	            // 0:Bulk, 1:Individual (2 Error / 3 Not_Available 은 Bulk, 파싱에서 정리)
+	            proc_comm.vcu_ctrl_mode = cmd->ctrl_md_cmd;
 			}
             break;
         default:

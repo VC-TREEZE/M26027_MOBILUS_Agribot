@@ -430,11 +430,13 @@ static void Proc_Ctrl_Mode(void)
 	if((Proc_Emergency_Ctrl_Mode() == true) || (Proc_Stop_Ctrl_Mode() == true))
 	{
 		Reset_Remote_Ctrl_Mode();
+		Reset_Command_Ctrl_Mode_Bulk();
 		return;
 	}
 
 	//0:None, 1:Remote, 2:CmdCtrl
 	if(proc_comm.vcu_ctrl_priority != 1)	{Reset_Remote_Ctrl_Mode();}
+	if((proc_comm.vcu_ctrl_priority != 2) || (proc_comm.vcu_ctrl_mode != 0U))	{Reset_Command_Ctrl_Mode_Bulk();}
 
 	switch(proc_comm.vcu_ctrl_priority)
 	{
@@ -451,7 +453,8 @@ static void Proc_Ctrl_Mode(void)
 			break;
 		case 2:
 			{
-				//Command Control
+				//Command Control : 0 Bulk, 1 Individual (Individual 은 아직 처리 안 함 -> 구동 명령 없음 = 구동 감시가 브레이크 · 위치 고정)
+				if(proc_comm.vcu_ctrl_mode == 0U)	{Proc_Command_Ctrl_Mode_Bulk();}
 			}
 			break;
 	}
