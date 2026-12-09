@@ -109,6 +109,7 @@ void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, ps
 	// 크랩 동위상 : R 에서는 진행 방향 기준으로 뒤집음 (VCU 와 같음)
 	if((steer_mode == STEER_MD_CRAB) && (gear == 1))	{deg = -deg;}
 
+	steer->pct_target = steer_pct;
 	steer->deg_target = deg;
 	Calc_Wheel_Deg_STR_SYNC(steer_mode, deg, steer->whl_deg_target);
 }

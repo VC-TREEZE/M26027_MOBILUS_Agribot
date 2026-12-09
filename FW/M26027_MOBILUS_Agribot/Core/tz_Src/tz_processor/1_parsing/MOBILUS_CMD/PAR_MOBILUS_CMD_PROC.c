@@ -114,10 +114,10 @@ static void Proc_Bulk_Param_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 
 	if((MOBILUS_CMD_PARSING_DATA.IS_RD_VCU_BULK_PARAM_CMD_0x18FF0781 != true) || (raw >= MOBILUS_CMD_RAW_INVALID))
 	{
-		cmd->max_spd_mps_cmd = MOBILUS_CMD_DEF_MAX_SPD_MPS;
+		cmd->max_spd_mps_cmd = MOBILUS_CMD_MAX_SPD_MPS;
 		return;
 	}
-	cmd->max_spd_mps_cmd = Raw_To_Val_MOBILUS_CMD(raw, 0.001f, MOBILUS_CMD_DEF_MAX_SPD_MPS);
+	cmd->max_spd_mps_cmd = Raw_To_Val_MOBILUS_CMD(raw, 0.001f, MOBILUS_CMD_MAX_SPD_MPS);
 }
 
 // 기어 · 조향 모드 -> P · 정지 · 셀프 파킹 (리모컨 SB 와 같은 처리)
@@ -144,7 +144,7 @@ static void Reset_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 	cmd->str_angvel_en_cmd = 0;
 	cmd->steer_pct_cmd = 0.0f;
 	cmd->zero_turn_dir_cmd = 0;
-	cmd->max_spd_mps_cmd = MOBILUS_CMD_DEF_MAX_SPD_MPS;
+	cmd->max_spd_mps_cmd = MOBILUS_CMD_MAX_SPD_MPS;
 	cmd->parking_cmd = 1;
 	cmd->stop_cmd = 0;
 	cmd->self_parking_cmd = 0;

@@ -74,6 +74,15 @@ void Notify_VCU_BULK_DRV_ST_0x0CFF3580(void)
 // 0x0CFF3680 (20ms)
 void Notify_VCU_BULK_STR_ST_0x0CFF3680(void)
 {
+	pst_VCU_BULK_STR_ST_0x0CFF3680 str_st = &MOBILUS_MON_SEND.VCU_BULK_STR_ST_0x0CFF3680.CMD;
+	uint8_t is_bulk = ((proc_comm.vcu_ctrl_priority == 2U) && (proc_comm.vcu_ctrl_mode == 0U)) ? 1U : 0U;
+
+	// 조향 부호 : 오른쪽 + (차량 조향각, MOBILUS_CMD Steering_Cmd 와 같음)
+	str_st->StrCtrl_Mode = proc_comm.vcu_steer_mode;
+	str_st->Str_AngVel_En = ((is_bulk == 1U) && (proc_comm.cmd.str_angvel_en_cmd == 1U)) ? 1U : 0U;		// 제한 해제는 명령 제어 Bulk 에서만
+	str_st->Steering_Applied = Raw_U16_MOBILUS_MON(proc_comm.steer.pct_target, 0.01f, -320.0f);
+	str_st->Steer_Deg = Raw_U16_MOBILUS_MON(proc_comm.steer.deg_cmd, 0.01f, -320.0f);
+
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BULK_STR_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BULK_STR_ST_0x0CFF3680.b8);
 }
 // 0x18FF3180 (100ms)
@@ -126,6 +135,14 @@ void Notify_VCU_DRV_MOT_ST4_0x18FF3D80(void)
 // 0x18FF4080 (50ms)
 void Notify_VCU_STEER_MOT_ST_0x18FF4080(void)
 {
+	pst_VCU_STEER_MOT_ST_0x18FF4080 mot_st = &MOBILUS_MON_SEND.VCU_STEER_MOT_ST_0x18FF4080.CMD;
+
+	// 바퀴 각 피드백 deg (오른쪽 +)
+	mot_st->StrMot1_Deg = Raw_U16_MOBILUS_MON(proc_comm.str_motor[PROC_CH_FL].angle_deg_st, 0.01f, -320.0f);
+	mot_st->StrMot2_Deg = Raw_U16_MOBILUS_MON(proc_comm.str_motor[PROC_CH_FR].angle_deg_st, 0.01f, -320.0f);
+	mot_st->StrMot3_Deg = Raw_U16_MOBILUS_MON(proc_comm.str_motor[PROC_CH_RL].angle_deg_st, 0.01f, -320.0f);
+	mot_st->StrMot4_Deg = Raw_U16_MOBILUS_MON(proc_comm.str_motor[PROC_CH_RR].angle_deg_st, 0.01f, -320.0f);
+
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_STEER_MOT_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_STEER_MOT_ST_0x18FF4080.b8);
 }
 // 0x18FF4180 (100ms)

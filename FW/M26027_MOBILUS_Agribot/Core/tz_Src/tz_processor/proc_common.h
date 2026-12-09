@@ -189,7 +189,7 @@ typedef struct tag_st_proc_cmd
 	uint8_t gear_cmd;						// 0:P, 1:R, 2:N, 3:D (셀프 파킹이면 P)
 	float acc_pct_cmd;						// 가속 0 ~ 100.0 % (DrvMot_Throttle, 토크 모드)
 	float brk_pct_cmd;						// 브레이크 0 ~ 100.0 % (DrvMot_Brake, 역토크)
-	float spd_mps_cmd;						// 목표 속도 m/s (DrvMot_Speed, 속도 모드, max_spd_mps_cmd 이하)
+	float spd_mps_cmd;						// 목표 속도 m/s (DrvMot_Speed 값 입력, 속도 모드, max_spd_mps_cmd 이하)
 
 	// VCU_BULK_STR_CMD (0x0CFF0681)
 	uint8_t steer_md_cmd;					// 0:Front, 1:Rear, 2:Crab, 3:Opposite(4WS), 4:ZeroTurn, 5:Parking(X) (14 · 15 = 이전 값 유지)
@@ -198,7 +198,7 @@ typedef struct tag_st_proc_cmd
 	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 오른쪽, -1 왼쪽, 0 없음 (±MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT 불감대)
 
 	// VCU_BULK_PARAM_CMD (0x18FF0781)
-	float max_spd_mps_cmd;					// 최대 속도 m/s (DrvMot_Speed_Limit, N/A · 끊김 = MOBILUS_CMD_DEF_MAX_SPD_MPS)
+	float max_spd_mps_cmd;					// 최대 속도 m/s (DrvMot_Speed_Limit 값 입력, VCU 고정 상한 MOBILUS_CMD_MAX_SPD_MPS 10, N/A · 끊김 = 10)
 
 	// 기어 · 조향 모드에서 정함 (리모컨 SB 와 같은 처리)
 	uint8_t parking_cmd;					// 1: P 위치 고정 (기어 P)
@@ -215,6 +215,7 @@ typedef struct tag_st_proc_cmd
 //  각도 부호 : 직진 = 0, 오른쪽 = + (deg)
 typedef struct tag_st_proc_steer
 {
+	float pct_target;						// 조향 입력 % (-100 ~ +100, 오른쪽 +, 리모컨 · 명령 제어 적용 값 -> MON Steering_Applied)
 	float deg_target;						// 차량 대표 조향각 목표 deg (전륜 · 후륜 · 역위상 ±Get_Max_Deg_STR_SYNC, 크랩 ±STEER_CRAB_MAX_DEG, 크랩 R 반전 포함)
 	float whl_deg_target[PROC_CH_CNT];		// 바퀴별 목표 각 deg (조향 모드 · 아커만 반영)
 	float deg_cmd;							// 차량 대표 조향각 명령 deg (프로파일 현재 위치)
