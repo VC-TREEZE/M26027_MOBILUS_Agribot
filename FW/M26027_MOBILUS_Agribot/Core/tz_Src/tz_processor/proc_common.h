@@ -229,7 +229,7 @@ typedef struct tag_st_proc_common_set
 
 	uint8_t soft_stop_cmd;					// 0 or 1
 	uint8_t stop_cmd;						// 0 or 1
-	uint8_t emergency_stop_cmd;				// 0 or 1
+	uint8_t emergency_stop_cmd;				// EMS 눌린 곳 비트 (0 = 정상) : bit1 리모컨 SF, bit2 명령 제어 J1939 Emergency (bit0 차량 스위치 미사용) -> sys_control.c
 	uint8_t ignition_cmd;					// 0 or 1
 	uint8_t bat_ign_cmd;					// 0 or 1
 	uint16_t sys_err_code;					// 0 or 1

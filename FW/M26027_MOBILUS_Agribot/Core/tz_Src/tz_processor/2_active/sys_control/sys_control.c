@@ -42,109 +42,126 @@ void SystemClock_Config(void);
 //    }
 //}
 //
-//double ign_str_time_tick = 0;
-//void Check_Ignition(void)               //Switch Type : Tact
-//{
-//    proc_comm.ignition_cmd = 1;
-//    proc_comm.bat_ign_cmd = 1;
+double ign_str_time_tick = 0;
+void Check_Ignition(void)               //Switch Type : Tact
+{
+    proc_comm.ignition_cmd = 1;
+    proc_comm.bat_ign_cmd = 1;
+
+    // uint8_t main_ign = GPIO_ReadPin(IGNITION_SWITCH);
+    // double diff_tm = 0;
+    // if(main_ign == GPIO_PIN_SET)
+    // {
+    //     if(proc_comm.ignition_cmd != 1)
+    //     {
+    //         GPIO_WritePin(IGNITION_OUTPUT, IO_OUTPUT_HIGH);
+    //         proc_comm.ignition_cmd = 1;
+    //         proc_comm.bat_ign_cmd = 0;
+    //         Enter_StopMode_tick = 0;
+    //         ign_str_time_tick = HAL_GetTick();
+    //     }
+
+    //     if(proc_comm.bat_ign_cmd == 0)
+    //     {
+    //         diff_tm = CAL_DIFF_TIMER_TICK(ign_str_time_tick, HAL_GetTick());
+    //         if(diff_tm > 500)
+    //         {
+    //             ign_str_time_tick = HAL_GetTick();
+    //             proc_comm.bat_ign_cmd = 1;
+    //         }
+    //     }
+    //     else
+    //     {
+    //         diff_tm = CAL_DIFF_TIMER_TICK(ign_str_time_tick, HAL_GetTick());
+    //         if(diff_tm > 15000)
+    //         {
+    //             GPIO_WritePin(DRV_MOT_IGN_OUTPUT, IO_OUTPUT_HIGH);
+    //         }
+    //     }
+
+    // }
+    // else
+    // {
+    //     // uint8_t epb_fl_st = W7_EPB_FRONT_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_L;
+    //     // uint8_t epb_fr_st = W7_EPB_FRONT_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_R;
+    //     uint8_t epb_rl_st = W7_EPB_REAR_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_L;
+    //     uint8_t epb_rr_st = W7_EPB_REAR_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_R;
+
+    //     proc_comm.vcu_ctrl_priority = 0;
+    //     proc_comm.vcu_ctrl_mode = 0;
+    //     proc_comm.bat_ign_cmd = 0;
+
+    // 	if(W7_EPB_REAR_RCV_DATA.IS_RD_EPB_STATUS_0x376 != true)
+    // 	{
+    // 		epb_rl_st = 1;
+    // 		epb_rr_st = 1;
+    // 	}
+
+    //     if(proc_comm.is_drv_mt_fl_busy_state == true
+    //         || proc_comm.is_drv_mt_fr_busy_state == true
+    //         || proc_comm.is_drv_mt_rl_busy_state == true
+    //         || proc_comm.is_drv_mt_rr_busy_state == true)
+    //     {
+    //         proc_comm.vcu_brake_press_target = proc_comm.vcu_brake_press_target > 10 ? proc_comm.vcu_brake_press_target : 10;  // 10%
+    //     }
+    //     else if(epb_rl_st != 1 || epb_rr_st != 1)
+    //     {
+    //         proc_comm.vcu_gear_mode = 0;
+    //     }
+    //     else if(proc_comm.ignition_cmd != 0)
+    //     {
+    //         proc_comm.ignition_cmd = 0;
+
+    //         // proc_comm.steer_locking_fl_cmd = 1;
+    //         // proc_comm.steer_locking_fr_cmd = 1;
+    //         // proc_comm.steer_locking_rl_cmd = 1;
+    //         // proc_comm.steer_locking_rr_cmd = 1;
+    //     }
+    //     else
+    //     {
+    //         //절전 모드 진입
+	// 		Enter_StopMode();
+    //     }
+    // }
+}
 //
-//    // uint8_t main_ign = GPIO_ReadPin(IGNITION_SWITCH);
-//    // double diff_tm = 0;
-//    // if(main_ign == GPIO_PIN_SET)
-//    // {
-//    //     if(proc_comm.ignition_cmd != 1)
-//    //     {
-//    //         GPIO_WritePin(IGNITION_OUTPUT, IO_OUTPUT_HIGH);
-//    //         proc_comm.ignition_cmd = 1;
-//    //         proc_comm.bat_ign_cmd = 0;
-//    //         Enter_StopMode_tick = 0;
-//    //         ign_str_time_tick = HAL_GetTick();
-//    //     }
-//
-//    //     if(proc_comm.bat_ign_cmd == 0)
-//    //     {
-//    //         diff_tm = CAL_DIFF_TIMER_TICK(ign_str_time_tick, HAL_GetTick());
-//    //         if(diff_tm > 500)
-//    //         {
-//    //             ign_str_time_tick = HAL_GetTick();
-//    //             proc_comm.bat_ign_cmd = 1;
-//    //         }
-//    //     }
-//    //     else
-//    //     {
-//    //         diff_tm = CAL_DIFF_TIMER_TICK(ign_str_time_tick, HAL_GetTick());
-//    //         if(diff_tm > 15000)
-//    //         {
-//    //             GPIO_WritePin(DRV_MOT_IGN_OUTPUT, IO_OUTPUT_HIGH);
-//    //         }
-//    //     }
-//
-//    // }
-//    // else
-//    // {
-//    //     // uint8_t epb_fl_st = W7_EPB_FRONT_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_L;
-//    //     // uint8_t epb_fr_st = W7_EPB_FRONT_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_R;
-//    //     uint8_t epb_rl_st = W7_EPB_REAR_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_L;
-//    //     uint8_t epb_rr_st = W7_EPB_REAR_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_R;
-//
-//    //     proc_comm.vcu_ctrl_priority = 0;
-//    //     proc_comm.vcu_ctrl_mode = 0;
-//    //     proc_comm.bat_ign_cmd = 0;
-//
-//    // 	if(W7_EPB_REAR_RCV_DATA.IS_RD_EPB_STATUS_0x376 != true)
-//    // 	{
-//    // 		epb_rl_st = 1;
-//    // 		epb_rr_st = 1;
-//    // 	}
-//
-//    //     if(proc_comm.is_drv_mt_fl_busy_state == true
-//    //         || proc_comm.is_drv_mt_fr_busy_state == true
-//    //         || proc_comm.is_drv_mt_rl_busy_state == true
-//    //         || proc_comm.is_drv_mt_rr_busy_state == true)
-//    //     {
-//    //         proc_comm.vcu_brake_press_target = proc_comm.vcu_brake_press_target > 10 ? proc_comm.vcu_brake_press_target : 10;  // 10%
-//    //     }
-//    //     else if(epb_rl_st != 1 || epb_rr_st != 1)
-//    //     {
-//    //         proc_comm.vcu_gear_mode = 0;
-//    //     }
-//    //     else if(proc_comm.ignition_cmd != 0)
-//    //     {
-//    //         proc_comm.ignition_cmd = 0;
-//
-//    //         // proc_comm.steer_locking_fl_cmd = 1;
-//    //         // proc_comm.steer_locking_fr_cmd = 1;
-//    //         // proc_comm.steer_locking_rl_cmd = 1;
-//    //         // proc_comm.steer_locking_rr_cmd = 1;
-//    //     }
-//    //     else
-//    //     {
-//    //         //절전 모드 진입
-//	// 		Enter_StopMode();
-//    //     }
-//    // }
-//}
-//
-//void Check_Emergency_Stop(void)               //Switch Type : Tact
-//{
-//    //uint8_t btn = GPIO_ReadPin(EMERGENCY_SWITCH);
-//    uint8_t remote_ems = proc_comm.remote_key_ems_cmd;
-//    uint8_t cmd_ctrl_ems = CMD_CTRL_RCV_PARSING.VCU_CTRL_MD_CMD_0x100.CMD.Emergency;
-//
-//    proc_comm.emergency_stop_cmd = (cmd_ctrl_ems << 2);
-//    proc_comm.emergency_stop_cmd |= (remote_ems << 1);
-//    //proc_comm.emergency_stop_cmd |= (btn == GPIO_PIN_SET ? 0 : 1);
-//}
+// EMS : 눌린 곳별 비트 (VCU 와 같은 배치) -> proc_comm.emergency_stop_cmd != 0 이면 EMS
+//  bit0 : 차량 EMS 스위치 (하드웨어 미사용, VCU 와 같이 주석)
+//  bit1 : 리모컨 EMS (SF, proc_comm.rmt.ems_cmd)
+//  bit2 : 명령 제어 EMS (J1939 VCU_SYS_CMD Emergency : 0 Normal 외 값)
+void Check_Emergency_Stop(void)               //Switch Type : Tact
+{
+    //uint8_t btn = GPIO_ReadPin(EMERGENCY_SWITCH);
+    uint8_t remote_ems = (proc_comm.rmt.ems_cmd != 0U) ? 1U : 0U;
+    uint8_t cmd_ctrl_ems = (MOBILUS_CMD_PARSING_DATA.VCU_SYS_CMD_0x0CFF0081.CMD.Emergency != 0U) ? 1U : 0U;
+
+    proc_comm.emergency_stop_cmd = (cmd_ctrl_ems << 2);
+    proc_comm.emergency_stop_cmd |= (remote_ems << 1);
+    //proc_comm.emergency_stop_cmd |= (btn == GPIO_PIN_SET ? 0 : 1);
+}
 
 
 
+// 제어 권한 (VCU 와 같은 순서) : 리모컨 SE 요청 > 명령 제어 J1939 요청 > 없음
+//  권한이 바뀌어 None 이 되면 stop_cmd = 1 (정지 시퀀스), 권한을 얻으면 stop_cmd = 0
+//  M26016 VCU 의 조향 잠금(steer_locking_*_cmd, DO00~03)은 M26027 에 없음 (J1939 설계 : Locking 삭제)
 void Check_Prioritize_Control_Mode(void)
 {
+    const st_VCU_SYS_CMD_0x0CFF0081 *sys_cmd = &MOBILUS_CMD_PARSING_DATA.VCU_SYS_CMD_0x0CFF0081.CMD;
+
     if(proc_comm.remote_key_ctrl_mode_cmd == 1)
     {
         if(proc_comm.vcu_ctrl_priority != 1)
         {
             proc_comm.vcu_ctrl_priority = 1;      //Remote
+            proc_comm.stop_cmd = 0;
+        }
+    }
+    else if(sys_cmd->Request_Cmd_Ctrl_Md == 1)
+    {
+        if(proc_comm.vcu_ctrl_priority != 2)
+        {
+            proc_comm.vcu_ctrl_priority = 2;      //CmdCtrl
             proc_comm.stop_cmd = 0;
         }
     }
@@ -167,12 +184,12 @@ void Check_Prioritize_Control_Mode(void)
         case 1:     //Remote
 			{
 	            proc_comm.vcu_ctrl_mode = 0;
-
 			}
             break;
         case 2:     //CmdCtrl
 			{
-
+	            // 0:Bulk, 1:Individual (2 Error / 3 Not_Available 은 Bulk)
+	            proc_comm.vcu_ctrl_mode = (sys_cmd->Control_Mode == 1) ? 1 : 0;
 			}
             break;
         default:
@@ -185,12 +202,7 @@ void Check_Prioritize_Control_Mode(void)
 
 void Processor_Sys_Control(void)
 {
-    //Check_Ignition();
-    //Check_Emergency_Stop();
+    Check_Ignition();
+    Check_Emergency_Stop();
     Check_Prioritize_Control_Mode();
-
-
 }
-
-
-
