@@ -203,22 +203,36 @@ sequenceDiagram
 
 스위치 위치 : (1) 바깥으로 민 위치(기본, 채널 −100 %) / (2) 가운데 / (3) 당긴 위치(+100 %). 2단 스위치는 (1) / (2)=당긴 위치.
 
+스틱 : 좌 스틱 종 · 횡, 우 스틱 횡 = 중립 복귀, 우 스틱 종 = 위치 유지. 부호(EdgeTX 기본) 위 = +, 오른쪽 = + → 조향은 뒤집어 왼쪽 = + (차량 조향각 부호).
+
 | 입력 | 기능 | `proc_comm.rmt` |
 |---|---|---|
-| 좌 스틱 종 | 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % | `acc_pct_cmd`, `brk_pct_cmd` |
+| 좌 스틱 종 | 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±20 불감대, 밖 800 폭 = 100 %) | `acc_pct_cmd`, `brk_pct_cmd` |
 | 우 스틱 종 | 최대 속도 : 아래 끝 0 % ~ 위 끝 100 % → 1 ~ 10 m/s (`RMT_CRSF_MAX_SPD_MIN/MAX_MPS`) | `max_spd_pct_cmd`, `max_spd_mps_cmd` |
-| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (오른쪽 +) | `steer_pct_cmd` |
+| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (왼쪽 +, 불감대 없음) | `steer_pct_cmd` |
 | SF (2단) | (1) EMS OFF, (2) EMS ON | `ems_cmd` |
 | SE | (1) 제어권 OFF, (2) 제어권 ON · 속도 제어, (3) 제어권 ON · 토크 제어 | `ctrl_cmd`, `drv_md_cmd` (+ `remote_key_ctrl_mode_cmd`) |
 | SA | (1) D, (2) N, (3) R | `gear_cmd` (0:P, 1:R, 2:N, 3:D) |
-| SB | (1) P + 셀프 파킹, (2) P, (3) P 해제 — P 이면 기어 = P (SA 무시) | `parking_cmd`, `self_parking_cmd`, `gear_cmd` |
+| SB | (1) P, (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정상정지 + 셀프 파킹 — P 이면 기어 = P, 셀프 파킹이면 N (SA 무시) | `parking_cmd`, `stop_cmd`, `self_parking_cmd`, `gear_cmd` |
 | SC | 2륜 조향 (1) 전륜, (2) 후륜, (3) 2륜 해제 → SD | `steer_md_cmd` |
 | SD | 4륜 조향 (1) 크랩(동위상), (2) 4WS(역위상), (3) 제로턴 | `steer_md_cmd` |
 | SG, SH | 미정 | — |
 
 - 조향 모드 번호 = `vcu_steer_mode` 와 같음 (0 Front, 1 Rear, 2 Crab, 3 Opposite, 4 ZeroTurn, 5 Parking(X)). 우선 : 셀프 파킹 > SC (1)/(2) > SD.
 - 무수신 : 제어권 OFF, 가속 · 브레이크 · 조향 0, P, 셀프 파킹 해제, 최대 속도 1 m/s.
-- 적용 조건(정지 중 기어 · 조향 모드 변경, 제어권 획득 시 가속 0 확인 등)은 Active `ctrl_mode` 에서 함 (작성 전).
+- 적용 조건(정지 중 기어 · 조향 모드 변경 등)은 Active `ctrl_mode` 에서 함 (작성 전).
+- SE 는 리모컨 설정 그대로 : 이미 (2)/(3) 인 채로 켜지거나 링크가 붙으면 바로 제어권 ON.
+- SE 속도 ↔ 토크 전환 (ctrl_mode 규칙) : 전환 중 가속 = 0 → 정상 채널 4축 모두 모드 전환 완료 → 설정 모드 · 가속 값 적용.
+
+**조향 각 (`ctrl_mode.c`, `proc_comm.steer`)**
+
+| 항목 | 값 |
+|---|---|
+| 최대 · 최소 조향각 | ±90° (`STEER_ANGLE_MAX_DEG`), 차속 감응 최대각 없음 |
+| 제로턴 | FL −45°, FR +45°, RL +45°, RR −45° (`STEER_ZERO_TURN_DEG`, 임시) |
+| 셀프 파킹 (X) | FL +45°, FR −45°, RL −45°, RR +45° (`STEER_SELF_PARKING_DEG`, 임시) |
+| 목표 / 명령 | `Calc_Steer_Target_Deg` → `whl_deg_target[]`, `Calc_Steer_Cmd` (전륜 · 후륜 `_Ackermann_2WS`, 역위상 `_Ackermann_4WS`) → `whl_deg_cmd[]` · `whl_dps_cmd[]` · `whl_acc/dec_dps2_cmd[]` |
+| 지금 | 바이패스 `_cmd = _target` (각속도 · 각가감속도 0 = 기본값). 나중에 전송 주기마다 실시간 아커만 · 좌우 속도 동기 |
 
 ```
 CRSF_PAR_DATA → proc_comm.rmt (*_st, *_cmd)          ← 여기까지 동작
