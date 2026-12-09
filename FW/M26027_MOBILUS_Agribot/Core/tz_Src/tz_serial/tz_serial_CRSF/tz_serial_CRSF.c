@@ -206,6 +206,34 @@ void CRSF_Received_data(uint8_t _dt)
 
 // ===================================== TX ===================================== //
 
+// [미사용] 표준 CRSF 타입 빅엔디안 변환 (표준 타입 case 와 함께 사용, tz_serial_CRSF.h 끝 주석 참고)
+//static uint8_t _crsf_put_u8(uint8_t *p, uint8_t v)
+//{
+//	p[0] = v;
+//	return 1;
+//}
+//static uint8_t _crsf_put_u16_be(uint8_t *p, uint16_t v)
+//{
+//	p[0] = (uint8_t)(v >> 8);
+//	p[1] = (uint8_t)(v);
+//	return 2;
+//}
+//static uint8_t _crsf_put_u24_be(uint8_t *p, uint32_t v)
+//{
+//	p[0] = (uint8_t)(v >> 16);
+//	p[1] = (uint8_t)(v >> 8);
+//	p[2] = (uint8_t)(v);
+//	return 3;
+//}
+//static uint8_t _crsf_put_u32_be(uint8_t *p, uint32_t v)
+//{
+//	p[0] = (uint8_t)(v >> 24);
+//	p[1] = (uint8_t)(v >> 16);
+//	p[2] = (uint8_t)(v >> 8);
+//	p[3] = (uint8_t)(v);
+//	return 4;
+//}
+
 // 송신 프레임 생성 : snd 의 TYPE 값을 pk 에 [ADDR][LEN][TYPE][PAYLOAD][CRC] 로 만든다.
 //  사용자 타입 0x7F AGRIBOT 만 지원 (바이트 배열 그대로 복사)
 //  반환 = 전송할 바이트 수 (pk->b8[0] 부터), 0 = 미지원 TYPE
@@ -214,6 +242,7 @@ uint8_t CRSF_Generate_Packet(uint8_t type, const st_CRSF_SND *snd, pun_CRSF_UART
 {
 	uint8_t *p;
 	uint8_t n = 0;
+//	uint8_t i;								// [미사용] 0x21 FLIGHT_MODE 문자열
 
 	if((snd == 0x00) || (pk == 0x00))	{return 0;}
 
@@ -221,6 +250,41 @@ uint8_t CRSF_Generate_Packet(uint8_t type, const st_CRSF_SND *snd, pun_CRSF_UART
 
 	switch(type)
 	{
+		// [미사용] 표준 CRSF 타입 (0x02 / 0x08 / 0x1E / 0x21) : 사용 시 주석 해제 (i 변수, 변환 함수, 헤더 구조체 함께)
+//		case CRSF_UART_TYPE_GPS:
+//			{
+//				n += _crsf_put_u32_be(&p[n], (uint32_t)snd->GPS.LATITUDE);
+//				n += _crsf_put_u32_be(&p[n], (uint32_t)snd->GPS.LONGITUDE);
+//				n += _crsf_put_u16_be(&p[n], snd->GPS.GROUNDSPEED);
+//				n += _crsf_put_u16_be(&p[n], snd->GPS.HEADING);
+//				n += _crsf_put_u16_be(&p[n], snd->GPS.ALTITUDE);
+//				n += _crsf_put_u8(&p[n], snd->GPS.SATELLITES);
+//			}
+//			break;
+//		case CRSF_UART_TYPE_BATTERY_SENSOR:
+//			{
+//				n += _crsf_put_u16_be(&p[n], snd->BATTERY.VOLTAGE);
+//				n += _crsf_put_u16_be(&p[n], snd->BATTERY.CURRENT);
+//				n += _crsf_put_u24_be(&p[n], snd->BATTERY.CAPACITY);
+//				n += _crsf_put_u8(&p[n], snd->BATTERY.REMAINING);
+//			}
+//			break;
+//		case CRSF_UART_TYPE_ATTITUDE:
+//			{
+//				n += _crsf_put_u16_be(&p[n], (uint16_t)snd->ATTITUDE.PITCH);
+//				n += _crsf_put_u16_be(&p[n], (uint16_t)snd->ATTITUDE.ROLL);
+//				n += _crsf_put_u16_be(&p[n], (uint16_t)snd->ATTITUDE.YAW);
+//			}
+//			break;
+//		case CRSF_UART_TYPE_FLIGHT_MODE:
+//			{
+//				for(i = 0; (i < (CRSF_SND_FLIGHT_MODE_TEXT_MAX - 1)) && (snd->FLIGHT_MODE.TEXT[i] != '\0'); i++)
+//				{
+//					p[n++] = (uint8_t)snd->FLIGHT_MODE.TEXT[i];
+//				}
+//				p[n++] = '\0';
+//			}
+//			break;
 		case CRSF_UART_TYPE_AGRIBOT:
 			{
 				memcpy(&p[n], &snd->AGRIBOT, sizeof(snd->AGRIBOT));
