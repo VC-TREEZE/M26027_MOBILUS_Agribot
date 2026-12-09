@@ -16,7 +16,8 @@
  *         -> (1) · (3) 기어 = P (SA 무시). 주행 중이면 ctrl_mode 가 브레이크 감속 -> 위치 고정 (-> 셀프 파킹)
  *    SC : 2륜 조향 (1) 전륜, (2) 후륜, (3) 2륜 해제 -> SD
  *    SD : 4륜 조향 (1) 크랩(동위상), (2) 4WS(역위상), (3) 제로턴
- *    SG, SH : 미정
+ *    SH (2단 복귀형) : 누름 = 부저 (rmt.buzzer_cmd, 출력은 sys_control Check_Buzzer : EMS 부저가 우선)
+ *    SG : 미정
  *   조향 모드 우선 : 셀프 파킹(SB (3)) > SC (1)/(2) > SD
  *  키 값의 적용 조건(정지 중 기어 · 조향 모드 변경, 제어권 획득 시 가속 0 확인 등)은 Active 단계(ctrl_mode)에서 한다.
  *  무수신 (rcv_state = false : RMT_CRSF_PARSING_TIMEOUT_MS 미수신, 또는 IS_READY = false : 시작 후 RC 프레임 미수신)
@@ -97,6 +98,7 @@ static void Reset_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 	rmt->brk_pct_cmd = 0.0f;
 	rmt->steer_pct_cmd = 0.0f;
 	rmt->zero_turn_dir_cmd = 0;
+	rmt->buzzer_cmd = 0;
 	rmt->max_spd_pct_cmd = 0.0f;
 	rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MIN_MPS;
 	rmt->ems_cmd = 0;
@@ -186,7 +188,10 @@ static void Proc_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 		}
 	}
 
-	// SG, SH : 미정
+	// SH (2단 복귀형) : (2) 누름 = 부저
+	rmt->buzzer_cmd = (rmt->sw_st[PROC_RMT_SW_H] == RMT_CRSF_SW2_POS2) ? 1 : 0;
+
+	// SG : 미정
 }
 
 

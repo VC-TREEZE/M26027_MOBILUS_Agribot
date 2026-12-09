@@ -231,7 +231,7 @@ void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double
 /*
  * EMS / 정지 시퀀스 (VCU 교통정리 sys_control 결과 처리, 제어 권한보다 먼저)
  *
- *  EMS (proc_comm.emergency_stop_cmd != 0 : 리모컨 SF · J1939 Emergency, 같은 과정)
+ *  EMS (proc_comm.emergency_stop_cmd != 0 : 차량 EMS 버튼 · 리모컨 SF · J1939 Emergency, 같은 과정)
  *   CTRL_EMS_STEP_IDLE       : EMS 들어오면 직전 조향 명령 저장 (Get_Cmd_STR_SYNC)
  *   CTRL_EMS_STEP_STOP_WAIT  : 구동 긴급정지 (Ctrl_Emg_Stop_DRV_CH, 0x11) -> 4륜 정지 확인 (IS_Stopped_DRV_CH, 준비된 채널만)
  *   CTRL_EMS_STEP_PARKING    : 셀프 파킹 (Ctrl_Steer_STR_SYNC(STEER_MD_SELF_PARKING), X자) + 긴급정지 유지

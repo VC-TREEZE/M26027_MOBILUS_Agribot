@@ -167,6 +167,7 @@ typedef struct tag_st_proc_rmt
 	uint8_t parking_cmd;					// 1:P 위치 고정 (SB (1))
 	uint8_t stop_cmd;						// 1:정지 시퀀스 브레이크 감속 -> 위치 고정 (SB (3), 셀프 파킹과 함께)
 	uint8_t self_parking_cmd;				// 1:셀프 파킹 모드 (SB (3))
+	uint8_t buzzer_cmd;						// 1:부저 (SH 누름, EMS 부저가 우선 : sys_control Check_Buzzer)
 	uint8_t steer_md_cmd;					// 0:Front, 1:Rear, 2:Crab, 3:Opposite(4WS), 4:ZeroTurn, 5:Parking(X) (vcu_steer_mode 와 같은 번호)
 }st_proc_rmt, *pst_proc_rmt;
 
@@ -229,7 +230,7 @@ typedef struct tag_st_proc_common_set
 
 	uint8_t soft_stop_cmd;					// 0 or 1
 	uint8_t stop_cmd;						// 0 or 1
-	uint8_t emergency_stop_cmd;				// EMS 눌린 곳 비트 (0 = 정상) : bit1 리모컨 SF, bit2 명령 제어 J1939 Emergency (bit0 차량 스위치 미사용) -> sys_control.c
+	uint8_t emergency_stop_cmd;				// EMS 눌린 곳 비트 (0 = 정상) : bit0 차량 EMS 버튼 DIO_SP_6, bit1 리모컨 SF, bit2 명령 제어 J1939 Emergency -> sys_control.c
 	uint8_t ignition_cmd;					// 0 or 1
 	uint8_t bat_ign_cmd;					// 0 or 1
 	uint16_t sys_err_code;					// 0 or 1

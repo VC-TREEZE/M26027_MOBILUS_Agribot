@@ -126,18 +126,36 @@ void Check_Ignition(void)               //Switch Type : Tact
 }
 //
 // EMS : 눌린 곳별 비트 (VCU 와 같은 배치) -> proc_comm.emergency_stop_cmd != 0 이면 EMS
-//  bit0 : 차량 EMS 스위치 (하드웨어 미사용, VCU 와 같이 주석)
+//  bit0 : 차량 EMS 버튼 (DIO_SP_6, 눌러야 1)
 //  bit1 : 리모컨 EMS (SF, proc_comm.rmt.ems_cmd)
 //  bit2 : 명령 제어 EMS (J1939 VCU_SYS_CMD Emergency : 0 Normal 외 값)
 void Check_Emergency_Stop(void)               //Switch Type : Tact
 {
-    //uint8_t btn = GPIO_ReadPin(EMERGENCY_SWITCH);
+    uint8_t btn = GPIO_ReadPin(EMERGENCY_SWITCH);
     uint8_t remote_ems = (proc_comm.rmt.ems_cmd != 0U) ? 1U : 0U;
     uint8_t cmd_ctrl_ems = (MOBILUS_CMD_PARSING_DATA.VCU_SYS_CMD_0x0CFF0081.CMD.Emergency != 0U) ? 1U : 0U;
 
     proc_comm.emergency_stop_cmd = (cmd_ctrl_ems << 2);
     proc_comm.emergency_stop_cmd |= (remote_ems << 1);
-    //proc_comm.emergency_stop_cmd |= (btn == GPIO_PIN_SET ? 0 : 1);
+    proc_comm.emergency_stop_cmd |= (btn == GPIO_PIN_SET ? 1 : 0);		// VCU 는 눌러야 0 (B 접점), M26027 은 눌러야 1
+}
+
+// 부저 (DO_RO_1) : EMS(차량 · 리모컨 · 명령 제어 중 하나라도) 이면 ON, 아니면 리모컨 SH 누름 동안 ON
+//  EMS 로 울리는 동안은 리모컨 SH 로 끄지 못함 (EMS 가 우선)
+void Check_Buzzer(void)
+{
+    if(proc_comm.emergency_stop_cmd != 0U)
+    {
+        GPIO_WritePin(BUZZER_OUTPUT, IO_OUTPUT_HIGH);
+    }
+    else if(proc_comm.rmt.buzzer_cmd != 0U)
+    {
+        GPIO_WritePin(BUZZER_OUTPUT, IO_OUTPUT_HIGH);
+    }
+    else
+    {
+        GPIO_WritePin(BUZZER_OUTPUT, IO_OUTPUT_LOW);
+    }
 }
 
 
@@ -204,5 +222,6 @@ void Processor_Sys_Control(void)
 {
     Check_Ignition();
     Check_Emergency_Stop();
+    Check_Buzzer();
     Check_Prioritize_Control_Mode();
 }

@@ -3,7 +3,8 @@
 
 #include "common_ot_util.h"
 
-#define EMERGENCY_SWITCH	    DI00
+#define EMERGENCY_SWITCH	    DIO_SP_6	// VCU EMS button (PC5) : pressed = 1 (GPIO_PIN_SET)
+#define BUZZER_OUTPUT		    DO_RO_1		// buzzer (PD8) : EMS ON or remote SH pressed
 #define IGNITION_SWITCH		    DI01
 
 #define STEER_LOCKING_FL	    DO00
