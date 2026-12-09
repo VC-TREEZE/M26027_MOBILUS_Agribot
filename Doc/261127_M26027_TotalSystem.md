@@ -307,7 +307,8 @@ Processor_Ctrl_Mode()     switch(priority) 각 case 비어 있음 (리모컨 · 
 | 그룹 | 필드 | 쓰는 곳 | 상태 |
 |---|---|---|---|
 | 차량 제어 | `vcu_ctrl_priority`, `vcu_ctrl_mode`, `stop_cmd` | `Processor_Sys_Control` | 동작 (입력이 없어 항상 None/stop=1) |
-| | `vcu_gear_mode`, `vcu_steer_mode`, `vcu_drive_mode`, `is_vehicle_driving` | — | **미사용** |
+| | `vcu_gear_mode`, `vcu_steer_mode`, `vcu_drive_mode`(0 RPM / 1 Torque) | `ctrl_remote` (리모컨 제어) | 동작 (261209) |
+| | `is_vehicle_driving` | — | **미사용** |
 | 리모컨 | `remote_key_*` | — | **미사용** (5.3) |
 | 오류 | `err_code`, `total_Err_Level` | `Processor_ERR_CODE` | 동작하나 오류 수집 함수가 모두 주석 처리 → 항상 0 |
 | 조향 | `str_motor[4]` (`*_cmd` 입력, `*_st` 피드백) | 상위 / 파싱 | 동작 ([조향 문서](261127_M26027_조향.md)) |

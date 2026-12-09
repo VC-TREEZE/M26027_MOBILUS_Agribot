@@ -587,21 +587,21 @@ VAL_ 2365522049 Request_Cmd_Ctrl_Md 0 "Release" 1 "Request" 2 "Error" 3 "Not_Ava
 VAL_ 2365522049 Emergency 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365522049 Control_Mode 0 "Bulk" 1 "Individual" 2 "Error" 3 "Not_Available" ;
 
-VAL_ 2365523329 DrvMot_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365523329 DrvMot_Mode 0 "Speed" 1 "Torque" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365523329 DrvMot_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
 
 VAL_ 2365523585 StrCtrl_Mode 0 "Front" 1 "Rear" 2 "Crab" 3 "4Wheel_Counter" 4 "ZeroTurn_O" 5 "SelfParking_X" 14 "Error" 15 "Not_Available" ;
 VAL_ 2365523585 Str_AngVel_En 0 "Default_Limit" 1 "Release_Limit" 2 "Error" 3 "Not_Available" ;
 
 
-VAL_ 2365524609 DrvMot1_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365524609 DrvMot1_Mode 0 "Speed" 1 "Torque" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365524609 DrvMot1_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
-VAL_ 2365524609 DrvMot2_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365524609 DrvMot2_Mode 0 "Speed" 1 "Torque" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365524609 DrvMot2_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
 
-VAL_ 2365524865 DrvMot3_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365524865 DrvMot3_Mode 0 "Speed" 1 "Torque" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365524865 DrvMot3_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
-VAL_ 2365524865 DrvMot4_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365524865 DrvMot4_Mode 0 "Speed" 1 "Torque" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365524865 DrvMot4_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
 
 VAL_ 2365526145 StrMot1_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
@@ -643,7 +643,7 @@ VAL_ 2566861184 SteerMot4_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 VAL_ 2566861184 Battery_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
 
 VAL_ 2365535616 Drive_State 0 "NOT_READY" 1 "LOCK" 2 "READY" 3 "DRIVE" 4 "BRAKE" 5 "ROLLBACK" 6 "NEUTRAL" 7 "EMG" 8 "PARK" 9 "TRQ_LACK" 14 "Error" 15 "Not_Available" ;
-VAL_ 2365535616 DrvMot_Mode 0 "Torque" 1 "Speed" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365535616 DrvMot_Mode 0 "Speed" 1 "Torque" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365535616 Vehicle_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
 
 VAL_ 2365535872 StrCtrl_Mode 0 "Front" 1 "Rear" 2 "Crab" 3 "4Wheel_Counter" 4 "ZeroTurn_O" 5 "SelfParking_X" 14 "Error" 15 "Not_Available" ;

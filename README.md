@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261209 [수정] 구동 모드 번호를 vcu_drive_mode(0 RPM / 1 Torque) 기준으로 통일 : 리모컨 · J1939 DrvMot_Mode · MON · DBC (TREEZE_PJJ, Claude)
 - 261209 [개발] ctrl_mode 리모컨 제어 (조향 모드 · 기어 · P/정지 감속 · SE/정렬 대기 · 제로턴 · 바퀴 속도 비율) (Claude, 실기 미검증)
 - 261209 [수정] 리모컨 끊김 · 시작 시 스틱 원시값 초기값을 중심(992)으로 (Claude)
 - 261209 [개발] 차량 EMS 버튼(DIO_SP_6) 적용, 부저(DO_RO_1) EMS 우선 · 리모컨 SH (Claude)
@@ -47,5 +48,4 @@
 - 261209 [작성] 코드 설계 규칙 문서 (틀 · 이름 · CAN · UART · 오류 처리 · 오류 코드 · FailSafe · CANopen) (TREEZE_PJJ)
 - 261209 [수정] 파싱 · 송신 · 주기 처리를 기존 틀(타이머 + STEP)로 복원, 리모컨 파싱 재작성, 항목명 이름 정리 (TREEZE_PJJ)
 - 261208 [개발,작성] 리모컨 텔레메트리를 CRSF 사용자 타입 0x7F(J1939 MON 7개 메시지, 64 byte, 200 ms)로 변경, Lua · GUI용 프레임 문서 (Claude, 실기 미검증)
-- 261208 [수정] J1939 VCU_SYS_ST 재배치 : Alive_Counter 맨 앞, VCU 에러 레벨·번호를 COMMUNICATION_ST 에서 이동 (헤더·DBC) (Claude)
 <!-- recent-updates:end -->
