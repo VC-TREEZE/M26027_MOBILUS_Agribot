@@ -213,7 +213,7 @@ sequenceDiagram
 | SF (2단) | (1) EMS OFF, (2) EMS ON | `ems_cmd` |
 | SE | (1) 제어권 OFF, (2) 제어권 ON · 속도 제어, (3) 제어권 ON · 토크 제어 | `ctrl_cmd`, `drv_md_cmd` (+ `remote_key_ctrl_mode_cmd`) |
 | SA | (1) D, (2) N, (3) R | `gear_cmd` (0:P, 1:R, 2:N, 3:D) |
-| SB | (1) P, (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정상정지 + 셀프 파킹 — P 이면 기어 = P, 셀프 파킹이면 N (SA 무시) | `parking_cmd`, `stop_cmd`, `self_parking_cmd`, `gear_cmd` |
+| SB | (1) P (위치 고정), (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정지 + 셀프 파킹 — (1) · (3) 기어 = P (SA 무시) | `parking_cmd`, `stop_cmd`, `self_parking_cmd`, `gear_cmd` |
 | SC | 2륜 조향 (1) 전륜, (2) 후륜, (3) 2륜 해제 → SD | `steer_md_cmd` |
 | SD | 4륜 조향 (1) 크랩(동위상), (2) 4WS(역위상), (3) 제로턴 | `steer_md_cmd` |
 | SG, SH | 미정 | — |
@@ -255,10 +255,12 @@ sequenceDiagram
 
 | 상황 | 처리 |
 |---|---|
-| SB (1) P, 주행 중 | 1 정상정지 → 2 위치 제동 (P) |
-| SB (3) 셀프 파킹, 주행 중 | 1 정상정지 → 2 위치 제동 → 3 셀프 파킹 (X자) |
+| 정지 시퀀스 | 브레이크(역토크) 감속 : +`CTRL_STOP_BRK_STEP_PCT` 1 % / `CTRL_STOP_BRK_PERIOD_MS` 20 ms, 리모컨 브레이크 값이 더 크면 큰 값 |
+| SB (1) P, 주행 중 | 1 정지 시퀀스 → 2 위치 고정 (P). P 는 위치 고정 락 유지, 셀프 파킹 자동 전환 없음 |
+| SB (3) 셀프 파킹, 주행 중 | 1 정지 시퀀스 → 2 위치 고정 → 3 셀프 파킹 (X자), 구동 불가 |
+| 조향 정렬 | 4 바퀴 \|현재 각 − 목표 각\| ≤ `STEER_ALIGN_TOL_DEG` 3° (`IS_Steer_Aligned`) 전에는 구동 금지 |
 | SE 속도 ↔ 토크 전환 | 가속 0 → 정상 채널 4축 모드 전환 완료 → 설정 모드 · 가속 값 |
-| 제로턴 | 차량 기어 D 일 때만. 우 스틱 횡 = 방향, 좌 스틱 가속 = 바퀴별 속도, 멈출 때 = 브레이크 |
+| 제로턴 | 차량 기어 D 일 때만. 우 스틱 횡 = 방향, 좌 스틱 가속 = 바퀴별 속도 (`ZERO_TURN_MAX_SPD_MPS` 4 m/s 제한), 스틱 중앙 = 관성 회전 (N), 멈출 때 = 브레이크 |
 | 제로턴 바퀴 기어 (`Calc_Zero_Turn_Gear`) | 우회전 FL D · FR R · RL D · RR R, 좌회전 FL R · FR D · RL R · RR D |
 | 제로턴 방향 바꿈 | 4축 모두 정지 + 기어 변경 완료 후 진행 |
 
