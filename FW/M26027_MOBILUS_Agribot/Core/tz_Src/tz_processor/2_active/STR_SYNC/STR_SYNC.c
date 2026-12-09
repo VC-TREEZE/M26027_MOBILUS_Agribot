@@ -145,15 +145,21 @@ float Get_Zero_Turn_Deg_STR_SYNC(void)
 	return atanf(STR_SYNC_WHEEL_BASE_MM / STR_SYNC_TRACK_WIDTH_MM) * STR_SYNC_RAD2DEG;
 }
 
+// 셀프 파킹 바퀴 각 : 바퀴가 차량 중심을 향함 (X 자) = atan(T / L) = 90 - 제로턴 각  (L = T 이면 45 도)
+float Get_Self_Parking_Deg_STR_SYNC(void)
+{
+	return atanf(STR_SYNC_TRACK_WIDTH_MM / STR_SYNC_WHEEL_BASE_MM) * STR_SYNC_RAD2DEG;
+}
+
 // 조향 모드 + 대표각 -> 바퀴별 각 (FL, FR, RL, RR), 오른쪽 +
 //  전륜 : FL · FR 아커만 2륜, RL · RR 0           (우회전 = FR 안쪽)
 //  후륜 : RL · RR = -(아커만 2륜), FL · FR 0      (우회전 = RR 안쪽, 뒤 바퀴는 반대 방향)
 //  역위상 : FL · FR 아커만 4륜, RL · RR = 앞의 반대
 //  크랩 : 4 바퀴 = 대표각 (R 반전은 Calc_Steer_Target_Deg 에서)
-//  제로턴 : FL +z, FR -z, RL -z, RR +z (z = atan(L/T)) / 셀프 파킹 : FL -P, FR +P, RL +P, RR -P
+//  제로턴 : FL +z, FR -z, RL -z, RR +z (z = atan(L/T)) / 셀프 파킹 : FL -P, FR +P, RL +P, RR -P (P = atan(T/L))
 void Calc_Wheel_Deg_STR_SYNC(uint8_t steer_mode, float deg, float whl_deg[PROC_CH_CNT])
 {
-	float inner, outer, left, right, z;
+	float inner, outer, left, right, z, p;
 	uint8_t is_4ws = (steer_mode == STEER_MD_OPPOSITE) ? true : false;
 
 	whl_deg[PROC_CH_FL] = 0.0f;
@@ -203,10 +209,11 @@ void Calc_Wheel_Deg_STR_SYNC(uint8_t steer_mode, float deg, float whl_deg[PROC_C
 			whl_deg[PROC_CH_RR] = z;
 			break;
 		case STEER_MD_SELF_PARKING:
-			whl_deg[PROC_CH_FL] = -STEER_SELF_PARKING_DEG;
-			whl_deg[PROC_CH_FR] = STEER_SELF_PARKING_DEG;
-			whl_deg[PROC_CH_RL] = STEER_SELF_PARKING_DEG;
-			whl_deg[PROC_CH_RR] = -STEER_SELF_PARKING_DEG;
+			p = Get_Self_Parking_Deg_STR_SYNC();
+			whl_deg[PROC_CH_FL] = -p;
+			whl_deg[PROC_CH_FR] = p;
+			whl_deg[PROC_CH_RL] = p;
+			whl_deg[PROC_CH_RR] = -p;
 			break;
 		default:
 			break;

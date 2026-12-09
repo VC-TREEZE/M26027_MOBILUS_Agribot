@@ -76,6 +76,7 @@ uint8_t Get_State_STR_SYNC(void);
 // 계산 (차량 치수 사용)
 float Get_Max_Deg_STR_SYNC(uint8_t steer_mode);
 float Get_Zero_Turn_Deg_STR_SYNC(void);
+float Get_Self_Parking_Deg_STR_SYNC(void);
 void Calc_Ackermann_Deg_STR_SYNC(float deg, uint8_t is_4ws, float *inner, float *outer);
 void Calc_Wheel_Deg_STR_SYNC(uint8_t steer_mode, float deg, float whl_deg[PROC_CH_CNT]);
 void Calc_Wheel_Spd_Ratio_STR_SYNC(uint8_t steer_mode, float deg, float ratio[PROC_CH_CNT]);
