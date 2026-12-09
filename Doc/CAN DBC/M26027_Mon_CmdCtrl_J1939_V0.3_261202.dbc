@@ -40,6 +40,7 @@ BO_ 2365522049 VCU_SYS_CMD: 8 CMD_CTRL
  SG_ Request_Cmd_Ctrl_Md : 0|2@1+ (1,0) [0|3] "" VCU
  SG_ Emergency : 2|2@1+ (1,0) [0|3] "" VCU
  SG_ Control_Mode : 4|2@1+ (1,0) [0|3] "" VCU
+ SG_ Buzzer : 6|2@1+ (1,0) [0|3] "" VCU
  SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
  SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
 
@@ -227,10 +228,11 @@ BO_ 2566866304 VCU_BAT_ST: 8 VCU
 CM_ "M26027 Agribot J1939 (Prop B). Intel, unsigned+offset, 2-bit states (00 off/01 on/10 err/11 N/A), unused bits=1.";
 CM_ BU_ VCU "M26027 VCU (STM32G474). J1939 SA 0x80 (proposal, to be confirmed with customer)";
 CM_ BU_ CMD_CTRL "External command controller. J1939 SA 0x81 (proposal). VCU accepts 0xFF00~0xFF08 only from this SA";
-CM_ BO_ 2365522049 "PGN 0xFF00 (Prop B), Prio 3, SA 0x81, 20ms, timeout 1000ms. [System] Control request / EMS / Control mode. Always valid (Bulk & Individual). Also used as CmdCtrl heartbeat. Unused bits = 1";
+CM_ BO_ 2365522049 "PGN 0xFF00 (Prop B), Prio 3, SA 0x81, 20ms, timeout 1000ms. [System] Control request / EMS / Control mode / Buzzer. Always valid (Bulk & Individual). Also used as CmdCtrl heartbeat. Unused bits = 1";
 CM_ SG_ 2365522049 Request_Cmd_Ctrl_Md "Control request, level signal (01 while requesting). Other = release";
 CM_ SG_ 2365522049 Emergency "EMS, regardless of owner/mode. VCU treats any value != 00 as EMS (fail-safe)";
 CM_ SG_ 2365522049 Control_Mode "0: Bulk (0xFF05~07), 1: Individual (0xFF0A~0B, 0xFF10~13)";
+CM_ SG_ 2365522049 Buzzer "Vehicle buzzer, 01 = ON while held. Other = OFF (11 unused bits = OFF). EMS buzzer has priority";
 CM_ SG_ 2365522049 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365522049 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
 CM_ BO_ 2365523329 "PGN 0xFF05 (Prop B), Prio 3, SA 0x81, 20ms, timeout 1000ms. [Bulk] Drive command. Valid when Control_Mode=0";
@@ -440,6 +442,7 @@ BA_ "GenMsgCycleTime" BO_ 2566866304 100;
 BA_ "SPN" SG_ 2365522049 Request_Cmd_Ctrl_Md 520192;
 BA_ "SPN" SG_ 2365522049 Emergency 520193;
 BA_ "SPN" SG_ 2365522049 Control_Mode 520194;
+BA_ "SPN" SG_ 2365522049 Buzzer 520338;
 BA_ "SPN" SG_ 2365522049 Msg_Counter 520195;
 BA_ "SPN" SG_ 2365522049 Msg_Checksum 520196;
 BA_ "SPN" SG_ 2365523329 DrvMot_Mode 520197;
@@ -586,6 +589,7 @@ BA_ "SPN" SG_ 2566866304 LV_BAT_VOL 520337;
 VAL_ 2365522049 Request_Cmd_Ctrl_Md 0 "Release" 1 "Request" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365522049 Emergency 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365522049 Control_Mode 0 "Bulk" 1 "Individual" 2 "Error" 3 "Not_Available" ;
+VAL_ 2365522049 Buzzer 0 "Off" 1 "On" 2 "Error" 3 "Not_Available" ;
 
 VAL_ 2365523329 DrvMot_Mode 0 "Speed" 1 "Torque" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365523329 DrvMot_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
