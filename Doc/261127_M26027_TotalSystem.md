@@ -199,25 +199,34 @@ sequenceDiagram
 | 표준 타입 | 0x02 GPS · 0x08 배터리 · 0x1E 자세 · 0x21 비행 모드 송신 안 함. 구조체 설계만 `tz_serial_CRSF.h` 끝에 주석으로 남김 |
 | 송신기 설정 | ELRS Telem Ratio 를 Off 가 아닌 값으로 두어야 송신기에 표시 |
 
-### 5.4 리모컨 → 차량 명령 연결 상태
+### 5.4 리모컨 키 → 차량 명령 (1_parsing/RMT_CRSF `Proc_Remote_Key_RMT_CRSF`)
+
+스위치 위치 : (1) 바깥으로 민 위치(기본, 채널 −100 %) / (2) 가운데 / (3) 당긴 위치(+100 %). 2단 스위치는 (1) / (2)=당긴 위치.
+
+| 입력 | 기능 | `proc_comm.rmt` |
+|---|---|---|
+| 좌 스틱 종 | 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % | `acc_pct_cmd`, `brk_pct_cmd` |
+| 우 스틱 종 | 최대 속도 : 아래 끝 0 % ~ 위 끝 100 % → 1 ~ 10 m/s (`RMT_CRSF_MAX_SPD_MIN/MAX_MPS`) | `max_spd_pct_cmd`, `max_spd_mps_cmd` |
+| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (오른쪽 +) | `steer_pct_cmd` |
+| SF (2단) | (1) EMS OFF, (2) EMS ON | `ems_cmd` |
+| SE | (1) 제어권 OFF, (2) 제어권 ON · 속도 제어, (3) 제어권 ON · 토크 제어 | `ctrl_cmd`, `drv_md_cmd` (+ `remote_key_ctrl_mode_cmd`) |
+| SA | (1) D, (2) N, (3) R | `gear_cmd` (0:P, 1:R, 2:N, 3:D) |
+| SB | (1) P + 셀프 파킹, (2) P, (3) P 해제 — P 이면 기어 = P (SA 무시) | `parking_cmd`, `self_parking_cmd`, `gear_cmd` |
+| SC | 2륜 조향 (1) 전륜, (2) 후륜, (3) 2륜 해제 → SD | `steer_md_cmd` |
+| SD | 4륜 조향 (1) 크랩(동위상), (2) 4WS(역위상), (3) 제로턴 | `steer_md_cmd` |
+| SG, SH | 미정 | — |
+
+- 조향 모드 번호 = `vcu_steer_mode` 와 같음 (0 Front, 1 Rear, 2 Crab, 3 Opposite, 4 ZeroTurn, 5 Parking(X)). 우선 : 셀프 파킹 > SC (1)/(2) > SD.
+- 무수신 : 제어권 OFF, 가속 · 브레이크 · 조향 0, P, 셀프 파킹 해제, 최대 속도 1 m/s.
+- 적용 조건(정지 중 기어 · 조향 모드 변경, 제어권 획득 시 가속 0 확인 등)은 Active `ctrl_mode` 에서 함 (작성 전).
 
 ```
-CRSF_RCV_DATA (volatile, ISR)
-   ↓ 1_parsing/RMT_CRSF : 복사 + 500ms 무수신 판정
-CRSF_PAR_DATA → proc_comm.rmt                ← 여기까지 동작
-   ✗ (스위치 → 제어권 · EMS · 기어 · 조향 모드 배정 미정)
-proc_comm.remote_key_*                     ← 변수만 선언 (thr_steer/acc/brk, gear, ctrl_mode, steer_md, ems ...)
-   ↓
-Processor_Sys_Control()                    sys_control.c:141
-   remote_key_ctrl_mode_cmd == 1 → vcu_ctrl_priority = 1(Remote), stop_cmd = 0
-   그 외                         → vcu_ctrl_priority = 0(None),   stop_cmd = 1
+CRSF_PAR_DATA → proc_comm.rmt (*_st, *_cmd)          ← 여기까지 동작
+   ↓ rmt.ctrl_cmd → remote_key_ctrl_mode_cmd
+Processor_Sys_Control()   remote_key_ctrl_mode_cmd == 1 → vcu_ctrl_priority = 1(Remote)
    ✗
-Processor_Ctrl_Mode()                      ctrl_mode.c — switch(priority) 각 case 비어 있음
-   ✗
-proc_comm.str_motor[].angle_deg_cmd / drv_motor[].gear_cmd ...   ← 조향·구동 입력 지점
+Processor_Ctrl_Mode()     switch(priority) 각 case 비어 있음 (리모컨 · 명령 일괄 · 명령 개별 작성 예정)
 ```
-
-`ctrl_mode.c` 에는 조향 모드별 계산 함수(`Calc_2wheel/4wheel_Steer_Ackermann_Deg`, `Calc_Wheel_Speed_Limits`)가 준비되어 있으나 호출되지 않는다.
 
 ---
 
