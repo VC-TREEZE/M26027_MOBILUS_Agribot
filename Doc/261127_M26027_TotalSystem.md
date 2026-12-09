@@ -310,6 +310,7 @@ Processor_Ctrl_Mode()     switch(priority) 각 case 비어 있음 (리모컨 · 
 | | `vcu_gear_mode`, `vcu_steer_mode`, `vcu_drive_mode`(0 RPM / 1 Torque) | `ctrl_remote` (리모컨 제어) | 동작 (261209) |
 | | `is_vehicle_driving` | — | **미사용** |
 | 리모컨 | `remote_key_*` | — | **미사용** (5.3) |
+| 명령 제어 | `cmd` (`st_proc_cmd`, `*_cmd`) | 파싱 `PAR_MOBILUS_CMD_PROC.c` → `sys_control`(제어권 요청 · EMS · 제어 모드), `ctrl_cmd_ctrl_bulk`(Bulk 구동 · 조향) | 동작 (261209, Individual 미처리) |
 | 오류 | `err_code`, `total_Err_Level` | `Processor_ERR_CODE` | 동작하나 오류 수집 함수가 모두 주석 처리 → 항상 0 |
 | 조향 | `str_motor[4]` (`*_cmd` 입력, `*_st` 피드백) | 상위 / 파싱 | 동작 ([조향 문서](261127_M26027_조향.md)) |
 | 구동 | `drv_motor[4]` (`*_cmd` 입력, `*_st` 피드백) | 상위 / 파싱 | 동작 ([구동 문서](261127_M26027_구동.md)) |
