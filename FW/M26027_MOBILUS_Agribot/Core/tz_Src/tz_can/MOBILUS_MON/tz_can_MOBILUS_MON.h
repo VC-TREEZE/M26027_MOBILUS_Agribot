@@ -231,7 +231,7 @@ typedef struct tag_st_VCU_BAT_ST_0x18FF4580
 	uint16_t HV_BAT_SOC : 16;    // F(0.1), Unit(%)
 	uint16_t HV_BAT_VOL : 16;    // F(0.01), Unit(V)
 	uint16_t HV_BAT_CURR : 16;    // F(0.1), O(-3200), Unit(A)
-	uint16_t LV_BAT_VOL : 16;    // F(0.01), Unit(V)
+	uint16_t Known1 : 16;    // 공백 (LV_BAT_VOL 삭제 : M26027 사용 안함, 0xFFFF)
 }st_VCU_BAT_ST_0x18FF4580, *pst_VCU_BAT_ST_0x18FF4580;
 
 typedef union tag_un_VCU_BAT_ST_0x18FF4580

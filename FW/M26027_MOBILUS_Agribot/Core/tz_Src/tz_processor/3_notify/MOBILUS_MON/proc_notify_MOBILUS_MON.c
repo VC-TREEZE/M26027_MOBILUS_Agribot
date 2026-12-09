@@ -371,7 +371,7 @@ void Notify_VCU_BAT_ST_0x18FF4580(void)
 	bat_st->HV_BAT_SOC = Raw_U16_MOBILUS_MON(proc_comm.bat.soc_pct_st, 0.1f, 0.0f);
 	bat_st->HV_BAT_VOL = Raw_U16_MOBILUS_MON(proc_comm.bat.voltage_v_st, 0.01f, 0.0f);
 	bat_st->HV_BAT_CURR = Raw_U16_MOBILUS_MON(proc_comm.bat.current_a_st, 0.1f, -3200.0f);
-	// LV_BAT_VOL : 저전압 배터리 측정 없음 (0)
+	bat_st->Known1 = 0xFFFFU;										// Byte 6~7 공백 (LV_BAT_VOL 삭제)
 
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BAT_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BAT_ST_0x18FF4580.b8);
 }
