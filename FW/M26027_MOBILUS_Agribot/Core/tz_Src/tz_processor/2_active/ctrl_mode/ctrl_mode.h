@@ -7,17 +7,17 @@
 #define PI 		(3.14159265358979323846f)
 #endif
 
-// Vehicle size : HL vehicle values (change to Agribot values)
-#define Vehicle_WheelBase_L_mm		2064
-#define Vehicle_TrackWidth_T_mm		957.3     // 940
-#define Vehicle_Wheel_Arm_R_mm		354.35
+// Vehicle size : Agribot concept values (set in 2_active/STR_SYNC/STR_SYNC.h, one place)
+#define Vehicle_WheelBase_L_mm		STR_SYNC_WHEEL_BASE_MM		// 1000 mm (front-rear)
+#define Vehicle_TrackWidth_T_mm		STR_SYNC_TRACK_WIDTH_MM		// 1200 mm (left-right)
+#define Vehicle_Wheel_Arm_R_mm		STR_SYNC_WHEEL_ARM_MM		// 0 mm (no wheel arm)
 
 // Steer angle (deg, straight = 0, right = +)
 //  M26027 : no speed-dependent max angle (VCU DAS_RMT_STR_MD_4W_* not used)
 #define STEER_ANGLE_MAX_DEG			(90.0f)		// mechanical max / min steer angle +-90 deg (cmd clamp)
-#define STEER_ACKERMANN_MAX_DEG		(30.0f)		// front / rear / opposite(4WS) : max wheel(inner) angle 30 deg
+#define STEER_ACKERMANN_MAX_DEG		(30.0f)		// front / rear / opposite(4WS) : max wheel(inner) angle 30 deg (rep angle max = Get_Max_Deg_STR_SYNC)
 #define STEER_CRAB_MAX_DEG			STEER_ANGLE_MAX_DEG		// crab : no Ackermann, mechanical max
-#define STEER_ZERO_TURN_DEG			(45.0f)		// zero turn wheel angle (temporary) : FL +, FR -, RL -, RR +
+// zero turn wheel angle = atan(L / T) (Get_Zero_Turn_Deg_STR_SYNC, 39.8 deg at L 1000 / T 1200) : FL +, FR -, RL -, RR +
 #define STEER_SELF_PARKING_DEG		(45.0f)		// self parking X wheel angle (temporary) : FL -, FR +, RL +, RR - (no drive)
 
 #define STEER_ALIGN_TOL_DEG			(3.0f)		// steer aligned : |angle_st - target| <= 3 deg (4 wheels) before drive
@@ -56,9 +56,6 @@ void Calc_2wheel_Steer_Ackermann_Deg_2(double _deg, float* inner, float *outer);
 void Calc_4wheel_Steer_Ackermann_Deg(float _deg, float* inner, float *outer);
 void Calc_4wheel_Steer_Ackermann_Deg_2(float _deg, float* inner, float *outer);
 void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, pst_proc_steer steer);
-void Calc_Steer_Cmd_Ackermann_2WS(pst_proc_steer steer);
-void Calc_Steer_Cmd_Ackermann_4WS(pst_proc_steer steer);
-void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer);
 void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT]);
 uint8_t IS_Steer_Aligned(pst_proc_steer steer);
 void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double steer_angle_deg, double* spd_fl, double* spd_fr, double* spd_rl, double* spd_rr);

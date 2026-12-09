@@ -171,21 +171,23 @@ typedef struct tag_st_proc_rmt
 }st_proc_rmt, *pst_proc_rmt;
 
 
-// 조향 각 계산 (proc_comm.steer) : Active ctrl_mode 에서만 갱신
-//  _target : 조향 모드 · 입력으로 정한 목표 각 (최종 각)
-//  _cmd    : 전송 주기마다 조향 API(Ctrl_Steer_STR_CH / Ctrl_Set_Limit_STR_CH) 로 보내는 값
-//            아커만 연산(Calc_Steer_Cmd_Ackermann_2WS / _4WS)으로 목표까지 가는 중간 값, 좌우 바퀴 속도 동기용 각속도 · 각가감속도
-//            ※ 지금은 바이패스 (_cmd = _target, 각속도 · 각가감속도 0 = 기본값)
+// 조향 각 계산 (proc_comm.steer)
+//  _target : 조향 모드 · 입력으로 정한 목표 각 (최종 각) -> ctrl_mode (Calc_Steer_Target_Deg) 에서만 갱신
+//  _cmd    : 전송 주기마다 조향 API(Ctrl_Steer_STR_CH / Ctrl_Set_Limit_STR_CH) 로 보내는 값 -> STR_SYNC 에서만 갱신
+//            대표각 프로파일 다음 위치 -> 아커만 바퀴 각, 바퀴별 비율로 각속도 · 각가감속도 (좌우 바퀴 동기)
+//  whl_spd_ratio : 선회 반경에 따른 구동 바퀴 속도 비율 -> STR_SYNC 에서만 갱신
 //  각도 부호 : 직진 = 0, 오른쪽 = + (deg)
 typedef struct tag_st_proc_steer
 {
-	float deg_target;						// 차량 대표 조향각 deg (전륜 · 후륜 · 역위상 ±STEER_ACKERMANN_MAX_DEG, 크랩 ±STEER_CRAB_MAX_DEG)
-	float whl_deg_target[PROC_CH_CNT];		// 바퀴별 목표 각 deg (조향 모드 반영)
+	float deg_target;						// 차량 대표 조향각 목표 deg (전륜 · 후륜 · 역위상 ±Get_Max_Deg_STR_SYNC, 크랩 ±STEER_CRAB_MAX_DEG, 크랩 R 반전 포함)
+	float whl_deg_target[PROC_CH_CNT];		// 바퀴별 목표 각 deg (조향 모드 · 아커만 반영)
+	float deg_cmd;							// 차량 대표 조향각 명령 deg (프로파일 현재 위치)
 	float whl_deg_cmd[PROC_CH_CNT];			// 바퀴별 명령 각 deg
-	float whl_dps_cmd[PROC_CH_CNT];			// 바퀴별 각속도 deg/s (0 = 기본값)
-	float whl_acc_dps2_cmd[PROC_CH_CNT];	// 바퀴별 각가속도 deg/s^2 (0 = 기본값)
-	float whl_dec_dps2_cmd[PROC_CH_CNT];	// 바퀴별 각감속도 deg/s^2 (0 = 기본값)
-	uint32_t cmd_tick;						// 마지막 명령 계산 시각 1ms (전송 주기 · 아커만 실시간 연산용)
+	float whl_dps_cmd[PROC_CH_CNT];			// 바퀴별 각속도 deg/s
+	float whl_acc_dps2_cmd[PROC_CH_CNT];	// 바퀴별 각가속도 deg/s^2
+	float whl_dec_dps2_cmd[PROC_CH_CNT];	// 바퀴별 각감속도 deg/s^2
+	float whl_spd_ratio[PROC_CH_CNT];		// 구동 바퀴 속도 비율 (차량 중심 속도 x 비율 = 바퀴 속도, 직진 1, 셀프 파킹 0)
+	uint32_t cmd_tick;						// 마지막 명령 계산 시각 1ms
 }st_proc_steer, *pst_proc_steer;
 
 

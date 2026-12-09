@@ -17,4 +17,6 @@ void Active_Processor(void);
 #include "CANOPEN_STR/CANOPEN_STR_common.h"
 #include "CANOPEN_DRV/CANOPEN_DRV_common.h"
 
+#include "STR_SYNC/STR_SYNC.h"					// 조향 동기화 · 아커만 (조향 API 사용)
+
 #endif // __PROC_ACTIVE_H_

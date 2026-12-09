@@ -85,135 +85,32 @@ void Calc_4wheel_Steer_Ackermann_Deg(float _deg, float* inner, float *outer)
 
 /*
  * 조향 각 목표(_target) -> 명령(_cmd)  (proc_comm.steer)
- *  1. Calc_Steer_Target_Deg : 조향 입력 % -> 차량 대표 각 (차속 감응 없음) -> 조향 모드별 바퀴 목표 각
- *     최대 각 : 전륜 · 후륜 · 역위상 = STEER_ACKERMANN_MAX_DEG 30 (아커만 안쪽 바퀴 상한, 설계 문서 4.2 kappa_max 기준)
- *               크랩 = STEER_CRAB_MAX_DEG, 명령 각은 모두 ±STEER_ANGLE_MAX_DEG 90 제한
- *  2. Calc_Steer_Cmd        : 조향 모드에 맞는 아커만 함수로 바퀴 명령 각 · 각속도 · 각가감속도 계산
- *  3. (ctrl_mode 주인 함수) 전송 주기마다 Ctrl_Set_Limit_STR_CH / Ctrl_Steer_STR_CH 로 _cmd 송신
- *  ※ 지금 아커만 함수는 바이패스 (_cmd = _target). 나중에 전송 주기마다 실시간 아커만 연산
- *     (내 · 외륜 각, 좌우 바퀴 속도 동기를 위한 바퀴별 각속도 · 각가감속도) 을 넣는다.
+ *  1. Calc_Steer_Target_Deg : 조향 입력 % -> 차량 대표 각 (차속 감응 없음) -> 조향 모드별 바퀴 목표 각 (아커만 반영)
+ *     최대 각 : 전륜 · 후륜 · 역위상 = 안쪽 바퀴가 STEER_ACKERMANN_MAX_DEG 30 이 되는 대표각 (Get_Max_Deg_STR_SYNC)
+ *               크랩 = STEER_CRAB_MAX_DEG
+ *  2. Ctrl_Steer_STR_SYNC(steer_mode, deg_target) : 조향 동기화 (2_active/STR_SYNC) 가 전송 주기마다
+ *     대표각 다음 위치 -> 아커만 바퀴 각 -> 바퀴별 비율 각속도 · 각가감속도 -> Ctrl_Set_Limit_STR_CH / Ctrl_Steer_STR_CH
+ *     (proc_comm.steer._cmd, 구동 바퀴 속도 비율 whl_spd_ratio 도 STR_SYNC 가 기록)
  */
 
-// 조향 입력 % (-100 ~ +100, 오른쪽 +) -> 바퀴별 목표 각 (Node 1 FL, 2 FR, 3 RL, 4 RR)
-//  전륜 : 1 · 2 = 각, 3 · 4 = 0 / 후륜 : 1 · 2 = 0, 3 · 4 = -각 / 크랩 : 4 바퀴 = 각 (R 에서 뒤집음)
-//  역위상 : 1 · 2 = 각, 3 · 4 = -각 / 제로턴 : FL +, FR -, RL -, RR + / 셀프 파킹 : FL -, FR +, RL +, RR - (구동 불가)
+// 조향 입력 % (-100 ~ +100, 오른쪽 +) -> 대표각 + 바퀴별 목표 각 (Node 1 FL, 2 FR, 3 RL, 4 RR)
+//  전륜 : 1 · 2 = 아커만, 3 · 4 = 0 / 후륜 : 1 · 2 = 0, 3 · 4 = -아커만 / 크랩 : 4 바퀴 = 각 (R 에서 뒤집음)
+//  역위상 : 1 · 2 = 아커만 4륜, 3 · 4 = 앞의 반대 / 제로턴 : FL +, FR -, RL -, RR + (atan(L/T)) / 셀프 파킹 : FL -, FR +, RL +, RR - (구동 불가)
+//  바퀴 각 계산은 Calc_Wheel_Deg_STR_SYNC (STR_SYNC 와 같은 식 -> IS_Steer_Aligned 비교 기준이 명령과 같음)
 void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, pst_proc_steer steer)
 {
 	float deg;
-	float max_deg = (steer_mode == STEER_MD_CRAB) ? STEER_CRAB_MAX_DEG : STEER_ACKERMANN_MAX_DEG;
 
 	if(steer_pct > 100.0f)			{steer_pct = 100.0f;}
 	else if(steer_pct < -100.0f)	{steer_pct = -100.0f;}
 
-	deg = steer_pct * max_deg / 100.0f;
+	deg = steer_pct * Get_Max_Deg_STR_SYNC(steer_mode) / 100.0f;
+
+	// 크랩 동위상 : R 에서는 진행 방향 기준으로 뒤집음 (VCU 와 같음)
+	if((steer_mode == STEER_MD_CRAB) && (gear == 1))	{deg = -deg;}
+
 	steer->deg_target = deg;
-
-	switch(steer_mode)
-	{
-		case STEER_MD_FRONT:
-			steer->whl_deg_target[PROC_CH_FL] = deg;
-			steer->whl_deg_target[PROC_CH_FR] = deg;
-			steer->whl_deg_target[PROC_CH_RL] = 0.0f;
-			steer->whl_deg_target[PROC_CH_RR] = 0.0f;
-			break;
-
-		case STEER_MD_REAR:
-			steer->whl_deg_target[PROC_CH_FL] = 0.0f;
-			steer->whl_deg_target[PROC_CH_FR] = 0.0f;
-			steer->whl_deg_target[PROC_CH_RL] = -deg;
-			steer->whl_deg_target[PROC_CH_RR] = -deg;
-			break;
-
-		case STEER_MD_CRAB:		// 동위상 (R 에서는 진행 방향 기준으로 뒤집음, VCU 와 같음)
-			if(gear == 1)	{deg = -deg;}
-			steer->whl_deg_target[PROC_CH_FL] = deg;
-			steer->whl_deg_target[PROC_CH_FR] = deg;
-			steer->whl_deg_target[PROC_CH_RL] = deg;
-			steer->whl_deg_target[PROC_CH_RR] = deg;
-			break;
-
-		case STEER_MD_OPPOSITE:	// 4WS 역위상
-			steer->whl_deg_target[PROC_CH_FL] = deg;
-			steer->whl_deg_target[PROC_CH_FR] = deg;
-			steer->whl_deg_target[PROC_CH_RL] = -deg;
-			steer->whl_deg_target[PROC_CH_RR] = -deg;
-			break;
-
-		case STEER_MD_ZERO_TURN:
-			steer->whl_deg_target[PROC_CH_FL] = STEER_ZERO_TURN_DEG;
-			steer->whl_deg_target[PROC_CH_FR] = -STEER_ZERO_TURN_DEG;
-			steer->whl_deg_target[PROC_CH_RL] = -STEER_ZERO_TURN_DEG;
-			steer->whl_deg_target[PROC_CH_RR] = STEER_ZERO_TURN_DEG;
-			break;
-
-		case STEER_MD_SELF_PARKING:
-			steer->whl_deg_target[PROC_CH_FL] = -STEER_SELF_PARKING_DEG;
-			steer->whl_deg_target[PROC_CH_FR] = STEER_SELF_PARKING_DEG;
-			steer->whl_deg_target[PROC_CH_RL] = STEER_SELF_PARKING_DEG;
-			steer->whl_deg_target[PROC_CH_RR] = -STEER_SELF_PARKING_DEG;
-			break;
-
-		default:
-			steer->whl_deg_target[PROC_CH_FL] = 0.0f;
-			steer->whl_deg_target[PROC_CH_FR] = 0.0f;
-			steer->whl_deg_target[PROC_CH_RL] = 0.0f;
-			steer->whl_deg_target[PROC_CH_RR] = 0.0f;
-			break;
-	}
-}
-
-// 목표 -> 명령 바이패스 (각 = 목표 (±STEER_ANGLE_MAX_DEG 제한), 각속도 · 각가감속도 = 0 기본값)
-static void Bypass_Steer_Cmd(pst_proc_steer steer)
-{
-	uint8_t ch;
-	float deg;
-
-	for(ch = 0; ch < PROC_CH_CNT; ch++)
-	{
-		deg = steer->whl_deg_target[ch];
-		if(deg > STEER_ANGLE_MAX_DEG)			{deg = STEER_ANGLE_MAX_DEG;}
-		else if(deg < -STEER_ANGLE_MAX_DEG)	{deg = -STEER_ANGLE_MAX_DEG;}
-
-		steer->whl_deg_cmd[ch] = deg;
-		steer->whl_dps_cmd[ch] = 0.0f;
-		steer->whl_acc_dps2_cmd[ch] = 0.0f;
-		steer->whl_dec_dps2_cmd[ch] = 0.0f;
-	}
-	steer->cmd_tick = HAL_GetTick();
-}
-
-// 아커만 2륜 (전륜 / 후륜 조향) : 내 · 외륜 각 + 좌우 속도 동기 (예정) -> 지금은 바이패스
-void Calc_Steer_Cmd_Ackermann_2WS(pst_proc_steer steer)
-{
-	// #### CODE #### 전송 주기마다 목표까지 중간 각 (Calc_2wheel_Steer_Ackermann_Deg), 바퀴별 각속도 · 각가감속도
-	Bypass_Steer_Cmd(steer);
-}
-
-// 아커만 4륜 (역위상) : 내 · 외륜 각 + 좌우 속도 동기 (예정) -> 지금은 바이패스
-void Calc_Steer_Cmd_Ackermann_4WS(pst_proc_steer steer)
-{
-	// #### CODE #### 전송 주기마다 목표까지 중간 각 (Calc_4wheel_Steer_Ackermann_Deg), 바퀴별 각속도 · 각가감속도
-	Bypass_Steer_Cmd(steer);
-}
-
-// 조향 모드별 명령 계산 : 전륜 · 후륜 = 아커만 2륜, 역위상 = 아커만 4륜, 크랩 · 제로턴 · 셀프 파킹 = 목표 그대로
-void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer)
-{
-	switch(steer_mode)
-	{
-		case STEER_MD_FRONT:
-		case STEER_MD_REAR:
-			Calc_Steer_Cmd_Ackermann_2WS(steer);
-			break;
-
-		case STEER_MD_OPPOSITE:
-			Calc_Steer_Cmd_Ackermann_4WS(steer);
-			break;
-
-		default:
-			Bypass_Steer_Cmd(steer);
-			break;
-	}
+	Calc_Wheel_Deg_STR_SYNC(steer_mode, deg, steer->whl_deg_target);
 }
 
 // 제로턴 바퀴별 기어 (차량 기준 0:P, 1:R, 2:N, 3:D, 채널 API 기어와 같음)
