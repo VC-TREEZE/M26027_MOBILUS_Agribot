@@ -34,16 +34,9 @@
 
 // TX (Controller -> ER8GV -> 송신기 텔레메트리) //
 //  프레임 : ADDR(0xC8) + LEN(TYPE + PAYLOAD + CRC) + TYPE + PAYLOAD + CRC
-//  PAYLOAD 의 여러 바이트 값은 빅엔디안 (CRSF_Generate_Packet 에서 변환)
-//  단, 사용자 타입 0x7F (AGRIBOT) 는 J1939 모니터링 CAN 바이트를 그대로 복사 (인텔, LSB first)
+//  사용자 타입 0x7F (AGRIBOT) 만 송신 : J1939 모니터링 CAN 바이트를 그대로 복사 (인텔, LSB first)
+//  표준 타입(0x02 / 0x08 / 0x1E / 0x21) 은 사용 안함 (파일 끝 주석 참고)
 #define CRSF_ADDR_FLIGHT_CONTROLLER			0xC8	// 송신 프레임 ADDR (SYNC)
-
-#define CRSF_UART_TYPE_GPS					0x02	// PAYLOAD 15
-#define CRSF_UART_TYPE_BATTERY_SENSOR		0x08	// PAYLOAD 8
-#define CRSF_UART_TYPE_ATTITUDE				0x1E	// PAYLOAD 6
-#define CRSF_UART_TYPE_FLIGHT_MODE			0x21	// PAYLOAD 문자열 + '\0'
-
-#define CRSF_SND_FLIGHT_MODE_TEXT_MAX		16		// '\0' 포함
 
 // 사용자 타입 : AGRIBOT 텔레메트리 (리모컨 Lua 위젯 전용)
 //  문서 : Doc/CAN DBC/리모컨 텔레메트리/M26027_CRSF_텔레메트리_프레임.md
@@ -77,6 +70,75 @@ typedef union tag_un_CRSF_UART_PK
 	st_CRSF_UART_PK CMD;
 	uint8_t b8[CRSF_RCV_PK_MAX_SIZE];
 }un_CRSF_UART_PK, *pun_CRSF_UART_PK;
+
+// 0x7F AGRIBOT (사용자 타입) : 바이트 배열 그대로 송신 (변환 없음)
+//  각 8 byte = MOBILUS_MON_SEND 의 같은 메시지 b8[0..7] (DBC M26027_Mon_CmdCtrl_J1939_V0.3 비트 정의)
+typedef struct tag_st_CRSF_SND_AGRIBOT
+{
+	uint8_t FORMAT;										// [0]      CRSF_AGRIBOT_FORMAT
+	uint8_t SEQ;										// [1]      순번 0 ~ 255 (송신 시작마다 +1)
+	uint8_t VCU_SYS_ST[8];								// [2..9]   0x0CFF3080
+	uint8_t VCU_BULK_DRV_ST[8];							// [10..17] 0x0CFF3580
+	uint8_t VCU_BULK_STR_ST[8];							// [18..25] 0x0CFF3680
+	uint8_t VCU_DRV_MOT_ST[8];							// [26..33] 0x18FF3A80
+	uint8_t VCU_DRV_MOT_ST3[8];							// [34..41] 0x18FF3C80
+	uint8_t VCU_STEER_MOT_ST[8];						// [42..49] 0x18FF4080
+	uint8_t VCU_BAT_ST[8];								// [50..57] 0x18FF4580
+	uint8_t RESERVED[CRSF_AGRIBOT_RESERVED_SIZE];		// [58..59] 예약 (CRSF_AGRIBOT_RESERVED_FILL)
+}st_CRSF_SND_AGRIBOT, *pst_CRSF_SND_AGRIBOT;
+
+typedef struct tag_st_CRSF_SND
+{
+	st_CRSF_SND_AGRIBOT AGRIBOT;
+}st_CRSF_SND, *pst_CRSF_SND;
+
+typedef struct tag_st_CRSF_RCV
+{
+	uint8_t IS_READY;										// 유효한 RC 프레임 수신 시 true (RMT_CRSF_PARSING_TIMEOUT_MS 무수신 시 파싱에서 false)
+	uint32_t SYS_ALIVE_CNT_PREV;
+	uint32_t SYS_ALIVE_CNT;									// 유효한 RC 프레임 수신 시 증가
+
+	uint32_t RC_LAST_TICK;									// 마지막 RC 프레임 수신 시각 [ms, HAL_GetTick]
+	uint16_t CH_RAW[CRSF_RC_CH_MAX_COUNT];					// 11bit 원시값
+	uint16_t CH_US[CRSF_RC_CH_MAX_COUNT];					// [us]
+
+	uint8_t LINK_LQ_READY;
+	uint8_t LINK_UPLINK_LQ;									// [%] 진단용
+	uint32_t LINK_LAST_TICK;								// 마지막 링크 통계 수신 시각 [ms, HAL_GetTick]
+
+	uint32_t DIAG_CRC_ERR_CNT;
+	uint32_t DIAG_LEN_ERR_CNT;
+	uint32_t DIAG_IGNORED_CNT;
+}st_CRSF_RCV, *pst_CRSF_RCV;
+
+#pragma pack()
+
+_Static_assert(sizeof(st_CRSF_SND_AGRIBOT) == CRSF_AGRIBOT_PAYLOAD_SIZE, "CRSF AGRIBOT payload size");
+_Static_assert((CRSF_AGRIBOT_PAYLOAD_SIZE + 4) <= CRSF_RCV_PK_MAX_SIZE, "CRSF AGRIBOT frame size");
+
+
+extern volatile st_CRSF_RCV CRSF_RCV_DATA;		// ISR 수신 버퍼 (메인 루프에서 직접 읽지 않음)
+extern st_CRSF_RCV CRSF_PAR_DATA;					// 프로세서 처리용 (1_parsing/RMT_CRSF 에서 복사, 무수신 판정)
+extern st_CRSF_SND CRSF_SND_DATA;					// 송신 값 (3_notify/RMT_CRSF 에서 채움, AGRIBOT = MOBILUS_MON_SEND 복사)
+
+
+void CRSF_Received_data(uint8_t _dt);
+void CRSF_Reset_Receiver(void);
+uint8_t CRSF_Generate_Packet(uint8_t type, const st_CRSF_SND *snd, pun_CRSF_UART_PK pk);	// 송신 프레임 생성, 반환 = 전송 길이 (0 = 미지원 TYPE)
+
+
+// ============================================================================================
+//  [미사용] 표준 CRSF 텔레메트리 타입 (DEC-001 설계, DEC-002 로 사용자 타입 0x7F 만 송신)
+//   다시 쓸 때 : 주석 해제 -> st_CRSF_SND 에 멤버 추가 -> CRSF_Generate_Packet 에 TYPE 별 빅엔디안 변환 case 추가
+//   (PAYLOAD 의 여러 바이트 값은 빅엔디안, 0x21 은 문자열 + '\0')
+// ============================================================================================
+/*
+#define CRSF_UART_TYPE_GPS					0x02	// PAYLOAD 15
+#define CRSF_UART_TYPE_BATTERY_SENSOR		0x08	// PAYLOAD 8
+#define CRSF_UART_TYPE_ATTITUDE				0x1E	// PAYLOAD 6
+#define CRSF_UART_TYPE_FLIGHT_MODE			0x21	// PAYLOAD 문자열 + '\0'
+
+#define CRSF_SND_FLIGHT_MODE_TEXT_MAX		16		// '\0' 포함
 
 // ---- TX PAYLOAD (원시값) : 송신 버퍼는 CRSF_Generate_Packet 으로 만든다 ---- //
 //  물리값 = 원시값 x F(Factor) + O(Offset)  ->  원시값 = (물리값 - O) / F
@@ -115,64 +177,6 @@ typedef struct tag_st_CRSF_SND_FLIGHT_MODE
 {
 	char TEXT[CRSF_SND_FLIGHT_MODE_TEXT_MAX];	// 표시 문자열 : ASCII 최대 15자 + '\0'
 }st_CRSF_SND_FLIGHT_MODE, *pst_CRSF_SND_FLIGHT_MODE;
-
-// 0x7F AGRIBOT (사용자 타입) : 바이트 배열 그대로 송신 (변환 없음)
-//  각 8 byte = MOBILUS_MON_SEND 의 같은 메시지 b8[0..7] (DBC M26027_Mon_CmdCtrl_J1939_V0.3 비트 정의)
-typedef struct tag_st_CRSF_SND_AGRIBOT
-{
-	uint8_t FORMAT;										// [0]      CRSF_AGRIBOT_FORMAT
-	uint8_t SEQ;										// [1]      순번 0 ~ 255 (송신 시작마다 +1)
-	uint8_t VCU_SYS_ST[8];								// [2..9]   0x0CFF3080
-	uint8_t VCU_BULK_DRV_ST[8];							// [10..17] 0x0CFF3580
-	uint8_t VCU_BULK_STR_ST[8];							// [18..25] 0x0CFF3680
-	uint8_t VCU_DRV_MOT_ST[8];							// [26..33] 0x18FF3A80
-	uint8_t VCU_DRV_MOT_ST3[8];							// [34..41] 0x18FF3C80
-	uint8_t VCU_STEER_MOT_ST[8];						// [42..49] 0x18FF4080
-	uint8_t VCU_BAT_ST[8];								// [50..57] 0x18FF4580
-	uint8_t RESERVED[CRSF_AGRIBOT_RESERVED_SIZE];		// [58..59] 예약 (CRSF_AGRIBOT_RESERVED_FILL)
-}st_CRSF_SND_AGRIBOT, *pst_CRSF_SND_AGRIBOT;
-
-typedef struct tag_st_CRSF_SND
-{
-	st_CRSF_SND_GPS GPS;
-	st_CRSF_SND_BATTERY BATTERY;
-	st_CRSF_SND_ATTITUDE ATTITUDE;
-	st_CRSF_SND_FLIGHT_MODE FLIGHT_MODE;
-	st_CRSF_SND_AGRIBOT AGRIBOT;
-}st_CRSF_SND, *pst_CRSF_SND;
-
-typedef struct tag_st_CRSF_RCV
-{
-	uint8_t IS_READY;										// 유효한 RC 프레임 수신 시 true (RMT_CRSF_PARSING_TIMEOUT_MS 무수신 시 파싱에서 false)
-	uint32_t SYS_ALIVE_CNT_PREV;
-	uint32_t SYS_ALIVE_CNT;									// 유효한 RC 프레임 수신 시 증가
-
-	uint32_t RC_LAST_TICK;									// 마지막 RC 프레임 수신 시각 [ms, HAL_GetTick]
-	uint16_t CH_RAW[CRSF_RC_CH_MAX_COUNT];					// 11bit 원시값
-	uint16_t CH_US[CRSF_RC_CH_MAX_COUNT];					// [us]
-
-	uint8_t LINK_LQ_READY;
-	uint8_t LINK_UPLINK_LQ;									// [%] 진단용
-	uint32_t LINK_LAST_TICK;								// 마지막 링크 통계 수신 시각 [ms, HAL_GetTick]
-
-	uint32_t DIAG_CRC_ERR_CNT;
-	uint32_t DIAG_LEN_ERR_CNT;
-	uint32_t DIAG_IGNORED_CNT;
-}st_CRSF_RCV, *pst_CRSF_RCV;
-
-#pragma pack()
-
-_Static_assert(sizeof(st_CRSF_SND_AGRIBOT) == CRSF_AGRIBOT_PAYLOAD_SIZE, "CRSF AGRIBOT payload size");
-_Static_assert((CRSF_AGRIBOT_PAYLOAD_SIZE + 4) <= CRSF_RCV_PK_MAX_SIZE, "CRSF AGRIBOT frame size");
-
-
-extern volatile st_CRSF_RCV CRSF_RCV_DATA;		// ISR 수신 버퍼 (메인 루프에서 직접 읽지 않음)
-extern st_CRSF_RCV CRSF_PAR_DATA;					// 프로세서 처리용 (1_parsing/RMT_CRSF 에서 복사, 무수신 판정)
-extern st_CRSF_SND CRSF_SND_DATA;					// 송신 값 (3_notify/RMT_CRSF 에서 채움, AGRIBOT = MOBILUS_MON_SEND 복사)
-
-
-void CRSF_Received_data(uint8_t _dt);
-void CRSF_Reset_Receiver(void);
-uint8_t CRSF_Generate_Packet(uint8_t type, const st_CRSF_SND *snd, pun_CRSF_UART_PK pk);	// 송신 프레임 생성, 반환 = 전송 길이 (0 = 미지원 TYPE)
+*/
 
 #endif // __TZ_SERIAL_CRSF_H_

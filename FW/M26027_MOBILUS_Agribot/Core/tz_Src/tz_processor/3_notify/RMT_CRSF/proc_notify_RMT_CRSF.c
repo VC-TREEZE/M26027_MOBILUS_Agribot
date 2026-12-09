@@ -44,7 +44,6 @@ uint8_t _STEP_NOTIFY_RMT_CRSF = 0;
 void Initialize_Notify_RMT_CRSF(void)
 {
 	memset(&CRSF_SND_DATA, 0, sizeof(CRSF_SND_DATA));
-	CRSF_SND_DATA.GPS.ALTITUDE = 1000U;			// 초기값 0 m (O -1000), 표준 타입 사용 시
 	memset(&_tx_buf_RMT_CRSF, 0, sizeof(_tx_buf_RMT_CRSF));
 	_tx_seq_RMT_CRSF = 0;
 
