@@ -7,7 +7,7 @@
  * 리모컨 제어 (vcu_ctrl_priority = 1, ctrl_mode 에서 CTRL_MODE_PERIOD_MS 마다 호출)
  *  입력 : proc_comm.rmt.*_cmd (PAR_RMT_CRSF_PROC.c 키 매칭)
  *  출력 : 조향 Ctrl_Steer_STR_SYNC (조향 모드 · 대표각), 구동 Ctrl_Set_Limit_DRV_CH / Ctrl_Drive_Speed_DRV_CH / Ctrl_Drive_Torque_DRV_CH / Ctrl_Brake_DRV_CH
- *         proc_comm.vcu_steer_mode / vcu_gear_mode (vcu_drive_mode 는 VCU 정의 0 Throttle / 1 Torque / 2 RPM 이 달라 쓰지 않음)
+ *         proc_comm.vcu_steer_mode / vcu_gear_mode / vcu_drive_mode (0 RPM / 1 Torque = rmt.drv_md_cmd)
  *
  *  조향 모드 (VCU 와 같음) : 4륜 정지 = 모든 모드 / 주행 중 = 대표각 |deg| <= RMT_CTRL_STEER_MD_CHG_DEG 일 때 전륜 · 후륜 · 크랩 · 역위상끼리만
  *  SE 속도 <-> 토크 : 바뀌면 가속 스틱 0 을 한 번 받을 때까지 가속 0 (리모컨 제어권을 얻을 때도 같음)

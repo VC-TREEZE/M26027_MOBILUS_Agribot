@@ -54,7 +54,7 @@ typedef union tag_un_VCU_SYS_CMD_0x0CFF0081
 // VCU_BULK_DRV_CMD | J1939 0x0CFF0581 | PGN 0x0FF05 | SA 0x81 | DLC 8
 typedef struct tag_st_VCU_BULK_DRV_CMD_0x0CFF0581
 {
-	uint8_t DrvMot_Mode : 2;    // Enum(0=Torque, 1=Speed, 2=Error, 3=Not_Available)
+	uint8_t DrvMot_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
 	uint8_t Known1 : 4;
 	uint16_t DrvMot_Throttle : 16;    // F(0.1), Unit(%)
@@ -91,9 +91,9 @@ typedef union tag_un_VCU_BULK_STR_CMD_0x0CFF0681
 // VCU_DRV_MOT1_CMD | J1939 0x0CFF0A81 | PGN 0x0FF0A | SA 0x81 | DLC 8
 typedef struct tag_st_VCU_DRV_MOT1_CMD_0x0CFF0A81
 {
-	uint8_t DrvMot1_Mode : 2;    // Enum(0=Torque, 1=Speed, 2=Error, 3=Not_Available)
+	uint8_t DrvMot1_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot1_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
-	uint8_t DrvMot2_Mode : 2;    // Enum(0=Torque, 1=Speed, 2=Error, 3=Not_Available)
+	uint8_t DrvMot2_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot2_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
 	uint8_t DrvMot1_Speed_Cmd : 8;    // F(0.02), Unit(m/s)
 	uint8_t DrvMot2_Speed_Cmd : 8;    // F(0.02), Unit(m/s)
@@ -112,9 +112,9 @@ typedef union tag_un_VCU_DRV_MOT1_CMD_0x0CFF0A81
 // VCU_DRV_MOT2_CMD | J1939 0x0CFF0B81 | PGN 0x0FF0B | SA 0x81 | DLC 8
 typedef struct tag_st_VCU_DRV_MOT2_CMD_0x0CFF0B81
 {
-	uint8_t DrvMot3_Mode : 2;    // Enum(0=Torque, 1=Speed, 2=Error, 3=Not_Available)
+	uint8_t DrvMot3_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot3_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
-	uint8_t DrvMot4_Mode : 2;    // Enum(0=Torque, 1=Speed, 2=Error, 3=Not_Available)
+	uint8_t DrvMot4_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot4_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
 	uint8_t DrvMot3_Speed_Cmd : 8;    // F(0.02), Unit(m/s)
 	uint8_t DrvMot4_Speed_Cmd : 8;    // F(0.02), Unit(m/s)

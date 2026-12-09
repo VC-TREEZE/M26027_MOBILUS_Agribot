@@ -61,7 +61,7 @@ typedef union tag_un_VCU_SYS_ST_0x0CFF3080
 typedef struct tag_st_VCU_BULK_DRV_ST_0x0CFF3580
 {
 	uint8_t Drive_State : 4;    // Enum(0=NOT_READY, 1=LOCK, 2=READY, 3=DRIVE, 4=BRAKE, 5=ROLLBACK, 6=NEUTRAL, 7=EMG, 8=PARK, 9=TRQ_LACK, 14=Error, 15=Not_Available)
-	uint8_t DrvMot_Mode : 2;    // Enum(0=Torque, 1=Speed, 2=Error, 3=Not_Available)
+	uint8_t DrvMot_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t Vehicle_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
 	uint16_t Throttle_Applied : 16;    // F(0.1), Unit(%)
 	uint16_t Brake_Applied : 16;    // F(0.1), Unit(%)

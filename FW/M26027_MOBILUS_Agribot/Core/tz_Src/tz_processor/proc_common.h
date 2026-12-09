@@ -237,7 +237,7 @@ typedef struct tag_st_proc_common_set
 
 	uint8_t vcu_ctrl_priority;				// 0:None, 1:Remote, 2:CmdCtrl
 	uint8_t vcu_ctrl_mode;					// 0:bulk, 1:individual
-	uint8_t vcu_drive_mode;					// 0:Throttle, 1:Torque, 2:RPM
+	uint8_t vcu_drive_mode;					// 0:RPM, 1:Torque
 	uint8_t vcu_gear_mode;					// 0:P, 1:R, 2:N, 3:D
 	uint8_t is_vehicle_driving;				// 0:정지, 1:주행 중 (통합 주행 프로세스에서 설정, 모터 프로세스는 읽기만)
 	uint8_t vcu_steer_mode;					// 0:Front(''), 1:Rear(..), 2:Crab(//), 3:Opposite(>>), 4:ZeroTurn(O), 5:Parking(X)

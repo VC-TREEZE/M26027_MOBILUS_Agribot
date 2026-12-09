@@ -20,7 +20,6 @@ static uint8_t Check_Wait_Time_Stop_Remote_Ctrl(void)
 	return TIMER_END;
 }
 
-static uint8_t _drv_md_Remote_Ctrl = 0xFF;				// 적용 중 구동 모드 (rmt.drv_md_cmd 0 속도 / 1 토크, 0xFF = 없음)
 static uint8_t _is_md_wait_Remote_Ctrl = true;			// 가속 스틱 0 대기 (SE 모드 전환 / 제어권 얻음)
 static uint8_t _is_align_wait_Remote_Ctrl = true;		// 조향 정렬 대기 (조향 모드 바뀜 / 제어권 얻음)
 static int8_t _zt_dir_Remote_Ctrl = 0;					// 적용 중 제로턴 방향 (ZERO_TURN_DIR_*, 0 없음)
@@ -31,7 +30,6 @@ static float _stop_brk_pct_Remote_Ctrl = 0.0f;			// P · 정지 브레이크 %
 // 제어권이 리모컨이 아니거나 EMS · 정지 시퀀스 중 : 다시 리모컨 제어를 시작할 때 가속 0 · 정렬부터
 void Reset_Remote_Ctrl_Mode(void)
 {
-	_drv_md_Remote_Ctrl = 0xFF;
 	_is_md_wait_Remote_Ctrl = true;
 	_is_align_wait_Remote_Ctrl = true;
 	_zt_dir_Remote_Ctrl = 0;
@@ -143,10 +141,10 @@ void Proc_Remote_Ctrl_Mode(void)
 	if((rmt->parking_cmd != 0U) || (rmt->stop_cmd != 0U))	{acc = 0.0f;}
 	if(stop_brk > brk)	{brk = stop_brk;}
 
-	// 5. SE 속도 <-> 토크 : 바뀌면 가속 스틱 0 을 받을 때까지 가속 0
-	if(rmt->drv_md_cmd != _drv_md_Remote_Ctrl)
+	// 5. SE 속도 <-> 토크 (vcu_drive_mode 0 RPM / 1 Torque) : 바뀌면 가속 스틱 0 을 받을 때까지 가속 0
+	if(rmt->drv_md_cmd != proc_comm.vcu_drive_mode)
 	{
-		_drv_md_Remote_Ctrl = rmt->drv_md_cmd;
+		proc_comm.vcu_drive_mode = rmt->drv_md_cmd;
 		_is_md_wait_Remote_Ctrl = true;
 	}
 	if(_is_md_wait_Remote_Ctrl == true)
@@ -180,7 +178,7 @@ void Proc_Remote_Ctrl_Mode(void)
 		ratio = steer->whl_spd_ratio[ch];
 
 		(void)Ctrl_Set_Limit_DRV_CH(ch, Limit_Mps_Remote_Ctrl(max_spd * ratio), 0.0f, 0.0f);
-		if(_drv_md_Remote_Ctrl == 1U)	{(void)Ctrl_Drive_Torque_DRV_CH(ch, gear[ch], acc * ratio);}
+		if(proc_comm.vcu_drive_mode == 1U)	{(void)Ctrl_Drive_Torque_DRV_CH(ch, gear[ch], acc * ratio);}
 		else							{(void)Ctrl_Drive_Speed_DRV_CH(ch, gear[ch], acc * 0.01f * max_spd * ratio);}
 		(void)Ctrl_Brake_DRV_CH(ch, brk);
 	}

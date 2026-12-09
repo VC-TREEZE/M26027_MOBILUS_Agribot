@@ -66,6 +66,9 @@ void Notify_VCU_SYS_ST_0x0CFF3080(void)
 // 0x0CFF3580 (20ms)
 void Notify_VCU_BULK_DRV_ST_0x0CFF3580(void)
 {
+	// 구동 모드 : 0=Speed, 1=Torque (proc_comm.vcu_drive_mode 와 같은 번호)
+	MOBILUS_MON_SEND.VCU_BULK_DRV_ST_0x0CFF3580.CMD.DrvMot_Mode = (proc_comm.vcu_drive_mode == 1U) ? 1U : 0U;
+
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BULK_DRV_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BULK_DRV_ST_0x0CFF3580.b8);
 }
 // 0x0CFF3680 (20ms)
