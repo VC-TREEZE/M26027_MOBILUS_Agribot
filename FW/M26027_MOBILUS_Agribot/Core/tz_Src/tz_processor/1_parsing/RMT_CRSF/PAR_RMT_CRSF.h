@@ -73,6 +73,9 @@
 #define RMT_CRSF_SW_POS3				PROC_RMT_SW_DOWN	// (3) 당긴 위치 (채널 +100 %)
 #define RMT_CRSF_SW2_POS2				PROC_RMT_SW_DOWN	// 2단 스위치 (2) 당긴 위치
 
+// 제로턴 방향 (우 스틱 횡 : 방향만, |조향 %| 이 이 값 이하 = 방향 없음)
+#define RMT_CRSF_ZERO_TURN_DEADBAND_PCT	(10.0f)
+
 // 최대 속도 (우 스틱 종방향 : 아래 끝 0 % = MIN, 위 끝 100 % = MAX)
 #define RMT_CRSF_MAX_SPD_MIN_MPS		(1.0f)		// 최대 속도 설정 최소 m/s
 #define RMT_CRSF_MAX_SPD_MAX_MPS		(10.0f)		// 최대 속도 설정 최대 m/s

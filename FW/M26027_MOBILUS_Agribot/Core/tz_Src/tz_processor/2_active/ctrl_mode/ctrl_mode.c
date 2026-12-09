@@ -85,7 +85,9 @@ void Calc_4wheel_Steer_Ackermann_Deg(float _deg, float* inner, float *outer)
 
 /*
  * 조향 각 목표(_target) -> 명령(_cmd)  (proc_comm.steer)
- *  1. Calc_Steer_Target_Deg : 조향 입력 % -> 차량 대표 각 (±STEER_ANGLE_MAX_DEG, 차속 감응 없음) -> 조향 모드별 바퀴 목표 각
+ *  1. Calc_Steer_Target_Deg : 조향 입력 % -> 차량 대표 각 (차속 감응 없음) -> 조향 모드별 바퀴 목표 각
+ *     최대 각 : 전륜 · 후륜 · 역위상 = STEER_ACKERMANN_MAX_DEG 30 (아커만 안쪽 바퀴 상한, 설계 문서 4.2 kappa_max 기준)
+ *               크랩 = STEER_CRAB_MAX_DEG, 명령 각은 모두 ±STEER_ANGLE_MAX_DEG 90 제한
  *  2. Calc_Steer_Cmd        : 조향 모드에 맞는 아커만 함수로 바퀴 명령 각 · 각속도 · 각가감속도 계산
  *  3. (ctrl_mode 주인 함수) 전송 주기마다 Ctrl_Set_Limit_STR_CH / Ctrl_Steer_STR_CH 로 _cmd 송신
  *  ※ 지금 아커만 함수는 바이패스 (_cmd = _target). 나중에 전송 주기마다 실시간 아커만 연산
@@ -96,11 +98,12 @@ void Calc_4wheel_Steer_Ackermann_Deg(float _deg, float* inner, float *outer)
 void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, pst_proc_steer steer)
 {
 	float deg;
+	float max_deg = (steer_mode == STEER_MD_CRAB) ? STEER_CRAB_MAX_DEG : STEER_ACKERMANN_MAX_DEG;
 
 	if(steer_pct > 100.0f)			{steer_pct = 100.0f;}
 	else if(steer_pct < -100.0f)	{steer_pct = -100.0f;}
 
-	deg = steer_pct * STEER_ANGLE_MAX_DEG / 100.0f;
+	deg = steer_pct * max_deg / 100.0f;
 	steer->deg_target = deg;
 
 	switch(steer_mode)
@@ -157,14 +160,19 @@ void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, ps
 	}
 }
 
-// 목표 -> 명령 바이패스 (각 = 목표, 각속도 · 각가감속도 = 0 기본값)
+// 목표 -> 명령 바이패스 (각 = 목표 (±STEER_ANGLE_MAX_DEG 제한), 각속도 · 각가감속도 = 0 기본값)
 static void Bypass_Steer_Cmd(pst_proc_steer steer)
 {
 	uint8_t ch;
+	float deg;
 
 	for(ch = 0; ch < PROC_CH_CNT; ch++)
 	{
-		steer->whl_deg_cmd[ch] = steer->whl_deg_target[ch];
+		deg = steer->whl_deg_target[ch];
+		if(deg > STEER_ANGLE_MAX_DEG)			{deg = STEER_ANGLE_MAX_DEG;}
+		else if(deg < -STEER_ANGLE_MAX_DEG)	{deg = -STEER_ANGLE_MAX_DEG;}
+
+		steer->whl_deg_cmd[ch] = deg;
 		steer->whl_dps_cmd[ch] = 0.0f;
 		steer->whl_acc_dps2_cmd[ch] = 0.0f;
 		steer->whl_dec_dps2_cmd[ch] = 0.0f;
@@ -203,6 +211,27 @@ void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer)
 		default:
 			Bypass_Steer_Cmd(steer);
 			break;
+	}
+}
+
+// 제로턴 바퀴별 기어 (0:P, 1:R, 2:N, 3:D) : 우회전 FL D / FR R / RL D / RR R, 좌회전 FL R / FR D / RL R / RR D, 방향 없음 = N
+//  조건 (ctrl_mode) : 차량 기어 D 일 때만, 방향 바꿈은 4축 정지 + 기어 변경 완료 후, 회전 속도 = 가속 값, 멈출 때 = 브레이크
+void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT])
+{
+	if(dir == ZERO_TURN_DIR_RIGHT)
+	{
+		gear[PROC_CH_FL] = 3;	gear[PROC_CH_FR] = 1;
+		gear[PROC_CH_RL] = 3;	gear[PROC_CH_RR] = 1;
+	}
+	else if(dir == ZERO_TURN_DIR_LEFT)
+	{
+		gear[PROC_CH_FL] = 1;	gear[PROC_CH_FR] = 3;
+		gear[PROC_CH_RL] = 1;	gear[PROC_CH_RR] = 3;
+	}
+	else
+	{
+		gear[PROC_CH_FL] = 2;	gear[PROC_CH_FR] = 2;
+		gear[PROC_CH_RL] = 2;	gear[PROC_CH_RR] = 2;
 	}
 }
 

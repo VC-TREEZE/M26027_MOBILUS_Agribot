@@ -7,6 +7,7 @@
  *   좌 스틱 종 : 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±RMT_CRSF_ACC_DEADBAND_RAW 불감대)
  *   우 스틱 종 : 최대 속도 (아래 끝 0 % ~ 위 끝 100 %, 위치 유지형) -> RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS
  *   우 스틱 횡 : 조향 -100.0 ~ +100.0 % (왼쪽 + : 차량 조향각 부호와 같음)
+ *               제로턴 방향 +1 왼쪽 / -1 오른쪽 / 0 (±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 안), 회전 속도는 가속 값
  *   스위치 (1) 바깥으로 민 위치 / (2) 가운데 / (3) 당긴 위치
  *    SF (2단) : (1) EMS OFF, (2) EMS ON
  *    SE : (1) 제어권 OFF, (2) 제어권 ON 속도 제어, (3) 제어권 ON 토크 제어
@@ -95,6 +96,7 @@ static void Reset_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 	rmt->acc_pct_cmd = 0.0f;
 	rmt->brk_pct_cmd = 0.0f;
 	rmt->steer_pct_cmd = 0.0f;
+	rmt->zero_turn_dir_cmd = 0;
 	rmt->max_spd_pct_cmd = 0.0f;
 	rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MIN_MPS;
 	rmt->ems_cmd = 0;
@@ -123,6 +125,11 @@ static void Proc_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 
 	// 우 스틱 횡방향 : 조향 -100.0 ~ +100.0 % (스틱 오른쪽 + -> 조향 왼쪽 + 로 뒤집음)
 	rmt->steer_pct_cmd = -rmt->r_stick_x_pct_st;
+
+	// 제로턴 방향 : 우 스틱 횡 방향만 (불감대 ±10 %)
+	if(rmt->steer_pct_cmd > RMT_CRSF_ZERO_TURN_DEADBAND_PCT)		{rmt->zero_turn_dir_cmd = 1;}	// 왼쪽 (ZERO_TURN_DIR_LEFT)
+	else if(rmt->steer_pct_cmd < -RMT_CRSF_ZERO_TURN_DEADBAND_PCT)	{rmt->zero_turn_dir_cmd = -1;}	// 오른쪽 (ZERO_TURN_DIR_RIGHT)
+	else															{rmt->zero_turn_dir_cmd = 0;}
 
 	// SF (2단) : (1) EMS OFF, (2) EMS ON
 	rmt->ems_cmd = (rmt->sw_st[PROC_RMT_SW_F] == RMT_CRSF_SW2_POS2) ? 1 : 0;

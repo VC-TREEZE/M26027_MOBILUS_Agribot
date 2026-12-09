@@ -157,6 +157,7 @@ typedef struct tag_st_proc_rmt
 	float acc_pct_cmd;						// 가속 0 ~ 100.0 % (좌 스틱 종 위)
 	float brk_pct_cmd;						// 브레이크 0 ~ 100.0 % (좌 스틱 종 아래)
 	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡, 왼쪽 + = 차량 조향각 부호)
+	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 왼쪽, -1 오른쪽, 0 없음 (우 스틱 횡 ±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 불감대)
 	float max_spd_pct_cmd;					// 최대 속도 설정 0 ~ 100.0 % (우 스틱 종, 아래 끝 = 0)
 	float max_spd_mps_cmd;					// 최대 속도 m/s (RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS)
 	uint8_t ems_cmd;						// 0:EMS OFF, 1:EMS ON (SF)
@@ -178,7 +179,7 @@ typedef struct tag_st_proc_rmt
 //  각도 부호 : 직진 = 0, 좌 = + (deg)
 typedef struct tag_st_proc_steer
 {
-	float deg_target;						// 차량 대표 조향각 deg (±STEER_ANGLE_MAX_DEG)
+	float deg_target;						// 차량 대표 조향각 deg (전륜 · 후륜 · 역위상 ±STEER_ACKERMANN_MAX_DEG, 크랩 ±STEER_CRAB_MAX_DEG)
 	float whl_deg_target[PROC_CH_CNT];		// 바퀴별 목표 각 deg (조향 모드 반영)
 	float whl_deg_cmd[PROC_CH_CNT];			// 바퀴별 명령 각 deg
 	float whl_dps_cmd[PROC_CH_CNT];			// 바퀴별 각속도 deg/s (0 = 기본값)

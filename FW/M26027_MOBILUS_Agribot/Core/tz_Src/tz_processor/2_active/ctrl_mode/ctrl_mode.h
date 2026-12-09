@@ -14,9 +14,15 @@
 
 // Steer angle (deg, straight = 0, left = +)
 //  M26027 : no speed-dependent max angle (VCU DAS_RMT_STR_MD_4W_* not used)
-#define STEER_ANGLE_MAX_DEG			(90.0f)		// max / min steer angle +-90 deg
+#define STEER_ANGLE_MAX_DEG			(90.0f)		// mechanical max / min steer angle +-90 deg (cmd clamp)
+#define STEER_ACKERMANN_MAX_DEG		(30.0f)		// front / rear / opposite(4WS) : max wheel(inner) angle 30 deg
+#define STEER_CRAB_MAX_DEG			STEER_ANGLE_MAX_DEG		// crab : no Ackermann, mechanical max
 #define STEER_ZERO_TURN_DEG			(45.0f)		// zero turn wheel angle (temporary) : FL -, FR +, RL +, RR -
 #define STEER_SELF_PARKING_DEG		(45.0f)		// self parking X wheel angle (temporary) : FL +, FR -, RL -, RR +
+
+// Zero turn direction (rmt.zero_turn_dir_cmd) : +1 left (CCW), -1 right (CW), 0 none
+#define ZERO_TURN_DIR_LEFT			(1)
+#define ZERO_TURN_DIR_RIGHT			(-1)
 
 // Steer mode (proc_comm.vcu_steer_mode, rmt.steer_md_cmd)
 #define STEER_MD_FRONT				0
@@ -43,6 +49,7 @@ void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, ps
 void Calc_Steer_Cmd_Ackermann_2WS(pst_proc_steer steer);
 void Calc_Steer_Cmd_Ackermann_4WS(pst_proc_steer steer);
 void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer);
+void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT]);
 void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double steer_angle_deg, double* spd_fl, double* spd_fr, double* spd_rl, double* spd_rr);
 
 void Processor_Ctrl_Mode(void);
