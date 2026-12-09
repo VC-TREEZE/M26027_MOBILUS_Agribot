@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261209 [수정] MON VCU_BAT_ST LV_BAT_VOL 삭제 (DBC 자리 공백) (Claude)
 - 261209 [개발] 명령 제어 부저(VCU_SYS_CMD Buzzer) 추가, MOBILUS_MON 송신 값 채움 (Bulk / Individual 구분) (Claude, 실기 미검증)
 - 261209 [수정] 조향 + = 오른쪽 CMD · MON · DBC 통일, MON 조향 신호 채움, 최대 속도 10 m/s 고정 · 끊김 1000 ms DBC 반영 (Claude)
 - 261209 [개발] MOBILUS_CMD 명령 제어 Bulk 처리 (proc_comm.cmd 파싱, 제어권 요청 · EMS, ctrl_cmd_ctrl_bulk) (Claude, 실기 미검증)
@@ -47,5 +48,4 @@
 - 261209 [개발] 리모컨 키 매칭 (가속 · 브레이크 · 최대 속도 · 조향, EMS · 제어권 · 기어 · P · 조향 모드), VCU ctrl_mode 분석 (Claude)
 - 261209 [수정] proc_comm 미사용 변수 삭제(bat_est_*, remote_key_* 일부), 틀 복원 후 기능 점검 (Claude)
 - 261209 [수정] 사용하지 않는 CRSF 표준 텔레메트리 타입 코드 삭제, 구조체 설계는 주석으로 보관 (Claude)
-- 261209 [개발] 배터리 BMS SPP121 CAN 수신 적용 (CAN1, 파싱 · proc_comm.bat · J1939 BAT_ST · 통신 상태) (Claude, 실기 미검증)
 <!-- recent-updates:end -->

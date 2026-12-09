@@ -222,7 +222,6 @@ BO_ 2566866304 VCU_BAT_ST: 8 VCU
  SG_ HV_BAT_SOC : 0|16@1+ (0.1,0) [0|100] "%" CMD_CTRL
  SG_ HV_BAT_VOL : 16|16@1+ (0.01,0) [0|642.55] "V" CMD_CTRL
  SG_ HV_BAT_CURR : 32|16@1+ (0.1,-3200) [-3200|3225.5] "A" CMD_CTRL
- SG_ LV_BAT_VOL : 48|16@1+ (0.01,0) [0|642.55] "V" CMD_CTRL
 
 
 CM_ "M26027 Agribot J1939 (Prop B). Intel, unsigned+offset, 2-bit states (00 off/01 on/10 err/11 N/A), unused bits=1.";
@@ -342,11 +341,10 @@ CM_ BO_ 2566864000 "PGN 0xFF3C, Prio 6, SA 0x80, 50ms. [Drive motor] Wheel speed
 CM_ BO_ 2566864256 "PGN 0xFF3D, Prio 6, SA 0x80, 50ms. [Drive motor] Measured current. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566865024 "PGN 0xFF40, Prio 6, SA 0x80, 50ms. [Steering motor] Angle. Index 1~4 = FL/FR/RL/RR, + = right";
 CM_ BO_ 2566865280 "PGN 0xFF41, Prio 6, SA 0x80, 100ms. [Steering motor] State, 1 byte per wheel (FL/FR/RL/RR). Bytes 4..7 = 0xFF";
-CM_ BO_ 2566866304 "PGN 0xFF45, Prio 6, SA 0x80, 100ms. [Battery] 48V battery & LV voltage";
+CM_ BO_ 2566866304 "PGN 0xFF45, Prio 6, SA 0x80, 100ms. [Battery] 48V battery. Bytes 6..7 reserved (0xFF, LV_BAT_VOL removed)";
 CM_ SG_ 2566866304 HV_BAT_SOC "SOC (raw 0~1000)";
 CM_ SG_ 2566866304 HV_BAT_VOL "Pack voltage";
 CM_ SG_ 2566866304 HV_BAT_CURR "Pack current, + discharge (sign to be confirmed)";
-CM_ SG_ 2566866304 LV_BAT_VOL "LV voltage";
 
 BA_DEF_ "BusType" STRING ;
 BA_DEF_ "ProtocolType" STRING ;
@@ -584,7 +582,6 @@ BA_ "SPN" SG_ 2566865280 StrMot4_Fault 520333;
 BA_ "SPN" SG_ 2566866304 HV_BAT_SOC 520334;
 BA_ "SPN" SG_ 2566866304 HV_BAT_VOL 520335;
 BA_ "SPN" SG_ 2566866304 HV_BAT_CURR 520336;
-BA_ "SPN" SG_ 2566866304 LV_BAT_VOL 520337;
 
 VAL_ 2365522049 Request_Cmd_Ctrl_Md 0 "Release" 1 "Request" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365522049 Emergency 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
