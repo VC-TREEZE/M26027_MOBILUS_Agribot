@@ -1,7 +1,7 @@
 # M26027 USER_CMD 사용법 (0x010 조향 · 0x011 구동)
 
 - 작성: 2026-12-03
-- 수정: 2026-12-08 (구동·조향 명령 API 적용)
+- 수정: 2026-12-08 (구동·조향 명령 API 적용), 2026-12-09 (테스트 베드 CAN2 수신 · 제어 권한 조건)
 - DBC: `M26027_USER_CMD_CTRL.dbc` (같은 폴더)
 - 펌웨어: `FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_can/USER_CMD/`, `.../tz_processor/1_parsing/USER_CMD/`
 - 용도: 프로세스 동작 검증용 데모(시험) 명령. 검증이 끝나면 삭제할 예정.
@@ -10,22 +10,23 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 버스 | CAN1 (모니터링 · 유저 명령 버스) |
+| 버스 | CAN2 (테스트 베드, 전륜 조향·구동 CANopen 버스와 같은 버스) |
 | 속도 | 500 kbps, Classic CAN |
 | ID | 11bit 표준 ID `0x010` 조향, `0x011` 구동 |
 | DLC | 8 (8이 아니면 무시) |
 | 바이트 순서 | Little Endian (Intel, 하위 바이트 먼저) |
 | 송신 주기 | 100 ms 권장 (DBC `GenMsgCycleTime` = 100) |
 | 수신 끊김 | 1000 ms 동안 못 받으면 끊김 처리 (아래 3.3절, 4.3절) |
+| 제어 권한 | 아무도 권한이 없을 때(`proc_comm.vcu_ctrl_priority` = 0)만 처리. 리모컨·명령 제어가 권한을 가지면 수신 끊김과 같이 처리 |
 
 ## 2. 처리 구조
 
 명령 처리는 조향(0x010)과 구동(0x011)이 같은 구조입니다. 유저 명령 파싱부는 **명령 API(`str_ch_api.h`, `drv_ch_api.h`)만 호출하고**, 조건 판단과 모터 송신은 `2_active`의 채널 명령이 합니다.
 
 ```
-CAN1 수신 (ISR)            tz_can.c RXCAN1 -> RXCAN_USER_CMD()        : ID별로 8바이트 복사
+CAN2 수신 (ISR)            tz_can.c RXCAN2 -> RXCAN_USER_CMD()        : ID별로 8바이트 복사
         |
-파싱 (메인 루프)           PAR_USER_CMD.c  Data_Parsing_USER_CMD()     : 새 패킷 복사, 수신 끊김 판단
+파싱 (메인 루프)           PAR_USER_CMD.c  Data_Parsing_USER_CMD()     : 새 패킷 복사, 수신 끊김 · 제어 권한(None) 판단
         |
 값 입력                    PAR_USER_CMD_PROC.c
                              0x010 -> Proc_Parsing_Data_USER_CMD_STR() : Ctrl_Steer_STR_CH / Ctrl_Home_STR_CH
