@@ -72,6 +72,7 @@ void Ctrl_Set_Limit_STR_SYNC(float dps, float acc_dps2, float dec_dps2);
 // 상태
 uint8_t IS_Done_STR_SYNC(void);
 uint8_t Get_State_STR_SYNC(void);
+uint8_t Get_Cmd_STR_SYNC(uint8_t *steer_mode, float *deg);
 
 // 계산 (차량 치수 사용)
 float Get_Max_Deg_STR_SYNC(uint8_t steer_mode);

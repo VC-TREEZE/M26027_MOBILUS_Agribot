@@ -582,6 +582,14 @@ void Ctrl_Set_Limit_STR_SYNC(float dps, float acc_dps2, float dec_dps2)
 	_lim_dec_STR_SYNC = (dec_dps2 > 0.0f) ? dec_dps2 : 0.0f;
 }
 
+// 마지막 입력 명령 (Ctrl_Steer_STR_SYNC) : 반환 true = 입력 있음 (EMS 해제 후 복귀용)
+uint8_t Get_Cmd_STR_SYNC(uint8_t *steer_mode, float *deg)
+{
+	*steer_mode = _cmd_mode_STR_SYNC;
+	*deg = _cmd_deg_STR_SYNC;
+	return _is_cmd_STR_SYNC;
+}
+
 // 명령 목표 도착 (TRACK : 대표각 = 목표 · 정지, MOVE : 고정 각 모드 이동 끝). 실제 바퀴 각은 IS_Steer_Aligned 로 확인
 uint8_t IS_Done_STR_SYNC(void)
 {

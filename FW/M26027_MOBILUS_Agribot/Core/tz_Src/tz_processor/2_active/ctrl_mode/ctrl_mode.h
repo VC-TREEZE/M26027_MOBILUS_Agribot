@@ -22,6 +22,14 @@
 
 #define STEER_ALIGN_TOL_DEG			(3.0f)		// steer aligned : |angle_st - target| <= 3 deg (4 wheels) before drive
 
+// Ctrl mode period (EMS / stop sequence / control owner) : same as drive / steer command period
+#define CTRL_MODE_PERIOD_MS			(10U)
+
+// EMS sequence step (Proc_Emergency_Ctrl_Mode)
+#define CTRL_EMS_STEP_IDLE			STEP0		// no EMS
+#define CTRL_EMS_STEP_STOP_WAIT		STEP1		// drive emergency stop (0x11) -> wait 4 wheels stopped
+#define CTRL_EMS_STEP_PARKING		STEP2		// self parking (X) + emergency stop hold
+
 // Stop sequence (brake = reverse torque decel) : brake += STEP every PERIOD, use max(sequence, remote brake)
 #define CTRL_STOP_BRK_STEP_PCT		(1.0f)		// stop sequence brake step % (VCU stop_cmd 1 %)
 #define CTRL_STOP_BRK_PERIOD_MS		(20U)		// stop sequence brake step period ms

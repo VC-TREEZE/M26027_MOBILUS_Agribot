@@ -228,8 +228,180 @@ void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double
     }
 }
 
-uint32_t stop_cmd_proc_time_tick = 0;
-void Processor_Ctrl_Mode(void)
+/*
+ * EMS / 정지 시퀀스 (VCU 교통정리 sys_control 결과 처리, 제어 권한보다 먼저)
+ *
+ *  EMS (proc_comm.emergency_stop_cmd != 0 : 리모컨 SF · J1939 Emergency, 같은 과정)
+ *   CTRL_EMS_STEP_IDLE       : EMS 들어오면 직전 조향 명령 저장 (Get_Cmd_STR_SYNC)
+ *   CTRL_EMS_STEP_STOP_WAIT  : 구동 긴급정지 (Ctrl_Emg_Stop_DRV_CH, 0x11) -> 4륜 정지 확인 (IS_Stopped_DRV_CH, 준비된 채널만)
+ *   CTRL_EMS_STEP_PARKING    : 셀프 파킹 (Ctrl_Steer_STR_SYNC(STEER_MD_SELF_PARKING), X자) + 긴급정지 유지
+ *   EMS 해제                 : 구동 해제 (Ctrl_Release_DRV_CH, 가속 0 을 한 번 받아야 출발)
+ *                              조향 = EMS 직전 명령 (직전 명령 없으면 전륜 직진 0)
+ *
+ *  정지 (proc_comm.stop_cmd = 1 : 제어 권한이 없어질 때 sys_control 이 1)
+ *   CTRL_STOP_BRK_PERIOD_MS 마다 브레이크 CTRL_STOP_BRK_STEP_PCT 증가 (최대 100 %) -> 명령 API 가 역토크 제동 -> 정지 -> 위치 고정
+ *   준비된 4륜 위치 고정 (IS_Lock_DRV_CH) 이면 stop_cmd = 0, 브레이크 0 (끝)
+ *
+ *  EMS 중 · 정지 중에는 제어 권한별 처리를 하지 않는다. (USER_CMD 데모도 파싱에서 막음)
+ */
+
+static st_timer _timer_active_Ctrl_Mode;
+static uint8_t _STEP_Ctrl_Mode = STEP0;
+static void Set_Wait_Time_Active_Ctrl_Mode(uint32_t delay)
+{
+	_timer_active_Ctrl_Mode.delay_ms = delay;
+	_timer_active_Ctrl_Mode.start_tick = HAL_GetTick();
+}
+static uint8_t Check_Wait_Time_Active_Ctrl_Mode(void)
+{
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_active_Ctrl_Mode.start_tick, HAL_GetTick());
+
+	if(diff_time < _timer_active_Ctrl_Mode.delay_ms)	{return TIMER_WAIT;}
+	return TIMER_END;
+}
+
+static st_timer _timer_stop_Ctrl_Mode;
+static void Set_Wait_Time_Stop_Ctrl_Mode(uint32_t delay)
+{
+	_timer_stop_Ctrl_Mode.delay_ms = delay;
+	_timer_stop_Ctrl_Mode.start_tick = HAL_GetTick();
+}
+static uint8_t Check_Wait_Time_Stop_Ctrl_Mode(void)
+{
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_stop_Ctrl_Mode.start_tick, HAL_GetTick());
+
+	if(diff_time < _timer_stop_Ctrl_Mode.delay_ms)	{return TIMER_WAIT;}
+	return TIMER_END;
+}
+
+static uint8_t _STEP_ems_Ctrl_Mode = CTRL_EMS_STEP_IDLE;
+static uint8_t _is_steer_saved_Ctrl_Mode = false;			// EMS 직전 조향 명령 있음
+static uint8_t _steer_md_saved_Ctrl_Mode = STEER_MD_FRONT;	// EMS 직전 조향 모드
+static float _steer_deg_saved_Ctrl_Mode = 0.0f;				// EMS 직전 대표각 deg
+static uint8_t _is_stop_run_Ctrl_Mode = false;				// 정지 시퀀스 진행 중
+static float _stop_brk_pct_Ctrl_Mode = 0.0f;				// 정지 시퀀스 브레이크 %
+
+
+// 준비된 구동 채널이 모두 정지 (준비 안 된 채널은 제외)
+static uint8_t IS_Drv_All_Stopped_Ctrl_Mode(void)
+{
+	uint8_t ch;
+
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		if(IS_Ready_DRV_CH(ch) != true)		{continue;}
+		if(IS_Stopped_DRV_CH(ch) != true)	{return false;}
+	}
+	return true;
+}
+
+// 준비된 구동 채널이 모두 위치 고정 (준비 안 된 채널은 제외)
+static uint8_t IS_Drv_All_Lock_Ctrl_Mode(void)
+{
+	uint8_t ch;
+
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		if(IS_Ready_DRV_CH(ch) != true)	{continue;}
+		if(IS_Lock_DRV_CH(ch) != true)	{return false;}
+	}
+	return true;
+}
+
+// EMS : 반환 true = EMS 처리 중 (제어 권한별 처리 안 함)
+static uint8_t Proc_Emergency_Ctrl_Mode(void)
+{
+	if(proc_comm.emergency_stop_cmd == 0U)
+	{
+		// EMS 해제 : 구동 해제 + 조향 EMS 직전 명령으로 복귀
+		if(_STEP_ems_Ctrl_Mode != CTRL_EMS_STEP_IDLE)
+		{
+			(void)Ctrl_Release_DRV_CH(DRV_CH_ALL);
+			if(_is_steer_saved_Ctrl_Mode == true)	{Ctrl_Steer_STR_SYNC(_steer_md_saved_Ctrl_Mode, _steer_deg_saved_Ctrl_Mode);}
+			else									{Ctrl_Steer_STR_SYNC(STEER_MD_FRONT, 0.0f);}
+			_STEP_ems_Ctrl_Mode = CTRL_EMS_STEP_IDLE;
+		}
+		return false;
+	}
+
+	switch(_STEP_ems_Ctrl_Mode)
+	{
+		case CTRL_EMS_STEP_IDLE:
+			{
+				// EMS 들어옴 : 직전 조향 명령 저장, 정지 시퀀스 중단 (해제 후 stop_cmd 남아 있으면 처음부터)
+				_is_steer_saved_Ctrl_Mode = Get_Cmd_STR_SYNC(&_steer_md_saved_Ctrl_Mode, &_steer_deg_saved_Ctrl_Mode);
+				_is_stop_run_Ctrl_Mode = false;
+				_stop_brk_pct_Ctrl_Mode = 0.0f;
+
+				(void)Ctrl_Emg_Stop_DRV_CH(DRV_CH_ALL);
+				_STEP_ems_Ctrl_Mode = CTRL_EMS_STEP_STOP_WAIT;
+			}
+			break;
+		case CTRL_EMS_STEP_STOP_WAIT:
+			{
+				// 긴급정지 유지 (매 주기, 채널 재초기화 후에도 다시 적용)
+				(void)Ctrl_Emg_Stop_DRV_CH(DRV_CH_ALL);
+				if(IS_Drv_All_Stopped_Ctrl_Mode() != true)	{break;}
+
+				// 4륜 정지 -> 셀프 파킹 (X자)
+				Ctrl_Steer_STR_SYNC(STEER_MD_SELF_PARKING, 0.0f);
+				_STEP_ems_Ctrl_Mode = CTRL_EMS_STEP_PARKING;
+			}
+			break;
+		case CTRL_EMS_STEP_PARKING:
+			{
+				(void)Ctrl_Emg_Stop_DRV_CH(DRV_CH_ALL);
+			}
+			break;
+		default:
+			{
+				_STEP_ems_Ctrl_Mode = CTRL_EMS_STEP_IDLE;
+			}
+			break;
+	}
+	return true;
+}
+
+// 정지 : 반환 true = 정지 시퀀스 처리 중 (제어 권한별 처리 안 함)
+static uint8_t Proc_Stop_Ctrl_Mode(void)
+{
+	if(proc_comm.stop_cmd == 0U)
+	{
+		_is_stop_run_Ctrl_Mode = false;
+		_stop_brk_pct_Ctrl_Mode = 0.0f;
+		return false;
+	}
+
+	if(_is_stop_run_Ctrl_Mode != true)
+	{
+		_is_stop_run_Ctrl_Mode = true;
+		_stop_brk_pct_Ctrl_Mode = 0.0f;
+		Set_Wait_Time_Stop_Ctrl_Mode(0U);
+	}
+
+	// 브레이크 순차 증가
+	if(TIMER_END == Check_Wait_Time_Stop_Ctrl_Mode())
+	{
+		_stop_brk_pct_Ctrl_Mode += CTRL_STOP_BRK_STEP_PCT;
+		if(_stop_brk_pct_Ctrl_Mode > 100.0f)	{_stop_brk_pct_Ctrl_Mode = 100.0f;}
+		Set_Wait_Time_Stop_Ctrl_Mode(CTRL_STOP_BRK_PERIOD_MS);
+	}
+
+	// 4륜 위치 고정 -> 정지 끝
+	if((_stop_brk_pct_Ctrl_Mode > 0.0f) && (IS_Drv_All_Lock_Ctrl_Mode() == true))
+	{
+		proc_comm.stop_cmd = 0;
+		_is_stop_run_Ctrl_Mode = false;
+		_stop_brk_pct_Ctrl_Mode = 0.0f;
+		return false;
+	}
+
+	(void)Ctrl_Brake_DRV_CH(DRV_CH_ALL, _stop_brk_pct_Ctrl_Mode);
+	return true;
+}
+
+
+static void Proc_Ctrl_Mode(void)
 {
 //	uint8_t epb_fl_st = W7_EPB_FRONT_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_L;
 //	uint8_t epb_fr_st = W7_EPB_FRONT_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_R;
@@ -255,101 +427,8 @@ void Processor_Ctrl_Mode(void)
 //        Reset_Command_Zero_Turn();
 //    zero_turn_owner_prev = zero_turn_owner;
 
-//	//Emergency Stop
-//	if(proc_comm.emergency_stop_cmd != 0)
-//	{
-//        //EMS 상태 처리 1. 주행 상태 확인 -> 정지 시퀀스 진행 (브레이크 + 4.0%)
-//        if(proc_comm.is_drv_mt_fl_busy_state == true
-//			|| proc_comm.is_drv_mt_fr_busy_state == true
-//			|| proc_comm.is_drv_mt_rl_busy_state == true
-//			|| proc_comm.is_drv_mt_rr_busy_state == true)
-//        {
-//			uint32_t diff_tick = 0;
-//			if(stop_cmd_proc_time_tick == 0)
-//			{
-//				stop_cmd_proc_time_tick = HAL_GetTick();
-//			}
-//			diff_tick = CAL_DIFF_TIMER_TICK(stop_cmd_proc_time_tick, HAL_GetTick());
-//			if(diff_tick >= 20)
-//			{
-//				stop_cmd_proc_time_tick = HAL_GetTick();
-//				proc_comm.vcu_brake_press_target += 4.0;
-//				if(proc_comm.vcu_brake_press_target > VCU_BULK_BRAKE_MAX_PERCENT)
-//				{
-//					proc_comm.vcu_brake_press_target = VCU_BULK_BRAKE_MAX_PERCENT;
-//				}
-//			}
-//
-//			// 속도 값을 0 으로 설정
-//			// #### CODE ####
-//        }
-//        //EMS 상태 처리 2. 정지 상태 확인 -> EPB(Brake) 진행
-//        else if(false)	//epb_fl_st != 1 || epb_fr_st != 1 || epb_rl_st != 1 || epb_rr_st != 1)
-//        {
-//
-//            proc_comm.vcu_ctrl_mode = 0;
-//            proc_comm.vcu_gear_mode = 0;
-//        }
-//        // EMS 상태 처리 3. EPB(Brake) 상태 확인 -> 브레이크값0, 속도값0
-//		else
-//		{
-//            proc_comm.vcu_ctrl_mode = 0;					// 0:bulk, 1:individual
-//            proc_comm.vcu_gear_mode = 0;
-//			// 브레이크 값 0, 속도 값 0 으로 설정
-//			// #### CODE ####
-//		}
-//
-//		return;
-//	}
-//
-//	if(proc_comm.stop_cmd != 0)
-//	{
-//        if(proc_comm.is_drv_mt_fl_busy_state == true
-//			|| proc_comm.is_drv_mt_fr_busy_state == true
-//			|| proc_comm.is_drv_mt_rl_busy_state == true
-//			|| proc_comm.is_drv_mt_rr_busy_state == true)
-//        {
-//			// 정지 모드 - 일정 시간에 따라 브레이크 값을 올린다. (x + 1.0)%
-//			uint32_t diff_tick = 0;
-//			if(stop_cmd_proc_time_tick == 0)
-//			{
-//				stop_cmd_proc_time_tick = HAL_GetTick();
-//			}
-//			diff_tick = CAL_DIFF_TIMER_TICK(stop_cmd_proc_time_tick, HAL_GetTick());
-//			if(diff_tick >= 20)
-//			{
-//				stop_cmd_proc_time_tick = HAL_GetTick();
-//				proc_comm.vcu_brake_press_target += 1.0;
-//				if(proc_comm.vcu_brake_press_target > VCU_BULK_BRAKE_MAX_PERCENT)
-//				{
-//					proc_comm.vcu_brake_press_target = VCU_BULK_BRAKE_MAX_PERCENT;
-//				}
-//			}
-//
-//			// 속도 값을 0 으로 설정
-//			// #### CODE ####
-//
-//        }
-//        // 정지모드 상태 처리 2. 정지 상태 확인 -> EPB(Brake) 진행
-//        else if(false)	//epb_fl_st != 1 || epb_fr_st != 1 || epb_rl_st != 1 || epb_rr_st != 1)
-//        {
-//			//2. EPB = 1;
-//            proc_comm.vcu_ctrl_mode = 0;					// 0:bulk, 1:individual
-//            proc_comm.vcu_gear_mode = 0;
-//        }
-//        // 정지모드 상태 처리 3. EPB(Brake) 상태 확인 -> 브레이크값0, 속도값
-//		else
-//		{
-//			proc_comm.stop_cmd = 0;
-//            proc_comm.vcu_ctrl_mode = 0;					// 0:bulk, 1:individual
-//            proc_comm.vcu_gear_mode = 0;
-//			// 브레이크 값 0, 속도 값 0 으로 설정
-//			// #### CODE ####
-//		}
-//
-//		return;
-//	}
-//	stop_cmd_proc_time_tick = 0;
+	if(Proc_Emergency_Ctrl_Mode() == true)	{return;}
+	if(Proc_Stop_Ctrl_Mode() == true)		{return;}
 
 	//0:None, 1:Remote, 2:CmdCtrl
 	switch(proc_comm.vcu_ctrl_priority)
@@ -370,5 +449,25 @@ void Processor_Ctrl_Mode(void)
 			}
 			break;
 	}
+}
 
+// 제어 모드 처리 : CTRL_MODE_PERIOD_MS 주기
+void Processor_Ctrl_Mode(void)
+{
+	switch(_STEP_Ctrl_Mode)
+	{
+		case STEP0:
+			{
+				if(TIMER_END != Check_Wait_Time_Active_Ctrl_Mode())	{	break;	}
+
+				Proc_Ctrl_Mode();
+				Set_Wait_Time_Active_Ctrl_Mode(CTRL_MODE_PERIOD_MS);
+			}
+			break;
+		default:
+			{
+				_STEP_Ctrl_Mode = STEP0;
+			}
+			break;
+	}
 }

@@ -154,8 +154,9 @@ uint8_t Data_Parsing_USER_CMD(void)
 			break;
 	}
 	// 제어 권한 : 아무도 권한이 없을 때(vcu_ctrl_priority = 0 None)만 유저 명령을 명령 API 로 넣는다.
-	//  리모컨 · 명령 제어가 권한을 가지면 수신 끊김과 같이 처리 (조향 마지막 지령 유지 / 구동 명령 끊김 -> 제동 -> 위치 고정)
-	uint8_t is_free = (proc_comm.vcu_ctrl_priority == 0U) ? true : false;
+	//  EMS(emergency_stop_cmd) · 정지 시퀀스(stop_cmd) 중에도 막는다. (ctrl_mode 가 처리)
+	//  막히면 수신 끊김과 같이 처리 (조향 마지막 지령 유지 / 구동 명령 끊김 -> 제동 -> 위치 고정)
+	uint8_t is_free = ((proc_comm.vcu_ctrl_priority == 0U) && (proc_comm.emergency_stop_cmd == 0U) && (proc_comm.stop_cmd == 0U)) ? true : false;
 
 	// 메시지별 수신 상태 (IS_RD : 메시지별 USER_CMD_PARSING_TIMEOUT_MS 미수신 시 false)
 	Proc_Parsing_Data_USER_CMD_STR(((is_free == true) && (rcv_state == true) && (USER_CMD_PARSING_DATA.IS_RD_cmd_0x010 == true)) ? true : false);
