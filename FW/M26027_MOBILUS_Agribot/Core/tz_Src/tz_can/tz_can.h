@@ -81,6 +81,7 @@ void CanErrorCheck(FDCAN_HandleTypeDef *hfdcan, uint8_t *error_count);
 #include "USER_CMD/tz_can_USER_CMD.h"			// [USER_CMD 데모] 검증 후 삭제
 #include "MOBILUS_CMD/tz_can_MOBILUS_CMD.h"		// J1939 명령제어 -> VCU (수신)
 #include "MOBILUS_MON/tz_can_MOBILUS_MON.h"		// J1939 VCU -> 모니터링 (송신)
+#include "BAT_SPP121/tz_can_BAT_SPP121.h"			// 배터리 BMS -> VCU (수신)
 
 
 #include "tz_can_recovery.h"

@@ -79,6 +79,9 @@ void Notify_VCU_COMMUNICATION_ST_0x18FF3180(void)
 	// IMU 사용 안함 : IMU_Comm_St 주석 처리 (Known_IMU 자리 유지), IMU_ST1~3 송신 안함
 	// MOBILUS_MON_SEND.VCU_COMMUNICATION_ST_0x18FF3180.CMD.IMU_Comm_St = ...;
 
+	// 배터리 통신 : 0=OFF(무수신), 1=ON
+	MOBILUS_MON_SEND.VCU_COMMUNICATION_ST_0x18FF3180.CMD.Battery_Comm_St = (proc_comm.bat.ready_st == true) ? 1U : 0U;
+
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_COMMUNICATION_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_COMMUNICATION_ST_0x18FF3180.b8);
 }
 // 0x18FF3A80 (50ms)
@@ -130,6 +133,14 @@ void Notify_VCU_STEER_MOT_ST2_0x18FF4180(void)
 // 0x18FF4580 (100ms)
 void Notify_VCU_BAT_ST_0x18FF4580(void)
 {
+	pst_VCU_BAT_ST_0x18FF4580 bat_st = &MOBILUS_MON_SEND.VCU_BAT_ST_0x18FF4580.CMD;
+
+	// 배터리 BMS SPP121 (proc_comm.bat, 무수신 시 0) : 리모컨 텔레메트리도 이 값을 복사
+	bat_st->HV_BAT_SOC = Raw_U16_MOBILUS_MON(proc_comm.bat.soc_pct_st, 0.1f, 0.0f);
+	bat_st->HV_BAT_VOL = Raw_U16_MOBILUS_MON(proc_comm.bat.voltage_v_st, 0.01f, 0.0f);
+	bat_st->HV_BAT_CURR = Raw_U16_MOBILUS_MON(proc_comm.bat.current_a_st, 0.1f, -3200.0f);
+	// LV_BAT_VOL : 저전압 배터리 측정 없음 (0)
+
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BAT_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BAT_ST_0x18FF4580.b8);
 }
 

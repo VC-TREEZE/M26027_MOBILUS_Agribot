@@ -22,6 +22,8 @@ void Porsing_Data_Initialize(void)
 	Initialize_MOBILUS_CMD();
 
 	Initialize_RMT_CRSF();
+
+	Initialize_BAT_SPP121();
 }
 
 
@@ -90,6 +92,12 @@ void Parsing_Communication_Data(void)
 
 	// RMT_CRSF - 리모컨 (LPUART1, CRSF) : 500ms 무수신 시 끊김
 	if(true != Data_Parsing_RMT_CRSF())
+	{
+		//Data Parsing Error//
+	}
+
+	// BAT_SPP121 - 배터리 BMS (CAN1) : 2000ms 무수신 시 끊김
+	if(true != Data_Parsing_BAT_SPP121())
 	{
 		//Data Parsing Error//
 	}

@@ -288,6 +288,9 @@ void RXCAN1(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 
 	// 유저 명령 J1939 (확장 ID, SA 0x81)
 	RXCAN_MOBILUS_CMD(head, receive);
+
+	// 배터리 BMS SPP121 (표준 ID 0x501~0x519)
+	RXCAN_BAT_SPP121(head, receive);
 }
 void RXCAN2(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 {	/* Function Description : Rx CAN Data (CAN2) : 전륜 */
@@ -297,7 +300,7 @@ void RXCAN2(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 	// 구동 모터 CANopen (Node 5, 6)
 	RXCAN_CANOPEN_DRV_FL(head, receive);
 	RXCAN_CANOPEN_DRV_FR(head, receive);
-	// 배터리 : 추후 추가
+	// 배터리 : CAN1 (RXCAN1, 0x501~0x504 가 CANopen RPDO4 기본 COB-ID 와 같아 이동)
 
 	RXCAN_W7_EPB_FRONT(head, receive);
 }

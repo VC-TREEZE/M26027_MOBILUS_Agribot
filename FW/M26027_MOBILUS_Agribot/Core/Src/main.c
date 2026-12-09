@@ -149,7 +149,7 @@ int main(void)
 	isr_io_output_initialize();
 
 	FDCAN_Filter_EXT_FIFO0_Add(&hfdcan1, &can1_filter, 0, FDCAN_FILTER_MASK, 0x00FF0081, 0x00FF00FF);	// J1939 유저 명령 : PF 0xFF, SA 0x81
-	FDCAN_Filter_FIFO0_Init(&hfdcan1, &can1_filter, 0, FDCAN_FILTER_RANGE, 0x000, 0x7FF);	// [USER_CMD 데모] 0x010 / 0x011 수신 (삭제 시 0x100 복원)
+	FDCAN_Filter_FIFO0_Init(&hfdcan1, &can1_filter, 0, FDCAN_FILTER_RANGE, 0x000, 0x7FF);	// [USER_CMD 데모] 0x010 / 0x011 + 배터리 0x501~0x519 수신 (USER_CMD 삭제 시 0x100 · 배터리 범위 유지)
 	FDCAN_Filter_FIFO0_Init(&hfdcan2, &can2_filter, 0, FDCAN_FILTER_RANGE, 0x000, 0x7FF);
 	FDCAN_Filter_FIFO0_Init(&hfdcan3, &can3_filter, 0, FDCAN_FILTER_RANGE, 0x000, 0x7FF);
 	FDCAN1_Classic_Header_Init();

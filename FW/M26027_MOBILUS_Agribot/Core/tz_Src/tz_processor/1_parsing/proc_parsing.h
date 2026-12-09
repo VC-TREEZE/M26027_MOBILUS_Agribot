@@ -14,6 +14,7 @@ void Parsing_Communication_Data(void);
 #include "USER_CMD/PAR_USER_CMD.h"			// [USER_CMD 데모] 검증 후 삭제
 #include "MOBILUS_CMD/PAR_MOBILUS_CMD.h"
 #include "RMT_CRSF/PAR_RMT_CRSF.h"
+#include "BAT_SPP121/PAR_BAT_SPP121.h"
 
 
 #endif // __PROC_PARSING_H_

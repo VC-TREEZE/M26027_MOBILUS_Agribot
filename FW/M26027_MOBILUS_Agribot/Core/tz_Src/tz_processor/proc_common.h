@@ -154,6 +154,38 @@ typedef struct tag_st_proc_rmt
 }st_proc_rmt, *pst_proc_rmt;
 
 
+// 배터리 수신 값 (proc_comm.bat) : SJTECH SPP121 48V 100Ah BMS (CAN1)
+//  파싱 PAR_BAT_SPP121_PROC.c 에서만 갱신, 다른 곳은 읽기만
+//  ready_st = 0 (무수신) 이면 값 모두 0
+#define PROC_BAT_CELL_CNT	14		// 셀 전압 01 ~ 14
+#define PROC_BAT_TEMP_CNT	8		// 온도 1 ~ 8
+
+typedef struct tag_st_proc_bat
+{
+	uint8_t ready_st;						// 1: 배터리 정상 수신 (0x501 BMS_Info1 BAT_SPP121_MSG_TIMEOUT_MS 이내 수신)
+	uint32_t alive_st;						// 배터리 메시지 수신 카운트
+
+	float voltage_v_st;						// 팩 전압 V
+	float current_a_st;						// 팩 전류 A (BMS 부호 그대로, 충전/방전 부호 실기 확인)
+	float soc_pct_st;						// 사용자 SOC % (BMS_UserSOC)
+	float real_soc_pct_st;					// 실제 SOC % (BMS_RealSOC)
+	float remain_ah_st;						// 잔여 용량 Ah (DBC 이름 BMS_SOH)
+
+	float cell_v_min_st;					// 셀 최저 전압 V
+	float cell_v_max_st;					// 셀 최고 전압 V
+	float temp_min_c_st;					// 최저 온도 degC
+	float temp_max_c_st;					// 최고 온도 degC
+	float cell_v_st[PROC_BAT_CELL_CNT];		// 셀 전압 V
+	float temp_c_st[PROC_BAT_TEMP_CNT];		// 온도 degC
+
+	uint8_t relay_on_st;					// 1: 릴레이 ON
+	uint8_t charging_st;					// 1: 충전 중
+	uint8_t discharging_st;					// 1: 방전 중
+	uint8_t charger_in_st;					// 1: 충전기 연결
+	uint32_t alarm_bits_st;					// 0x504 Byte2~5 원시 비트 (bit0 = DBC bit16 BMS_CellVoltCut ... bit24 = bit40 BMS_CurrentTooLow) : 오류 코드 설계용
+}st_proc_bat, *pst_proc_bat;
+
+
 typedef struct tag_st_proc_common_set
 {
 	// User Variable
@@ -211,6 +243,9 @@ typedef struct tag_st_proc_common_set
 
 	// 리모컨 수신 값 (파싱 PAR_RMT_CRSF_PROC.c 에서 갱신)
 	st_proc_rmt rmt;
+
+	// 배터리 수신 값 (파싱 PAR_BAT_SPP121_PROC.c 에서 갱신)
+	st_proc_bat bat;
 
 }st_proc_common_set, *pst_proc_common_set;
 extern st_proc_common_set proc_comm;
