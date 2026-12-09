@@ -10,7 +10,7 @@
 
 
 // 스위치 번호(PROC_RMT_SW_*) -> 채널 번호
-static const uint8_t _rmt_sw_ch[PROC_RMT_SW_CNT] =
+static const uint8_t _sw_ch_RMT_CRSF[PROC_RMT_SW_CNT] =
 {
 	[PROC_RMT_SW_A] = RMT_CRSF_CH_SW_A,
 	[PROC_RMT_SW_B] = RMT_CRSF_CH_SW_B,
@@ -23,7 +23,7 @@ static const uint8_t _rmt_sw_ch[PROC_RMT_SW_CNT] =
 };
 
 // 다이얼 번호(PROC_RMT_POT_*) -> 채널 번호
-static const uint8_t _rmt_pot_ch[PROC_RMT_POT_CNT] =
+static const uint8_t _pot_ch_RMT_CRSF[PROC_RMT_POT_CNT] =
 {
 	[PROC_RMT_POT_S1] = RMT_CRSF_CH_POT_S1,
 	[PROC_RMT_POT_S2] = RMT_CRSF_CH_POT_S2,
@@ -33,7 +33,7 @@ static const uint8_t _rmt_pot_ch[PROC_RMT_POT_CNT] =
 
 
 // 11bit 원시값 -> -100 ~ +100 %
-static float _rmt_raw_to_pct(uint16_t raw)
+static float Raw_To_Pct_RMT_CRSF(uint16_t raw)
 {
 	float pct = ((float)raw - RMT_CRSF_RAW_CENTER) * 100.0f / RMT_CRSF_RAW_SPAN;
 
@@ -44,9 +44,9 @@ static float _rmt_raw_to_pct(uint16_t raw)
 }
 
 // 스틱 % : 방향 적용 + 중립 불감대 (불감대 밖은 0 ~ 100 % 로 다시 펼쳐 끊김 없이 이어짐)
-static float _rmt_stick_pct(uint8_t ch, float dir)
+static float Stick_Pct_RMT_CRSF(uint8_t ch, float dir)
 {
-	float pct = _rmt_raw_to_pct(CRSF_PAR_DATA.CH_RAW[ch]) * dir;
+	float pct = Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[ch]) * dir;
 	float mag = (pct < 0.0f) ? -pct : pct;
 
 	if(mag <= RMT_CRSF_STICK_DEADBAND_PCT)	{return 0.0f;}
@@ -56,9 +56,9 @@ static float _rmt_stick_pct(uint8_t ch, float dir)
 }
 
 // 스위치 위치 : -100 % = 위, 0 % = 가운데, +100 % = 아래
-static uint8_t _rmt_sw_pos(uint8_t ch)
+static uint8_t Sw_Pos_RMT_CRSF(uint8_t ch)
 {
-	float pct = _rmt_raw_to_pct(CRSF_PAR_DATA.CH_RAW[ch]);
+	float pct = Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[ch]);
 
 	if(pct < RMT_CRSF_SW_LOW_PCT)	{return PROC_RMT_SW_UP;}
 	if(pct > RMT_CRSF_SW_HIGH_PCT)	{return PROC_RMT_SW_DOWN;}
@@ -90,14 +90,14 @@ uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state)
 	rmt->rcv_tick = CRSF_PAR_DATA.RC_LAST_TICK;
 
 	// 스틱
-	rmt->l_stick_x_pct_st = _rmt_stick_pct(RMT_CRSF_CH_L_STICK_X, RMT_CRSF_DIR_L_STICK_X);
-	rmt->l_stick_y_pct_st = _rmt_stick_pct(RMT_CRSF_CH_L_STICK_Y, RMT_CRSF_DIR_L_STICK_Y);
-	rmt->r_stick_x_pct_st = _rmt_stick_pct(RMT_CRSF_CH_R_STICK_X, RMT_CRSF_DIR_R_STICK_X);
-	rmt->r_stick_y_pct_st = _rmt_stick_pct(RMT_CRSF_CH_R_STICK_Y, RMT_CRSF_DIR_R_STICK_Y);
+	rmt->l_stick_x_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_L_STICK_X, RMT_CRSF_DIR_L_STICK_X);
+	rmt->l_stick_y_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_L_STICK_Y, RMT_CRSF_DIR_L_STICK_Y);
+	rmt->r_stick_x_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_R_STICK_X, RMT_CRSF_DIR_R_STICK_X);
+	rmt->r_stick_y_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_R_STICK_Y, RMT_CRSF_DIR_R_STICK_Y);
 
 	// 스위치 · 다이얼
-	for(i = 0; i < PROC_RMT_SW_CNT; i++)	{rmt->sw_st[i] = _rmt_sw_pos(_rmt_sw_ch[i]);}
-	for(i = 0; i < PROC_RMT_POT_CNT; i++)	{rmt->pot_pct_st[i] = _rmt_raw_to_pct(CRSF_PAR_DATA.CH_RAW[_rmt_pot_ch[i]]);}
+	for(i = 0; i < PROC_RMT_SW_CNT; i++)	{rmt->sw_st[i] = Sw_Pos_RMT_CRSF(_sw_ch_RMT_CRSF[i]);}
+	for(i = 0; i < PROC_RMT_POT_CNT; i++)	{rmt->pot_pct_st[i] = Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[_pot_ch_RMT_CRSF[i]]);}
 
 	return true;
 }

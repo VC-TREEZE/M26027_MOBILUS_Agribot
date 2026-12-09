@@ -121,7 +121,7 @@ typedef struct tag_st_CRSF_SND_FLIGHT_MODE
 typedef struct tag_st_CRSF_SND_AGRIBOT
 {
 	uint8_t FORMAT;										// [0]      CRSF_AGRIBOT_FORMAT
-	uint8_t SEQ;										// [1]      순번 0 ~ 255 (송신 완료마다 +1)
+	uint8_t SEQ;										// [1]      순번 0 ~ 255 (송신 시작마다 +1)
 	uint8_t VCU_SYS_ST[8];								// [2..9]   0x0CFF3080
 	uint8_t VCU_BULK_DRV_ST[8];							// [10..17] 0x0CFF3580
 	uint8_t VCU_BULK_STR_ST[8];							// [18..25] 0x0CFF3680

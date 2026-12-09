@@ -26,7 +26,26 @@ static const st_STR_CH_CMD STR_CH_CMD[PROC_CH_CNT] =
 	{&proc_comm.str_motor[PROC_CH_RR], CANOPEN_STR_CENTER_OFS_RR, CANOPEN_STR_ANGLE_DIR_RR, Ctrl_Position_Mode_CANOPEN_STR_RR, Ctrl_Home_CANOPEN_STR_RR, Ctrl_Stroke_CANOPEN_STR_RR, Ctrl_Set_Limit_CANOPEN_STR_RR, &CANOPEN_STR_RR_PROC_DATA},
 };
 
-static uint32_t _proc_tick_CANOPEN_STR = 0;					// 처리 주기 시각
+
+st_timer _timer_active_Ch_Cmd_CANOPEN_STR;
+void Set_Wait_Time_Active_Ch_Cmd_CANOPEN_STR(uint32_t delay)
+{
+	_timer_active_Ch_Cmd_CANOPEN_STR.delay_ms = delay;
+	_timer_active_Ch_Cmd_CANOPEN_STR.start_tick = HAL_GetTick();
+}
+uint8_t Check_Wait_Time_Active_Ch_Cmd_CANOPEN_STR(void)
+{
+	uint32_t get_tick = HAL_GetTick();
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_active_Ch_Cmd_CANOPEN_STR.start_tick, get_tick);
+
+	if(diff_time < _timer_active_Ch_Cmd_CANOPEN_STR.delay_ms)
+	{
+		return TIMER_WAIT;
+	}
+	return TIMER_END;
+}
+uint8_t _STEP_Active_Ch_Cmd_CANOPEN_STR = 0;
+
 
 
 void Initialize_Ch_Cmd_CANOPEN_STR(void)
@@ -44,7 +63,8 @@ void Initialize_Ch_Cmd_CANOPEN_STR(void)
 		proc_comm.str_motor[w].act_cmd = STR_ACT_NONE;
 		proc_comm.str_motor[w].position_cmd = 0;
 	}
-	_proc_tick_CANOPEN_STR = HAL_GetTick();
+	_STEP_Active_Ch_Cmd_CANOPEN_STR = STEP0;
+	Set_Wait_Time_Active_Ch_Cmd_CANOPEN_STR(STR_CH_CMD_PERIOD_MS);
 }
 
 // 원점 / 스트로크 측정 진행 중 (채널이 각도 지령을 거부하는 구간)
@@ -117,14 +137,22 @@ void Proc_Ch_Cmd_CANOPEN_STR(void)
 {
 #if (CANOPEN_STR_CH_CMD_ENABLE == 1)
 	uint8_t w;
-	uint32_t get_tick = HAL_GetTick();
 
-	if(CAL_DIFF_TIMER_TICK(_proc_tick_CANOPEN_STR, get_tick) < STR_CH_CMD_PERIOD_MS)	{return;}
-	_proc_tick_CANOPEN_STR = get_tick;
-
-	for(w = 0; w < PROC_CH_CNT; w++)
+	switch(_STEP_Active_Ch_Cmd_CANOPEN_STR)
 	{
-		Proc_Ch_CANOPEN_STR(&STR_CH_CMD[w]);
+		case STEP0:
+			{
+				//Tiemer Waite//
+				if(TIMER_END != Check_Wait_Time_Active_Ch_Cmd_CANOPEN_STR())	{	break;	}
+
+				for(w = 0; w < PROC_CH_CNT; w++)
+				{
+					Proc_Ch_CANOPEN_STR(&STR_CH_CMD[w]);
+				}
+
+				Set_Wait_Time_Active_Ch_Cmd_CANOPEN_STR(STR_CH_CMD_PERIOD_MS);
+			}
+			break;
 	}
 #endif
 }
@@ -154,11 +182,29 @@ static uint8_t EX_All_Reached_CANOPEN_STR(float tol_deg)
 	return true;
 }
 
+// 예제 시퀀스 대기 타이머
+st_timer _timer_active_EX_CANOPEN_STR;
+void Set_Wait_Time_Active_EX_CANOPEN_STR(uint32_t delay)
+{
+	_timer_active_EX_CANOPEN_STR.delay_ms = delay;
+	_timer_active_EX_CANOPEN_STR.start_tick = HAL_GetTick();
+}
+uint8_t Check_Wait_Time_Active_EX_CANOPEN_STR(void)
+{
+	uint32_t get_tick = HAL_GetTick();
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_active_EX_CANOPEN_STR.start_tick, get_tick);
+
+	if(diff_time < _timer_active_EX_CANOPEN_STR.delay_ms)
+	{
+		return TIMER_WAIT;
+	}
+	return TIMER_END;
+}
+
+
+uint8_t _STEP_EX_Angle_CANOPEN_STR = 0;
 void Example_Angle_CANOPEN_STR(void)
 {
-	static uint8_t step = 0;
-	static uint32_t tick = 0;
-	uint32_t elapsed = CAL_DIFF_TIMER_TICK(tick, HAL_GetTick());
 	uint8_t w, all_homed = true;
 
 	for(w = 0; w < PROC_CH_CNT; w++)
@@ -166,32 +212,62 @@ void Example_Angle_CANOPEN_STR(void)
 		if(IS_Homed_STR_CH(w) != true)	{all_homed = false;}
 	}
 
-	switch(step)
+	switch(_STEP_EX_Angle_CANOPEN_STR)
 	{
-		case 0:		// 원점 완료 대기 (직진 유지, 원점 전 입력은 원점 완료 후 적용)
-			Ctrl_Set_Limit_STR_CH(STR_CH_ALL, 100.0f, 100.0f);
-			Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
-			if(all_homed == true)	{tick = HAL_GetTick();	step = 1;}
+		case STEP0:		// 원점 완료 대기 (직진 유지, 원점 전 입력은 원점 완료 후 적용)
+			{
+				Ctrl_Set_Limit_STR_CH(STR_CH_ALL, 100.0f, 100.0f);
+				Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
+				if(all_homed != true)	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_STR(3000);
+				_STEP_EX_Angle_CANOPEN_STR++;
+			}
 			break;
-		case 1:		// 10도 3초
-			Ctrl_Steer_STR_CH(STR_CH_ALL, 10.0f, 15.0f);
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 2;}
+		case STEP1:		// 10도 3초
+			{
+				Ctrl_Steer_STR_CH(STR_CH_ALL, 10.0f, 15.0f);
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_STR())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_STR(3000);
+				_STEP_EX_Angle_CANOPEN_STR++;
+			}
 			break;
-		case 2:		// -10도 3초
-			Ctrl_Steer_STR_CH(STR_CH_ALL, -10.0f, 15.0f);
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 3;}
+		case STEP2:		// -10도 3초
+			{
+				Ctrl_Steer_STR_CH(STR_CH_ALL, -10.0f, 15.0f);
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_STR())	{	break;	}
+
+				_STEP_EX_Angle_CANOPEN_STR++;
+			}
 			break;
-		case 3:		// 30도 : 4륜 도착 확인 (±0.5도)
-			Ctrl_Steer_STR_CH(STR_CH_ALL, 30.0f, 15.0f);
-			if(EX_All_Reached_CANOPEN_STR(0.5f) == true)	{tick = HAL_GetTick();	step = 4;}
+		case STEP3:		// 30도 : 4륜 도착 확인 (±0.5도)
+			{
+				Ctrl_Steer_STR_CH(STR_CH_ALL, 30.0f, 15.0f);
+				if(EX_All_Reached_CANOPEN_STR(0.5f) != true)	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_STR(3000);
+				_STEP_EX_Angle_CANOPEN_STR++;
+			}
 			break;
-		case 4:		// 직진 3초
-			Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
-			if(elapsed >= 3000)	{Ctrl_Stroke_STR_CH(PROC_CH_FL);	tick = HAL_GetTick();	step = 5;}
+		case STEP4:		// 직진 3초 -> FL 스트로크 측정 시작
+			{
+				Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_STR())	{	break;	}
+
+				Ctrl_Stroke_STR_CH(PROC_CH_FL);
+				Set_Wait_Time_Active_EX_CANOPEN_STR(500);
+				_STEP_EX_Angle_CANOPEN_STR++;
+			}
 			break;
-		case 5:		// FL 스트로크 측정 -> 원점 (진행 중 Get_Act = STR_ACT_HOME, 각도 지령 안 보냄) -> 완료 후 직진 유지
-			Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
-			if((elapsed >= 500) && (Get_Act_STR_CH(PROC_CH_FL) == STR_ACT_ANGLE))	{step = 6;}
+		case STEP5:		// FL 스트로크 측정 -> 원점 (진행 중 Get_Act = STR_ACT_HOME, 각도 지령 안 보냄) -> 완료 후 직진 유지
+			{
+				Ctrl_Steer_STR_CH(STR_CH_ALL, 0.0f, 15.0f);
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_STR())	{	break;	}
+				if(Get_Act_STR_CH(PROC_CH_FL) != STR_ACT_ANGLE)	{	break;	}
+
+				_STEP_EX_Angle_CANOPEN_STR++;
+			}
 			break;
 		default:
 			break;

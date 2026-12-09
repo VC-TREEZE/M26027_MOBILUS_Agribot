@@ -27,7 +27,26 @@ static const st_DRV_CH_CMD_FUNC DRV_CH_CMD_FUNC[DRV_CH_CNT] =
 	{Ctrl_Velocity_Mode_CANOPEN_DRV_RR, Ctrl_Torque_Mode_CANOPEN_DRV_RR, Ctrl_Position_Lock_CANOPEN_DRV_RR, Ctrl_Stop_CANOPEN_DRV_RR, Ctrl_Emg_Stop_CANOPEN_DRV_RR, Ctrl_Set_Limit_CANOPEN_DRV_RR, &CANOPEN_DRV_RR_PROC_DATA},
 };
 
-static uint32_t _proc_tick_CANOPEN_DRV = 0;						// 처리 주기 시각
+
+st_timer _timer_active_Ch_Cmd_CANOPEN_DRV;
+void Set_Wait_Time_Active_Ch_Cmd_CANOPEN_DRV(uint32_t delay)
+{
+	_timer_active_Ch_Cmd_CANOPEN_DRV.delay_ms = delay;
+	_timer_active_Ch_Cmd_CANOPEN_DRV.start_tick = HAL_GetTick();
+}
+uint8_t Check_Wait_Time_Active_Ch_Cmd_CANOPEN_DRV(void)
+{
+	uint32_t get_tick = HAL_GetTick();
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_active_Ch_Cmd_CANOPEN_DRV.start_tick, get_tick);
+
+	if(diff_time < _timer_active_Ch_Cmd_CANOPEN_DRV.delay_ms)
+	{
+		return TIMER_WAIT;
+	}
+	return TIMER_END;
+}
+uint8_t _STEP_Active_Ch_Cmd_CANOPEN_DRV = 0;
+
 static uint8_t _stop_cmd_prev_CANOPEN_DRV[DRV_CH_CNT];			// 정상정지 송신 완료
 static uint8_t _emg_cmd_prev_CANOPEN_DRV[DRV_CH_CNT];			// 긴급정지 송신 완료
 static uint8_t _release_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 고정 해제 모드 전환 실패 (가속 0 이 될 때까지 재시도 안 함)
@@ -101,7 +120,8 @@ void Initialize_Ch_Cmd_CANOPEN_DRV(void)
 		_emg_cmd_prev_CANOPEN_DRV[w] = false;
 		_release_fail_prev_CANOPEN_DRV[w] = false;
 	}
-	_proc_tick_CANOPEN_DRV = HAL_GetTick();
+	_STEP_Active_Ch_Cmd_CANOPEN_DRV = STEP0;
+	Set_Wait_Time_Active_Ch_Cmd_CANOPEN_DRV(DRV_CH_CMD_PERIOD_MS);
 }
 
 static int16_t Cmd_Clamp_CANOPEN_DRV(int32_t value)
@@ -412,13 +432,21 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 void Proc_Ch_Cmd_CANOPEN_DRV(void)
 {
 	uint8_t w;
-	uint32_t get_tick = HAL_GetTick();
 
-	if(CAL_DIFF_TIMER_TICK(_proc_tick_CANOPEN_DRV, get_tick) < DRV_CH_CMD_PERIOD_MS)	{return;}
-	_proc_tick_CANOPEN_DRV = get_tick;
-
-	for(w = 0; w < DRV_CH_CNT; w++)
+	switch(_STEP_Active_Ch_Cmd_CANOPEN_DRV)
 	{
-		Proc_Ch_CANOPEN_DRV(&proc_comm.drv_motor[w], &DRV_CH_CMD_FUNC[w], w);
+		case STEP0:
+			{
+				//Tiemer Waite//
+				if(TIMER_END != Check_Wait_Time_Active_Ch_Cmd_CANOPEN_DRV())	{	break;	}
+
+				for(w = 0; w < DRV_CH_CNT; w++)
+				{
+					Proc_Ch_CANOPEN_DRV(&proc_comm.drv_motor[w], &DRV_CH_CMD_FUNC[w], w);
+				}
+
+				Set_Wait_Time_Active_Ch_Cmd_CANOPEN_DRV(DRV_CH_CMD_PERIOD_MS);
+			}
+			break;
 	}
 }

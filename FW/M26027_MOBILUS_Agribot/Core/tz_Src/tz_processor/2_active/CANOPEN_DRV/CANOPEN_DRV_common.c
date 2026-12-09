@@ -371,46 +371,104 @@ void Example_Brake_CANOPEN_DRV(float brake_pct)
 }
 
 
+// 예제 시퀀스 대기 타이머 (예제는 하나씩만 사용)
+st_timer _timer_active_EX_CANOPEN_DRV;
+void Set_Wait_Time_Active_EX_CANOPEN_DRV(uint32_t delay)
+{
+	_timer_active_EX_CANOPEN_DRV.delay_ms = delay;
+	_timer_active_EX_CANOPEN_DRV.start_tick = HAL_GetTick();
+}
+uint8_t Check_Wait_Time_Active_EX_CANOPEN_DRV(void)
+{
+	uint32_t get_tick = HAL_GetTick();
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_active_EX_CANOPEN_DRV.start_tick, get_tick);
+
+	if(diff_time < _timer_active_EX_CANOPEN_DRV.delay_ms)
+	{
+		return TIMER_WAIT;
+	}
+	return TIMER_END;
+}
+
+
 // [예제 5] 모드 변경 시퀀스 (4륜) : 단계마다 페달 값(기어 / 모드 / 가속 / 브레이크)만 정하고 끝에서 매 주기 송신
 //  P 위치 고정 -> D 속도 1.5m/s 3초 -> 토크 모드 20% 3초 -> 속도 모드 1.0m/s 3초
 //  -> 브레이크 50% (역토크 제동 -> 정지 근사 1초 -> 위치 고정) -> 1초 후 R 후진 속도 0.5m/s 3초 -> 브레이크 100% -> P
+uint8_t _STEP_EX_Mode_Switch_CANOPEN_DRV = 0;
 void Example_Mode_Switch_CANOPEN_DRV(void)
 {
-	static uint8_t step = 0;
-	static uint32_t tick = 0;
-	uint32_t elapsed = CAL_DIFF_TIMER_TICK(tick, HAL_GetTick());
 	uint8_t gear = DRV_CH_GEAR_P, torque_md = false;
 	float accel = 0.0f, brake = 0.0f;
 
-	switch(step)
+	switch(_STEP_EX_Mode_Switch_CANOPEN_DRV)
 	{
-		case 0:		// P 위치 고정, 4륜 준비 대기 (준비 전 = DRV_ACT_NONE)
-			if(EX_All_Lock_CANOPEN_DRV() == true)	{tick = HAL_GetTick();	step = 1;}
+		case STEP0:		// P 위치 고정, 4륜 준비 대기 (준비 전 = DRV_ACT_NONE)
+			{
+				if(EX_All_Lock_CANOPEN_DRV() != true)	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Mode_Switch_CANOPEN_DRV++;
+			}
 			break;
-		case 1:		// D + 속도 모드 1.5 m/s (고정 해제 : 모드 전환 확인 후 주행)
-			gear = DRV_CH_GEAR_D;	accel = 1.5f;
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 2;}
+		case STEP1:		// D + 속도 모드 1.5 m/s 3초 (고정 해제 : 모드 전환 확인 후 주행)
+			{
+				gear = DRV_CH_GEAR_D;	accel = 1.5f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Mode_Switch_CANOPEN_DRV++;
+			}
 			break;
-		case 2:		// 주행 중 토크 모드 20% (속도 -> 토크 전환 확인 후 램프로 증가)
-			gear = DRV_CH_GEAR_D;	torque_md = true;	accel = 20.0f;
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 3;}
+		case STEP2:		// 주행 중 토크 모드 20% 3초 (속도 -> 토크 전환 확인 후 램프로 증가)
+			{
+				gear = DRV_CH_GEAR_D;	torque_md = true;	accel = 20.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Mode_Switch_CANOPEN_DRV++;
+			}
 			break;
-		case 3:		// 속도 모드로 복귀 1.0 m/s (토크 -> 속도 : 현재 속도부터 전환)
-			gear = DRV_CH_GEAR_D;	accel = 1.0f;
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 4;}
+		case STEP3:		// 속도 모드로 복귀 1.0 m/s 3초 (토크 -> 속도 : 현재 속도부터 전환)
+			{
+				gear = DRV_CH_GEAR_D;	accel = 1.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				_STEP_EX_Mode_Switch_CANOPEN_DRV++;
+			}
 			break;
-		case 4:		// 브레이크 50% : 역토크 제동 -> 정지 근사 1초 -> 위치 고정
-			gear = DRV_CH_GEAR_D;	brake = 50.0f;
-			if(EX_All_Lock_CANOPEN_DRV() == true)	{tick = HAL_GetTick();	step = 5;}
+		case STEP4:		// 브레이크 50% : 역토크 제동 -> 정지 근사 1초 -> 위치 고정
+			{
+				gear = DRV_CH_GEAR_D;	brake = 50.0f;
+				if(EX_All_Lock_CANOPEN_DRV() != true)	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(1000);
+				_STEP_EX_Mode_Switch_CANOPEN_DRV++;
+			}
 			break;
-		case 5:		// 고정 1초 유지 후 R 후진 0.5 m/s (정지 상태라 기어 R 접수 -> 고정 해제)
-			gear = DRV_CH_GEAR_R;
-			if(elapsed >= 1000)	{accel = 0.5f;}
-			if(elapsed >= 4000)	{tick = HAL_GetTick();	step = 6;}
+		case STEP5:		// 고정 1초 유지 (기어 R : 정지 상태라 접수)
+			{
+				gear = DRV_CH_GEAR_R;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Mode_Switch_CANOPEN_DRV++;
+			}
 			break;
-		case 6:		// 브레이크 100% -> 위치 고정
-			gear = DRV_CH_GEAR_R;	brake = 100.0f;
-			if(EX_All_Lock_CANOPEN_DRV() == true)	{step = 7;}
+		case STEP6:		// R 후진 0.5 m/s 3초 (고정 해제)
+			{
+				gear = DRV_CH_GEAR_R;	accel = 0.5f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				_STEP_EX_Mode_Switch_CANOPEN_DRV++;
+			}
+			break;
+		case STEP7:		// 브레이크 100% -> 위치 고정
+			{
+				gear = DRV_CH_GEAR_R;	brake = 100.0f;
+				if(EX_All_Lock_CANOPEN_DRV() != true)	{	break;	}
+
+				_STEP_EX_Mode_Switch_CANOPEN_DRV++;
+			}
 			break;
 		default:	// P (정지 상태 -> 접수, 위치 고정 유지)
 			break;
@@ -429,42 +487,62 @@ void Example_Mode_Switch_CANOPEN_DRV(void)
 //  - Ctrl_Drive_Enable(true) 이후 채널 명령(proc_comm.drv_motor[])은 사용되지 않는다.
 //  - Ctrl_Drive_Command 는 300ms 이내 주기로 호출 (미호출 시 자동 정지 요청)
 //  - 상태 확인 : drvc_out.state / vehicle_speed_mps / rollback / tq_*_a
+uint8_t _STEP_EX_Drive_Ctrl_CANOPEN_DRV = 0;
 void Example_Drive_Ctrl_CANOPEN_DRV(void)
 {
-	static uint8_t step = 0;
-	static uint32_t tick = 0;
-	uint32_t elapsed = CAL_DIFF_TIMER_TICK(tick, HAL_GetTick());
-
 	Ctrl_Drive_Enable(true);
 
-	switch(step)
+	switch(_STEP_EX_Drive_Ctrl_CANOPEN_DRV)
 	{
-		case 0:		// 4륜 Init 대기 (P단 정지 유지)
-			Ctrl_Drive_Command(DRVC_GEAR_P, DRVC_MODE_SPEED, 0.0f, 0.0f);
-			if(IS_Ready_CANOPEN_DRV_FL() && IS_Ready_CANOPEN_DRV_FR() && IS_Ready_CANOPEN_DRV_RL() && IS_Ready_CANOPEN_DRV_RR())
+		case STEP0:		// 4륜 Init 대기 (P단 정지 유지)
 			{
-				tick = HAL_GetTick();
-				step = 1;
+				Ctrl_Drive_Command(DRVC_GEAR_P, DRVC_MODE_SPEED, 0.0f, 0.0f);
+				if(!(IS_Ready_CANOPEN_DRV_FL() && IS_Ready_CANOPEN_DRV_FR() && IS_Ready_CANOPEN_DRV_RL() && IS_Ready_CANOPEN_DRV_RR()))	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(5000);
+				_STEP_EX_Drive_Ctrl_CANOPEN_DRV++;
 			}
 			break;
-		case 1:		// D단 속도 모드 가속 30% (DRVC_SPEED_MAX_FWD_MPS x 0.3)
-			Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 30.0f, 0.0f);
-			if(elapsed >= 5000)	{tick = HAL_GetTick();	step = 2;}
+		case STEP1:		// D단 속도 모드 가속 30% 5초 (DRVC_SPEED_MAX_FWD_MPS x 0.3)
+			{
+				Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 30.0f, 0.0f);
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(1000);
+				_STEP_EX_Drive_Ctrl_CANOPEN_DRV++;
+			}
 			break;
-		case 2:		// 가속 해제 -> COAST (약한 회생 역토크)
-			Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 0.0f, 0.0f);
-			if(elapsed >= 1000)	{tick = HAL_GetTick();	step = 3;}
+		case STEP2:		// 가속 해제 1초 -> COAST (약한 회생 역토크)
+			{
+				Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 0.0f, 0.0f);
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(1000);
+				_STEP_EX_Drive_Ctrl_CANOPEN_DRV++;
+			}
 			break;
-		case 3:		// 브레이크 50% -> BRAKE (역토크) -> 정지 후 HOLD (밀림 방지)
-			Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 0.0f, 50.0f);
-			if((drvc_out.state == DRVC_ST_HOLD) && (elapsed >= 1000))	{tick = HAL_GetTick();	step = 4;}
+		case STEP3:		// 브레이크 50% -> BRAKE (역토크) -> 정지 후 HOLD (밀림 방지), 최소 1초
+			{
+				Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_SPEED, 0.0f, 50.0f);
+				if(drvc_out.state != DRVC_ST_HOLD)	{	break;	}
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Drive_Ctrl_CANOPEN_DRV++;
+			}
 			break;
-		case 4:		// 토크 모드 재출발 20% (HOLD -> DRIVE : 언덕 출발 보조)
-			Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_TORQUE, 20.0f, 0.0f);
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 5;}
+		case STEP4:		// 토크 모드 재출발 20% 3초 (HOLD -> DRIVE : 언덕 출발 보조)
+			{
+				Ctrl_Drive_Command(DRVC_GEAR_D, DRVC_MODE_TORQUE, 20.0f, 0.0f);
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				_STEP_EX_Drive_Ctrl_CANOPEN_DRV++;
+			}
 			break;
-		case 5:		// 주행 중 P 선택 -> 정지 요청 제동 -> HOLD -> PARK (드라이버 0x10)
-			Ctrl_Drive_Command(DRVC_GEAR_P, DRVC_MODE_TORQUE, 0.0f, 0.0f);
+		case STEP5:		// 주행 중 P 선택 -> 정지 요청 제동 -> HOLD -> PARK (드라이버 0x10)
+			{
+				Ctrl_Drive_Command(DRVC_GEAR_P, DRVC_MODE_TORQUE, 0.0f, 0.0f);
+			}
 			break;
 		default:
 			break;
@@ -476,53 +554,106 @@ void Example_Drive_Ctrl_CANOPEN_DRV(void)
 //  -> 재출발 1 m/s -> 긴급정지 (0x11) -> 해제 (가속 0) -> P
 //  - 속도는 드라이버 최대속도(CANOPEN_DRV_DEF_MAX_SPEED_MPS 13.9 m/s = 50 km/h)에서 제한된다.
 //  - 확인 : Get_Act_DRV_CH(ch) / Get_Speed_Mps_DRV_CH(ch) / proc_comm.drv_motor[ch].brake_torque_001a_cmd
+uint8_t _STEP_EX_Scenario_CANOPEN_DRV = 0;
 void Example_Scenario_CANOPEN_DRV(void)
 {
-	static uint8_t step = 0;
-	static uint32_t tick = 0;
-	uint32_t elapsed = CAL_DIFF_TIMER_TICK(tick, HAL_GetTick());
 	uint8_t gear = DRV_CH_GEAR_D;
 	float speed = 0.0f, brake = 0.0f;
 
-	switch(step)
+	switch(_STEP_EX_Scenario_CANOPEN_DRV)
 	{
-		case 0:		// P 위치 고정, 4륜 준비 대기
-			gear = DRV_CH_GEAR_P;
-			if(EX_All_Lock_CANOPEN_DRV() == true)	{tick = HAL_GetTick();	step = 1;}
+		case STEP0:		// P 위치 고정, 4륜 준비 대기
+			{
+				gear = DRV_CH_GEAR_P;
+				if(EX_All_Lock_CANOPEN_DRV() != true)	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
-		case 1:		// D 1 m/s
-			speed = 1.0f;
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 2;}
+		case STEP1:		// D 1 m/s 3초
+			{
+				speed = 1.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
-		case 2:		// 5 m/s
-			speed = 5.0f;
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 3;}
+		case STEP2:		// 5 m/s 3초
+			{
+				speed = 5.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
-		case 3:		// 20 m/s (최대속도 제한 확인)
-			speed = 20.0f;
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 4;}
+		case STEP3:		// 20 m/s 3초 (최대속도 제한 확인)
+			{
+				speed = 20.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(2000);
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
-		case 4:		// 브레이크 10% (약한 역토크) : 가속 20 m/s 를 그대로 넣어도 무시됨
-			speed = 20.0f;	brake = 10.0f;
-			if(elapsed >= 2000)	{tick = HAL_GetTick();	step = 5;}
+		case STEP4:		// 브레이크 10% 2초 (약한 역토크) : 가속 20 m/s 를 그대로 넣어도 무시됨
+			{
+				speed = 20.0f;	brake = 10.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
-		case 5:		// 브레이크 100% -> 정지 근사 1초 -> 위치 고정
-			brake = 100.0f;
-			if(EX_All_Lock_CANOPEN_DRV() == true)	{tick = HAL_GetTick();	step = 6;}
+		case STEP5:		// 브레이크 100% -> 정지 근사 1초 -> 위치 고정
+			{
+				brake = 100.0f;
+				if(EX_All_Lock_CANOPEN_DRV() != true)	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(1000);
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
-		case 6:		// 1초 후 재출발 1 m/s (브레이크 0 + 가속 > 0 -> 고정 해제)
-			if(elapsed >= 1000)	{speed = 1.0f;}
-			if(elapsed >= 4000)	{Ctrl_Emg_Stop_DRV_CH(DRV_CH_ALL);	tick = HAL_GetTick();	step = 7;}
+		case STEP6:		// 고정 1초 유지
+			{
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
-		case 7:		// 긴급정지 (최우선) : 주행 명령은 DRV_CMD_REJ_EMG
-			speed = 1.0f;
-			if(elapsed >= 2000)	{Ctrl_Release_DRV_CH(DRV_CH_ALL);	step = 8;}
+		case STEP7:		// 재출발 1 m/s 3초 (브레이크 0 + 가속 > 0 -> 고정 해제) -> 긴급정지
+			{
+				speed = 1.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Ctrl_Emg_Stop_DRV_CH(DRV_CH_ALL);
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(2000);
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
-		case 8:		// 해제 후 가속 0 (출발 대기 해제) -> 정지 확인 후 P 위치 고정
-			if(IS_Stopped_DRV_CH(DRV_CH_FL) == true)	{gear = DRV_CH_GEAR_P;	step = 9;}
+		case STEP8:		// 긴급정지 (최우선) 2초 : 주행 명령은 DRV_CMD_REJ_EMG -> 해제
+			{
+				speed = 1.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Ctrl_Release_DRV_CH(DRV_CH_ALL);
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
+			break;
+		case STEP9:		// 해제 후 가속 0 (출발 대기 해제) -> 정지 확인 후 P 위치 고정
+			{
+				if(IS_Stopped_DRV_CH(DRV_CH_FL) != true)	{	break;	}
+
+				gear = DRV_CH_GEAR_P;
+				_STEP_EX_Scenario_CANOPEN_DRV++;
+			}
 			break;
 		default:	// P 위치 고정 유지
-			gear = DRV_CH_GEAR_P;
+			{
+				gear = DRV_CH_GEAR_P;
+			}
 			break;
 	}
 
@@ -535,53 +666,100 @@ void Example_Scenario_CANOPEN_DRV(void)
 //  - 채널마다 독립 동작 (다른 채널 상태는 보지 않는다). 확인 : Get_Act_DRV_CH(DRV_CH_FL) / IS_Lock_DRV_CH / Get_Speed_Mps_DRV_CH
 //  P 고정 -> D 토크 20% 3초 -> 관성 1초 -> 브레이크 30% -> 위치 고정 -> 기어 R (고정 유지) 2초
 //  -> R 속도 0.5 m/s 3초 -> 정상정지 2초 -> 해제 -> D 속도 0.5 m/s 2초 -> 긴급정지 2초 -> 해제 -> P
+uint8_t _STEP_EX_Ch_Command_CANOPEN_DRV = 0;
 void Example_Ch_Command_CANOPEN_DRV(void)
 {
-	static uint8_t step = 0;
-	static uint32_t tick = 0;
-	uint32_t elapsed = CAL_DIFF_TIMER_TICK(tick, HAL_GetTick());
 	uint8_t gear = DRV_CH_GEAR_P, torque_md = false;
 	float accel = 0.0f, brake = 0.0f;
 
-	switch(step)
+	switch(_STEP_EX_Ch_Command_CANOPEN_DRV)
 	{
-		case 0:		// P 위치 고정, 준비 대기
-			if(IS_Lock_DRV_CH(DRV_CH_FL) == true)	{tick = HAL_GetTick();	step = 1;}
+		case STEP0:		// P 위치 고정, 준비 대기
+			{
+				if(IS_Lock_DRV_CH(DRV_CH_FL) != true)	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
-		case 1:		// D + 토크 모드 20% : 고정 해제 -> 토크 모드 전환 확인 -> 램프로 증가
-			gear = DRV_CH_GEAR_D;	torque_md = true;	accel = 20.0f;
-			if(elapsed >= 3000)	{tick = HAL_GetTick();	step = 2;}
+		case STEP1:		// D + 토크 모드 20% 3초 : 고정 해제 -> 토크 모드 전환 확인 -> 램프로 증가
+			{
+				gear = DRV_CH_GEAR_D;	torque_md = true;	accel = 20.0f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(1000);
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
-		case 2:		// 가속 0 : 램프로 감소 후 관성
-			gear = DRV_CH_GEAR_D;	torque_md = true;
-			if(elapsed >= 1000)	{tick = HAL_GetTick();	step = 3;}
+		case STEP2:		// 가속 0 1초 : 램프로 감소 후 관성
+			{
+				gear = DRV_CH_GEAR_D;	torque_md = true;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
-		case 3:		// 제동 30% : 역토크 -> 정지 근사 DRV_LOCK_SETTLE_MS -> 위치 고정
-			gear = DRV_CH_GEAR_D;	brake = 30.0f;
-			if(IS_Lock_DRV_CH(DRV_CH_FL) == true)	{tick = HAL_GetTick();	step = 4;}
+		case STEP3:		// 제동 30% : 역토크 -> 정지 근사 DRV_LOCK_SETTLE_MS -> 위치 고정
+			{
+				gear = DRV_CH_GEAR_D;	brake = 30.0f;
+				if(IS_Lock_DRV_CH(DRV_CH_FL) != true)	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(2000);
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
-		case 4:		// 고정 중 기어 R (정지 상태 -> 접수, 가속 0 -> 고정 유지)
-			gear = DRV_CH_GEAR_R;
-			if(elapsed >= 2000)	{tick = HAL_GetTick();	step = 5;}
+		case STEP4:		// 고정 중 기어 R 2초 (정지 상태 -> 접수, 가속 0 -> 고정 유지)
+			{
+				gear = DRV_CH_GEAR_R;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(3000);
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
-		case 5:		// R 속도 0.5 m/s : 고정 해제 -> 속도 모드 전환 확인 -> 후진 (Get_Speed_Mps 는 후진 = +)
-			gear = DRV_CH_GEAR_R;	accel = 0.5f;
-			if(elapsed >= 3000)	{Ctrl_Stop_DRV_CH(DRV_CH_FL);	tick = HAL_GetTick();	step = 6;}
+		case STEP5:		// R 속도 0.5 m/s 3초 : 고정 해제 -> 속도 모드 전환 확인 -> 후진 (Get_Speed_Mps 는 후진 = +) -> 정상정지
+			{
+				gear = DRV_CH_GEAR_R;	accel = 0.5f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Ctrl_Stop_DRV_CH(DRV_CH_FL);
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(2000);
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
-		case 6:		// 정상정지 (0x10, FailSafe) : Release 전까지 가속 무시
-			gear = DRV_CH_GEAR_R;
-			if(elapsed >= 2000)	{Ctrl_Release_DRV_CH(DRV_CH_FL);	tick = HAL_GetTick();	step = 7;}
+		case STEP6:		// 정상정지 (0x10, FailSafe) 2초 : Release 전까지 가속 무시 -> 해제
+			{
+				gear = DRV_CH_GEAR_R;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Ctrl_Release_DRV_CH(DRV_CH_FL);
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(2000);
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
-		case 7:		// D 속도 0.5 m/s : 속도 모드 전환 확인 후 주행
-			gear = DRV_CH_GEAR_D;	accel = 0.5f;
-			if(elapsed >= 2000)	{Ctrl_Emg_Stop_DRV_CH(DRV_CH_FL);	tick = HAL_GetTick();	step = 8;}
+		case STEP7:		// D 속도 0.5 m/s 2초 : 속도 모드 전환 확인 후 주행 -> 긴급정지
+			{
+				gear = DRV_CH_GEAR_D;	accel = 0.5f;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Ctrl_Emg_Stop_DRV_CH(DRV_CH_FL);
+				Set_Wait_Time_Active_EX_CANOPEN_DRV(2000);
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
-		case 8:		// 긴급정지 (0x11) 2초 -> 해제
-			gear = DRV_CH_GEAR_D;
-			if(elapsed >= 2000)	{Ctrl_Release_DRV_CH(DRV_CH_FL);	step = 9;}
+		case STEP8:		// 긴급정지 (0x11) 2초 -> 해제
+			{
+				gear = DRV_CH_GEAR_D;
+				if(TIMER_END != Check_Wait_Time_Active_EX_CANOPEN_DRV())	{	break;	}
+
+				Ctrl_Release_DRV_CH(DRV_CH_FL);
+				_STEP_EX_Ch_Command_CANOPEN_DRV++;
+			}
 			break;
 		default:	// 해제 후 가속 0 -> 정지 상태면 P 위치 고정 (주행 중이면 기어 거부 -> D 유지 관성)
-			gear = DRV_CH_GEAR_P;
+			{
+				gear = DRV_CH_GEAR_P;
+			}
 			break;
 	}
 

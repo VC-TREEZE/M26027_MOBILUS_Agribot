@@ -5,55 +5,63 @@
 #endif
 
 /*
- * RMT_CRSF : 텔레메트리 순환 송신 (LPUART1 TX DMA)
- *  참고 : M26016_01_HL_Mando_ECM_ECU_CTRL 3_notify/dash_board (UART DMA 송신, is_busy)
- *
- *  매 호출 흐름
- *   1) 송신 완료 대기 중 : is_busy 해제(TxCplt) -> 순번 +1, 다음 단계
- *                          RMT_CRSF_TX_DONE_TIMEOUT_MS 초과 -> 실패, 같은 단계 다시
- *   2) 마지막 송신 시작 후 RMT_CRSF_TX_INTERVAL_MS 경과 확인
- *   3) switch(단계) : 송신 값 채움 + CRSF_Generate_Packet 으로 송신 버퍼 생성
- *   4) DMA 시작 : 실패하면 같은 단계 (다음 호출에서 다시)
+ * RMT_CRSF : 텔레메트리 송신 (LPUART1 TX DMA)
+ *  참고 : M26016_01_HL_Mando_ECM_ECU_CTRL 3_notify/ioniq5_sbw (UART DMA 송신, is_busy)
+ *  STEP0 : 송신 (0x7F AGRIBOT) -> RMT_CRSF_TX_INTERVAL_MS 대기
+ *  STEP1 : 대기 끝 -> STEP0
  */
 
 
-static un_CRSF_UART_PK _rmt_crsf_tx_buf;		// DMA 송신 버퍼 (송신 완료 전에는 다시 만들지 않음)
-static uint8_t _rmt_crsf_tx_size = 0;
+st_timer _timer_notify_RMT_CRSF;
+void Set_Wait_Time_Notify_RMT_CRSF(uint32_t delay)
+{
+	_timer_notify_RMT_CRSF.delay_ms = delay;
+	_timer_notify_RMT_CRSF.start_tick = HAL_GetTick();
+}
+uint8_t Check_Wait_Time_Notify_RMT_CRSF(void)
+{
+	uint32_t get_tick = HAL_GetTick();
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_notify_RMT_CRSF.start_tick, get_tick);
 
-static uint8_t _STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_AGRIBOT;
-static uint8_t _rmt_crsf_tx_wait_done = false;	// 1: DMA 송신 중 (완료 대기)
-static uint32_t _rmt_crsf_tx_tick = 0;			// 마지막 송신 시작 시각 1ms
-static uint8_t _rmt_crsf_tx_seq = 0;			// AGRIBOT 순번 (송신 완료마다 +1, Lua 에서 누락 확인)
+	if(diff_time < _timer_notify_RMT_CRSF.delay_ms)
+	{
+		return TIMER_WAIT;
+	}
+	return TIMER_END;
+}
+
+
+un_CRSF_UART_PK _tx_buf_RMT_CRSF;				// DMA 송신 버퍼 (송신 완료 전에는 다시 만들지 않음)
+uint8_t _tx_seq_RMT_CRSF = 0;					// AGRIBOT 순번 (송신 시작마다 +1, Lua 에서 누락 확인)
 
 // 진단 카운터
-uint32_t g_rmt_crsf_tx_ok_cnt = 0;				// 송신 완료
-uint32_t g_rmt_crsf_tx_start_fail_cnt = 0;		// DMA 시작 실패 (HAL_BUSY / HAL_ERROR)
-uint32_t g_rmt_crsf_tx_done_fail_cnt = 0;		// 송신 완료 시간 초과
+uint32_t _tx_ok_cnt_RMT_CRSF = 0;				// 송신 시작
+uint32_t _tx_fail_cnt_RMT_CRSF = 0;			// 송신 실패 (이전 송신 미완료 / DMA 시작 실패)
 
+
+uint8_t _STEP_NOTIFY_RMT_CRSF = 0;
 
 void Initialize_Notify_RMT_CRSF(void)
 {
 	memset(&CRSF_SND_DATA, 0, sizeof(CRSF_SND_DATA));
 	CRSF_SND_DATA.GPS.ALTITUDE = 1000U;			// 초기값 0 m (O -1000), 표준 타입 사용 시
-	memset(&_rmt_crsf_tx_buf, 0, sizeof(_rmt_crsf_tx_buf));
-	_rmt_crsf_tx_size = 0;
+	memset(&_tx_buf_RMT_CRSF, 0, sizeof(_tx_buf_RMT_CRSF));
+	_tx_seq_RMT_CRSF = 0;
 
-	_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_AGRIBOT;
-	_rmt_crsf_tx_wait_done = false;
-	_rmt_crsf_tx_tick = HAL_GetTick();
-	_rmt_crsf_tx_seq = 0;
+	_STEP_NOTIFY_RMT_CRSF = STEP0;
+	_timer_notify_RMT_CRSF.start_tick = 0;
+	_timer_notify_RMT_CRSF.delay_ms = 0;
 }
 
 
 // 0x7F AGRIBOT 송신 값 채움 (MOBILUS_MON_SEND -> CRSF_SND_DATA.AGRIBOT)
 //  J1939 모니터링 송신 버퍼를 바이트 그대로 복사 : 값 채우기는 3_notify/MOBILUS_MON 에서 (CAN 과 같은 값)
-//  같은 메인 루프에서 MOBILUS_MON 이 먼저 갱신하므로 복사 중 값이 바뀌지 않음
-static void Update_Data_AGRIBOT_RMT_CRSF(void)
+void RMT_CRSF_Send_AGRIBOT_Generate(void)
 {
 	pst_CRSF_SND_AGRIBOT agri = &CRSF_SND_DATA.AGRIBOT;
 
 	agri->FORMAT = CRSF_AGRIBOT_FORMAT;
-	agri->SEQ = _rmt_crsf_tx_seq;
+	agri->SEQ = _tx_seq_RMT_CRSF;
 	memcpy(agri->VCU_SYS_ST, MOBILUS_MON_SEND.VCU_SYS_ST_0x0CFF3080.b8, 8);
 	memcpy(agri->VCU_BULK_DRV_ST, MOBILUS_MON_SEND.VCU_BULK_DRV_ST_0x0CFF3580.b8, 8);
 	memcpy(agri->VCU_BULK_STR_ST, MOBILUS_MON_SEND.VCU_BULK_STR_ST_0x0CFF3680.b8, 8);
@@ -65,82 +73,63 @@ static void Update_Data_AGRIBOT_RMT_CRSF(void)
 }
 
 
-// LPUART1 TX DMA 시작 (완료는 HAL_UART_TxCpltCallback 에서 g_lpuart1_get_data.is_busy = false)
-static uint8_t Try_Transmit_RMT_CRSF(uint8_t *data, uint16_t size)
+// 0x7F AGRIBOT 송신 (LPUART1 TX DMA, 완료는 HAL_UART_TxCpltCallback 에서 g_lpuart1_get_data.is_busy = false)
+uint8_t Proc_Notify_Data_RMT_CRSF_AGRIBOT(void)
 {
-	if((g_lpuart1_get_data.is_busy != false) || (size == 0U))	{return false;}
+	uint8_t tx_size = 0;
 
-	g_lpuart1_get_data.is_busy = true;
-	if(HAL_UART_Transmit_DMA(&hlpuart1, data, size) != HAL_OK)
+	// 이전 송신이 RMT_CRSF_TX_INTERVAL_MS 동안 끝나지 않음 (64byte = 약 1.5ms) -> 송신만 중단 (CRSF 수신 DMA 유지), 다음 주기에 송신
+	if(g_lpuart1_get_data.is_busy != false)
 	{
+		(void)HAL_UART_AbortTransmit(&hlpuart1);
 		g_lpuart1_get_data.is_busy = false;
+		_tx_fail_cnt_RMT_CRSF++;
 		return false;
 	}
-	return true;
-}
 
+	RMT_CRSF_Send_AGRIBOT_Generate();
+	tx_size = CRSF_Generate_Packet(CRSF_UART_TYPE_AGRIBOT, &CRSF_SND_DATA, &_tx_buf_RMT_CRSF);
+	if(tx_size == 0U)	{return false;}
 
-// 송신 완료 확인 : true = 대기 끝 (완료 또는 실패), false = 아직 송신 중
-static uint8_t Check_Transmit_Done_RMT_CRSF(uint32_t now)
-{
-	if(_rmt_crsf_tx_wait_done == false)	{return true;}
-
-	// 송신 완료 -> 순번 +1, 다음 단계
-	if(g_lpuart1_get_data.is_busy == false)
+	g_lpuart1_get_data.is_busy = true;
+	if(HAL_UART_Transmit_DMA(&hlpuart1, _tx_buf_RMT_CRSF.b8, tx_size) != HAL_OK)
 	{
-		_rmt_crsf_tx_wait_done = false;
-		g_rmt_crsf_tx_ok_cnt++;
-		_rmt_crsf_tx_seq++;
-
-		_STEP_NOTIFY_RMT_CRSF++;
-		if(_STEP_NOTIFY_RMT_CRSF >= RMT_CRSF_TX_STEP_CNT)	{_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_AGRIBOT;}
-		return true;
-	}
-
-	// 완료 안 됨 (DMA 오류로 TxCplt 미호출 등) -> 같은 단계 다시
-	if(CAL_DIFF_TIMER_TICK(_rmt_crsf_tx_tick, now) > RMT_CRSF_TX_DONE_TIMEOUT_MS)
-	{
-		(void)HAL_UART_AbortTransmit(&hlpuart1);		// 송신만 중단 (CRSF 수신 DMA 유지)
 		g_lpuart1_get_data.is_busy = false;
-		_rmt_crsf_tx_wait_done = false;
-		g_rmt_crsf_tx_done_fail_cnt++;
-		return true;
+		_tx_fail_cnt_RMT_CRSF++;
+		return false;
 	}
-	return false;
+
+	_tx_ok_cnt_RMT_CRSF++;
+	_tx_seq_RMT_CRSF++;
+	return true;
 }
 
 
 uint8_t Notify_Data_RMT_CRSF(void)
 {
-	uint32_t now = HAL_GetTick();
-
-	if(Check_Transmit_Done_RMT_CRSF(now) != true)	{return true;}		// 송신 중 : 버퍼 건드리지 않음
-
-	if(CAL_DIFF_TIMER_TICK(_rmt_crsf_tx_tick, now) < RMT_CRSF_TX_INTERVAL_MS)	{return true;}
+	uint8_t comm_result = true;
 
 	switch(_STEP_NOTIFY_RMT_CRSF)
 	{
-		case RMT_CRSF_TX_STEP_AGRIBOT:
+		case STEP0:
 			{
-				Update_Data_AGRIBOT_RMT_CRSF();
-				_rmt_crsf_tx_size = CRSF_Generate_Packet(CRSF_UART_TYPE_AGRIBOT, &CRSF_SND_DATA, &_rmt_crsf_tx_buf);
+				//Tiemer Waite//
+				if(TIMER_END != Check_Wait_Time_Notify_RMT_CRSF())	{	break;	}
+
+				//Data Inform//
+				comm_result = Proc_Notify_Data_RMT_CRSF_AGRIBOT();
+
+				Set_Wait_Time_Notify_RMT_CRSF(RMT_CRSF_TX_INTERVAL_MS);
+				_STEP_NOTIFY_RMT_CRSF++;
 			}
 			break;
-		default:
+		case STEP1:
 			{
-				_STEP_NOTIFY_RMT_CRSF = RMT_CRSF_TX_STEP_AGRIBOT;
+				//Tiemer Waite//
+				if(TIMER_END != Check_Wait_Time_Notify_RMT_CRSF())	{	break;	}
+				_STEP_NOTIFY_RMT_CRSF = STEP0;
 			}
-			return false;
+			break;
 	}
-
-	// DMA 시작 실패 : 단계 유지, 다음 호출에서 같은 단계 다시
-	if(Try_Transmit_RMT_CRSF(_rmt_crsf_tx_buf.b8, _rmt_crsf_tx_size) != true)
-	{
-		g_rmt_crsf_tx_start_fail_cnt++;
-		return false;
-	}
-
-	_rmt_crsf_tx_tick = now;
-	_rmt_crsf_tx_wait_done = true;
-	return true;
+	return comm_result;
 }

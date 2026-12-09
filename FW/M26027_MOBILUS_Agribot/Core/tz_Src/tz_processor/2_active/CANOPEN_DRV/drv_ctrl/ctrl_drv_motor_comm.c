@@ -5,7 +5,25 @@ st_DRV_CTRL_CMD DRV_CTRL_CMD;
 
 #define DRVC_STOP_REFRESH_MS		(100U)		// 정지 지령 재송신 주기 (같은 정지 지령 반복 호출 억제)
 
-static uint32_t _ctrl_tick_CANOPEN_DRV = 0;
+st_timer _timer_active_Ctrl_CANOPEN_DRV;
+void Set_Wait_Time_Active_Ctrl_CANOPEN_DRV(uint32_t delay)
+{
+	_timer_active_Ctrl_CANOPEN_DRV.delay_ms = delay;
+	_timer_active_Ctrl_CANOPEN_DRV.start_tick = HAL_GetTick();
+}
+uint8_t Check_Wait_Time_Active_Ctrl_CANOPEN_DRV(void)
+{
+	uint32_t get_tick = HAL_GetTick();
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_active_Ctrl_CANOPEN_DRV.start_tick, get_tick);
+
+	if(diff_time < _timer_active_Ctrl_CANOPEN_DRV.delay_ms)
+	{
+		return TIMER_WAIT;
+	}
+	return TIMER_END;
+}
+uint8_t _STEP_Active_Ctrl_CANOPEN_DRV = 0;
+
 static uint8_t _enable_prev_CANOPEN_DRV = false;
 static uint8_t _last_cmd_CANOPEN_DRV[DRVC_WHEEL_CNT];
 static uint32_t _stop_tick_CANOPEN_DRV[DRVC_WHEEL_CNT];
@@ -101,7 +119,8 @@ void Initialize_Ctrl_CANOPEN_DRV(void)
 		_stop_tick_CANOPEN_DRV[w] = 0;
 	}
 	_enable_prev_CANOPEN_DRV = false;
-	_ctrl_tick_CANOPEN_DRV = HAL_GetTick();
+	_STEP_Active_Ctrl_CANOPEN_DRV = STEP0;
+	Set_Wait_Time_Active_Ctrl_CANOPEN_DRV(DRVC_PERIOD_MS);
 
 	memset(&drvc_in, 0, sizeof(drvc_in));
 	Drv_Ctrl_Reset();
@@ -164,7 +183,7 @@ void Proc_Ctrl_CANOPEN_DRV(void)
 {
 	uint8_t w;
 	uint32_t get_tick = HAL_GetTick();
-	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_ctrl_tick_CANOPEN_DRV, get_tick);
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_active_Ctrl_CANOPEN_DRV.start_tick, get_tick);		// 지난 실행 후 경과 시간 (dt)
 
 	if(DRV_CTRL_CMD.enable != true)
 	{
@@ -178,48 +197,56 @@ void Proc_Ctrl_CANOPEN_DRV(void)
 		_enable_prev_CANOPEN_DRV = true;
 	}
 
-	if(diff_time < DRVC_PERIOD_MS)	{return;}
-	_ctrl_tick_CANOPEN_DRV = get_tick;
-
-	// 명령 미갱신 -> 정지 요청 (가속 0)
-	if(CAL_DIFF_TIMER_TICK(DRV_CTRL_CMD.cmd_tick, get_tick) > DRVC_CMD_TIMEOUT_MS)
+	switch(_STEP_Active_Ctrl_CANOPEN_DRV)
 	{
-		DRV_CTRL_CMD.IS_CMD_TIMEOUT = true;
+		case STEP0:
+			{
+				//Tiemer Waite//
+				if(TIMER_END != Check_Wait_Time_Active_Ctrl_CANOPEN_DRV())	{	break;	}
+				Set_Wait_Time_Active_Ctrl_CANOPEN_DRV(DRVC_PERIOD_MS);
+
+				// 명령 미갱신 -> 정지 요청 (가속 0)
+				if(CAL_DIFF_TIMER_TICK(DRV_CTRL_CMD.cmd_tick, get_tick) > DRVC_CMD_TIMEOUT_MS)
+				{
+					DRV_CTRL_CMD.IS_CMD_TIMEOUT = true;
+				}
+
+				// 1. 입력 세팅
+				drvc_in.dt = (float)diff_time / 1000.0f;
+				drvc_in.gear = DRV_CTRL_CMD.gear;
+				drvc_in.drive_mode = DRV_CTRL_CMD.drive_mode;
+				drvc_in.throttle_pct = (DRV_CTRL_CMD.IS_CMD_TIMEOUT == true) ? 0.0f : DRV_CTRL_CMD.throttle_pct;
+				drvc_in.brake_pct = (DRV_CTRL_CMD.IS_CMD_TIMEOUT == true) ? 0.0f : DRV_CTRL_CMD.brake_pct;
+				drvc_in.stop_req = ((DRV_CTRL_CMD.stop_req == true) || (DRV_CTRL_CMD.IS_CMD_TIMEOUT == true)) ? true : false;
+				drvc_in.emg_req = DRV_CTRL_CMD.emg_req;
+				drvc_in.slope_deg = DRV_CTRL_CMD.slope_deg;
+				drvc_in.slope_valid = DRV_CTRL_CMD.slope_valid;
+
+				for(w = 0; w < DRVC_WHEEL_CNT; w++)
+				{
+					const st_DRV_CH_FUNC *ch = &DRV_CH_CANOPEN_DRV[w];
+					DrvCtrlWheelIn_t *wi = &drvc_in.wheel[w];
+
+					wi->valid = ch->IS_Ready();
+					wi->fault = ch->proc->fault_code;
+					wi->speed_mps = Drv_01Hz_To_Mps(ch->Get_Speed());
+					wi->position = ch->Get_Position();
+					wi->phase_current_a = (float)ch->Get_Current() * 0.01f;
+					// 통신 단절 바퀴 : 지령 이력 초기화 (재연결 시 처음부터 다시 송신)
+					if(wi->valid != true)
+					{
+						_last_cmd_CANOPEN_DRV[w] = DRVC_CMD_NONE;
+						_stop_tick_CANOPEN_DRV[w] = 0;
+					}
+					wi->last_cmd = _last_cmd_CANOPEN_DRV[w];
+				}
+
+				// 2. 제어 연산
+				Drv_Ctrl_Update(&drvc_in, &drvc_out);
+
+				// 3. 채널 전달
+				Dispatch_CANOPEN_DRV(&drvc_out, get_tick);
+			}
+			break;
 	}
-
-	// 1. 입력 세팅
-	drvc_in.dt = (float)diff_time / 1000.0f;
-	drvc_in.gear = DRV_CTRL_CMD.gear;
-	drvc_in.drive_mode = DRV_CTRL_CMD.drive_mode;
-	drvc_in.throttle_pct = (DRV_CTRL_CMD.IS_CMD_TIMEOUT == true) ? 0.0f : DRV_CTRL_CMD.throttle_pct;
-	drvc_in.brake_pct = (DRV_CTRL_CMD.IS_CMD_TIMEOUT == true) ? 0.0f : DRV_CTRL_CMD.brake_pct;
-	drvc_in.stop_req = ((DRV_CTRL_CMD.stop_req == true) || (DRV_CTRL_CMD.IS_CMD_TIMEOUT == true)) ? true : false;
-	drvc_in.emg_req = DRV_CTRL_CMD.emg_req;
-	drvc_in.slope_deg = DRV_CTRL_CMD.slope_deg;
-	drvc_in.slope_valid = DRV_CTRL_CMD.slope_valid;
-
-	for(w = 0; w < DRVC_WHEEL_CNT; w++)
-	{
-		const st_DRV_CH_FUNC *ch = &DRV_CH_CANOPEN_DRV[w];
-		DrvCtrlWheelIn_t *wi = &drvc_in.wheel[w];
-
-		wi->valid = ch->IS_Ready();
-		wi->fault = ch->proc->fault_code;
-		wi->speed_mps = Drv_01Hz_To_Mps(ch->Get_Speed());
-		wi->position = ch->Get_Position();
-		wi->phase_current_a = (float)ch->Get_Current() * 0.01f;
-		// 통신 단절 바퀴 : 지령 이력 초기화 (재연결 시 처음부터 다시 송신)
-		if(wi->valid != true)
-		{
-			_last_cmd_CANOPEN_DRV[w] = DRVC_CMD_NONE;
-			_stop_tick_CANOPEN_DRV[w] = 0;
-		}
-		wi->last_cmd = _last_cmd_CANOPEN_DRV[w];
-	}
-
-	// 2. 제어 연산
-	Drv_Ctrl_Update(&drvc_in, &drvc_out);
-
-	// 3. 채널 전달
-	Dispatch_CANOPEN_DRV(&drvc_out, get_tick);
 }
