@@ -3,9 +3,23 @@
 /*
  * RMT_CRSF : 리모컨 수신 값 정리
  *  CRSF_PAR_DATA 채널 원시값을 proc_comm.rmt 에 넣는다. (스틱 % / 스위치 위치 / 다이얼 %)
- *  채널 -> 차량 명령(제어권 · EMS · 기어 · 엑셀 · 조향) 연결은 Active 단계에서 한다.
+ *  리모컨 키 -> 차량 명령 값(proc_comm.rmt.*_cmd) 매칭 (Proc_Remote_Key_RMT_CRSF)
+ *   좌 스틱 종 : 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 %
+ *   우 스틱 종 : 최대 속도 (아래 끝 0 % ~ 위 끝 100 %) -> RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS
+ *   우 스틱 횡 : 조향 -100.0 ~ +100.0 % (오른쪽 +)
+ *   스위치 (1) 바깥으로 민 위치 / (2) 가운데 / (3) 당긴 위치
+ *    SF (2단) : (1) EMS OFF, (2) EMS ON
+ *    SE : (1) 제어권 OFF, (2) 제어권 ON 속도 제어, (3) 제어권 ON 토크 제어
+ *    SA : (1) D, (2) N, (3) R
+ *    SB : (1) P + 셀프 파킹, (2) P, (3) P 해제  -> P 이면 기어 = P (SA 무시)
+ *    SC : 2륜 조향 (1) 전륜, (2) 후륜, (3) 2륜 해제 -> SD
+ *    SD : 4륜 조향 (1) 크랩(동위상), (2) 4WS(역위상), (3) 제로턴
+ *    SG, SH : 미정
+ *   조향 모드 우선 : 셀프 파킹(SB (1)) > SC (1)/(2) > SD
+ *  키 값의 적용 조건(정지 중 기어 · 조향 모드 변경, 제어권 획득 시 가속 0 확인 등)은 Active 단계(ctrl_mode)에서 한다.
  *  무수신 (rcv_state = false : RMT_CRSF_PARSING_TIMEOUT_MS 미수신, 또는 IS_READY = false : 시작 후 RC 프레임 미수신)
  *   : 스틱 · 다이얼 = 0, 스위치 = PROC_RMT_SW_UNKNOWN
+ *   : 키 값 = 제어권 OFF, 가속 · 브레이크 · 조향 0, P, 셀프 파킹 해제 (M26016 VCU 리모컨 동기 끊김과 같음)
  */
 
 
@@ -66,6 +80,98 @@ static uint8_t Sw_Pos_RMT_CRSF(uint8_t ch)
 }
 
 
+// 리모컨 키 초기값 (무수신) : 제어권 OFF, 입력 0, P
+static void Reset_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
+{
+	rmt->acc_pct_cmd = 0.0f;
+	rmt->brk_pct_cmd = 0.0f;
+	rmt->steer_pct_cmd = 0.0f;
+	rmt->max_spd_pct_cmd = 0.0f;
+	rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MIN_MPS;
+	rmt->ems_cmd = 0;
+	rmt->ctrl_cmd = 0;
+	rmt->drv_md_cmd = 0;
+	rmt->gear_cmd = 0;
+	rmt->parking_cmd = 1;
+	rmt->self_parking_cmd = 0;
+	rmt->steer_md_cmd = 0;
+
+	proc_comm.remote_key_ctrl_mode_cmd = 0;
+}
+
+// 리모컨 키 -> 차량 명령 값 (proc_comm.rmt.*_cmd)
+static void Proc_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
+{
+	// 좌 스틱 종방향 : 위 = 가속, 아래 = 브레이크 (0 ~ 100.0 %)
+	rmt->acc_pct_cmd = (rmt->l_stick_y_pct_st > 0.0f) ? rmt->l_stick_y_pct_st : 0.0f;
+	rmt->brk_pct_cmd = (rmt->l_stick_y_pct_st < 0.0f) ? -rmt->l_stick_y_pct_st : 0.0f;
+
+	// 우 스틱 종방향 : 최대 속도 (아래 끝 0 % ~ 위 끝 100 %, 불감대 없음)
+	rmt->max_spd_pct_cmd = (Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[RMT_CRSF_CH_R_STICK_Y]) * RMT_CRSF_DIR_R_STICK_Y + 100.0f) * 0.5f;
+	rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MIN_MPS
+			+ (rmt->max_spd_pct_cmd * (RMT_CRSF_MAX_SPD_MAX_MPS - RMT_CRSF_MAX_SPD_MIN_MPS) / 100.0f);
+
+	// 우 스틱 횡방향 : 조향 -100.0 ~ +100.0 %
+	rmt->steer_pct_cmd = rmt->r_stick_x_pct_st;
+
+	// SF (2단) : (1) EMS OFF, (2) EMS ON
+	rmt->ems_cmd = (rmt->sw_st[PROC_RMT_SW_F] == RMT_CRSF_SW2_POS2) ? 1 : 0;
+
+	// SE : (1) 제어권 OFF, (2) 제어권 ON 속도 제어, (3) 제어권 ON 토크 제어
+	switch(rmt->sw_st[PROC_RMT_SW_E])
+	{
+		case RMT_CRSF_SW_POS2:	{rmt->ctrl_cmd = 1;	rmt->drv_md_cmd = 0;}	break;
+		case RMT_CRSF_SW_POS3:	{rmt->ctrl_cmd = 1;	rmt->drv_md_cmd = 1;}	break;
+		default:				{rmt->ctrl_cmd = 0;}	break;
+	}
+	proc_comm.remote_key_ctrl_mode_cmd = rmt->ctrl_cmd;		// sys_control.c 제어권 판단
+
+	// SB : (1) P + 셀프 파킹, (2) P, (3) P 해제
+	rmt->parking_cmd = (rmt->sw_st[PROC_RMT_SW_B] == RMT_CRSF_SW_POS3) ? 0 : 1;
+	rmt->self_parking_cmd = (rmt->sw_st[PROC_RMT_SW_B] == RMT_CRSF_SW_POS1) ? 1 : 0;
+
+	// SA : (1) D, (2) N, (3) R  (P 이면 기어 = P)
+	if(rmt->parking_cmd == 1)
+	{
+		rmt->gear_cmd = 0;		// P
+	}
+	else
+	{
+		switch(rmt->sw_st[PROC_RMT_SW_A])
+		{
+			case RMT_CRSF_SW_POS1:	{rmt->gear_cmd = 3;}	break;	// D
+			case RMT_CRSF_SW_POS3:	{rmt->gear_cmd = 1;}	break;	// R
+			default:				{rmt->gear_cmd = 2;}	break;	// N
+		}
+	}
+
+	// 조향 모드 : 셀프 파킹 > SC (1) 전륜 / (2) 후륜 > SC (3) 2륜 해제 -> SD (1) 크랩 / (2) 4WS / (3) 제로턴
+	if(rmt->self_parking_cmd == 1)
+	{
+		rmt->steer_md_cmd = 5;		// Parking(X)
+	}
+	else if(rmt->sw_st[PROC_RMT_SW_C] == RMT_CRSF_SW_POS1)
+	{
+		rmt->steer_md_cmd = 0;		// Front
+	}
+	else if(rmt->sw_st[PROC_RMT_SW_C] == RMT_CRSF_SW_POS2)
+	{
+		rmt->steer_md_cmd = 1;		// Rear
+	}
+	else
+	{
+		switch(rmt->sw_st[PROC_RMT_SW_D])
+		{
+			case RMT_CRSF_SW_POS1:	{rmt->steer_md_cmd = 2;}	break;	// Crab (동위상)
+			case RMT_CRSF_SW_POS2:	{rmt->steer_md_cmd = 3;}	break;	// Opposite (4WS 역위상)
+			default:				{rmt->steer_md_cmd = 4;}	break;	// ZeroTurn
+		}
+	}
+
+	// SG, SH : 미정
+}
+
+
 uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state)
 {
 	pst_proc_rmt rmt = &proc_comm.rmt;
@@ -81,6 +187,7 @@ uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state)
 		rmt->r_stick_y_pct_st = 0.0f;
 		for(i = 0; i < PROC_RMT_SW_CNT; i++)	{rmt->sw_st[i] = PROC_RMT_SW_UNKNOWN;}
 		for(i = 0; i < PROC_RMT_POT_CNT; i++)	{rmt->pot_pct_st[i] = 0.0f;}
+		Reset_Remote_Key_RMT_CRSF(rmt);
 		return false;
 	}
 
@@ -98,6 +205,9 @@ uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state)
 	// 스위치 · 다이얼
 	for(i = 0; i < PROC_RMT_SW_CNT; i++)	{rmt->sw_st[i] = Sw_Pos_RMT_CRSF(_sw_ch_RMT_CRSF[i]);}
 	for(i = 0; i < PROC_RMT_POT_CNT; i++)	{rmt->pot_pct_st[i] = Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[_pot_ch_RMT_CRSF[i]]);}
+
+	// 리모컨 키 -> 차량 명령 값
+	Proc_Remote_Key_RMT_CRSF(rmt);
 
 	return true;
 }

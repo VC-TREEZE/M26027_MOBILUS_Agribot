@@ -151,6 +151,21 @@ typedef struct tag_st_proc_rmt
 
 	uint8_t sw_st[PROC_RMT_SW_CNT];			// 스위치 SA ~ SH 위치 PROC_RMT_SW_*
 	float pot_pct_st[PROC_RMT_POT_CNT];		// 다이얼 S1/S2, 슬라이더 LS/RS -100 ~ +100 %
+
+	// 리모컨 키 -> 차량 명령 값 (PAR_RMT_CRSF_PROC.c Proc_Remote_Key_RMT_CRSF, 적용 조건은 Active ctrl_mode)
+	//  무수신 : 제어권 OFF, 입력 0, P
+	float acc_pct_cmd;						// 가속 0 ~ 100.0 % (좌 스틱 종 위)
+	float brk_pct_cmd;						// 브레이크 0 ~ 100.0 % (좌 스틱 종 아래)
+	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡, 오른쪽 +)
+	float max_spd_pct_cmd;					// 최대 속도 설정 0 ~ 100.0 % (우 스틱 종, 아래 끝 = 0)
+	float max_spd_mps_cmd;					// 최대 속도 m/s (RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS)
+	uint8_t ems_cmd;						// 0:EMS OFF, 1:EMS ON (SF)
+	uint8_t ctrl_cmd;						// 0:제어권 OFF, 1:ON (SE)
+	uint8_t drv_md_cmd;						// 0:속도 제어, 1:토크 제어 (SE)
+	uint8_t gear_cmd;						// 0:P, 1:R, 2:N, 3:D (SB P 우선, SA)
+	uint8_t parking_cmd;					// 1:P (SB (1) · (2))
+	uint8_t self_parking_cmd;				// 1:셀프 파킹 모드 (SB (1))
+	uint8_t steer_md_cmd;					// 0:Front, 1:Rear, 2:Crab, 3:Opposite(4WS), 4:ZeroTurn, 5:Parking(X) (vcu_steer_mode 와 같은 번호)
 }st_proc_rmt, *pst_proc_rmt;
 
 
@@ -217,7 +232,7 @@ typedef struct tag_st_proc_common_set
 	uint32_t emb_epb_active_timer_tick;
 
 	//Remote Key Var
-	uint8_t remote_key_ctrl_mode_cmd;		// sys_control.c Check_Prioritize_Control_Mode 에서 읽음 (값 넣는 곳 없음 = 0)
+	uint8_t remote_key_ctrl_mode_cmd;		// 리모컨 제어권 요청 0/1 : PAR_RMT_CRSF_PROC.c 에서 rmt.ctrl_cmd 로 갱신, sys_control.c 에서 읽음
 
 
 	// 모터 채널 [PROC_CH_FL / FR / RL / RR]

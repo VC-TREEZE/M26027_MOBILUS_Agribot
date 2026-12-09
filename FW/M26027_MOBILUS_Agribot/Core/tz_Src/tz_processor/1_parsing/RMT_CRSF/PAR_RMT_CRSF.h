@@ -61,6 +61,17 @@
 #define RMT_CRSF_SW_LOW_PCT				(-50.0f)	// 이 값 미만 = PROC_RMT_SW_UP
 #define RMT_CRSF_SW_HIGH_PCT			(50.0f)		// 이 값 초과 = PROC_RMT_SW_DOWN, 그 사이 = PROC_RMT_SW_MID
 
+// 스위치 위치 번호 : 바깥으로 민 위치 = (1) 기본, 가운데 = (2), 올린(당긴) 위치 = (3)
+//  2단 스위치(SF, SH) 는 (1) / (2) 두 위치 : (2) = 당긴 위치
+#define RMT_CRSF_SW_POS1				PROC_RMT_SW_UP		// (1) 바깥으로 민 위치 (채널 -100 %)
+#define RMT_CRSF_SW_POS2				PROC_RMT_SW_MID		// (2) 가운데 (3단만)
+#define RMT_CRSF_SW_POS3				PROC_RMT_SW_DOWN	// (3) 당긴 위치 (채널 +100 %)
+#define RMT_CRSF_SW2_POS2				PROC_RMT_SW_DOWN	// 2단 스위치 (2) 당긴 위치
+
+// 최대 속도 (우 스틱 종방향 : 아래 끝 0 % = MIN, 위 끝 100 % = MAX)
+#define RMT_CRSF_MAX_SPD_MIN_MPS		(1.0f)		// 최대 속도 설정 최소 m/s
+#define RMT_CRSF_MAX_SPD_MAX_MPS		(10.0f)		// 최대 속도 설정 최대 m/s
+
 
 void Initialize_RMT_CRSF(void);
 uint8_t Data_Parsing_RMT_CRSF(void);
