@@ -17,7 +17,7 @@
 | 바이트 순서 | Little Endian (Intel, 하위 바이트 먼저) |
 | 송신 주기 | 100 ms 권장 (DBC `GenMsgCycleTime` = 100) |
 | 수신 끊김 | 1000 ms 동안 못 받으면 끊김 처리 (아래 3.3절, 4.3절) |
-| 제어 권한 | 아무도 권한이 없을 때(`proc_comm.vcu_ctrl_priority` = 0)만 처리. 리모컨·명령 제어가 권한을 가지면 수신 끊김과 같이 처리 |
+| 제어 권한 | 아무도 권한이 없을 때(`proc_comm.vcu_ctrl_priority` = 0)만 처리. 리모컨·명령 제어가 권한을 가지거나 EMS(`emergency_stop_cmd`)·정지 시퀀스(`stop_cmd`) 중이면 수신 끊김과 같이 처리 |
 
 ## 2. 처리 구조
 
