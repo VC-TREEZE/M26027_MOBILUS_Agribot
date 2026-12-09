@@ -206,35 +206,18 @@ typedef struct tag_st_proc_common_set
 	double vcu_brake_press_target;			// Bulk/Remote brake request, 0~100.0%
 	double vcu_brake_press_set;			// Bulk/Remote ramped brake request, 0~100.0%
 
-	uint8_t is_gear_changing;
-	uint32_t gear_change_timer_tick;
-
 	un_ERR_CODE err_code;
 	uint8_t total_Err_Level;
+
+	uint8_t is_gear_changing;
+	uint32_t gear_change_timer_tick;
 
 	// EPB 부팅 상태 확인.
 	uint8_t is_emb_epb_boot;
 	uint32_t emb_epb_active_timer_tick;
 
-	/* Battery voltage/SoC rolling estimate from currently valid drive inverters. */
-	float bat_est_voltage_v;
-	float bat_est_current;				/* Current source uses existing inverter code units. */
-	float bat_est_soc_pct;
-	uint8_t bat_est_valid;				/* Selected voltage/SoC pair has been calculated. */
-	uint8_t bat_est_fault;				/* 1 when no valid inverter voltage is available. */
-
-
 	//Remote Key Var
-	double remote_key_thr_steer;
-	double remote_key_thr_acc;
-	double remote_key_thr_brk;
-	uint8_t remote_key_ems_cmd;
-	uint8_t remote_key_parking_cmd;
-	uint8_t remote_key_ctrl_mode_cmd;
-	uint8_t remote_key_gear_cmd;
-	uint8_t remote_key_gear_prev;
-	uint8_t remote_key_steer_md_cmd;		//0:front, 1:rear, 2:crab, 3:opp, 4:tankturn, 5:selfparking
-	uint8_t remote_key_steer_md_prev;
+	uint8_t remote_key_ctrl_mode_cmd;		// sys_control.c Check_Prioritize_Control_Mode 에서 읽음 (값 넣는 곳 없음 = 0)
 
 
 	// 모터 채널 [PROC_CH_FL / FR / RL / RR]
