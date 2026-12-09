@@ -24,15 +24,25 @@ uint8_t Check_Wait_Time_Parsing_RMT_CRSF(void)
 
 uint8_t _STEP_RMT_CRSF = 0;
 
-// 수신 끊김 : 수신 데이터를 모두 초기화한다. (다음 RC 프레임 수신 시 IS_READY = true)
+// 스틱 채널 (초기값 = 중심)
+static const uint8_t _stick_ch_RMT_CRSF[] =
+{
+	RMT_CRSF_CH_R_STICK_X, RMT_CRSF_CH_R_STICK_Y, RMT_CRSF_CH_L_STICK_Y, RMT_CRSF_CH_L_STICK_X,
+};
+
+// 수신 끊김 · 시작 : 수신 데이터를 모두 초기화한다. (다음 RC 프레임 수신 시 IS_READY = true)
+//  스틱 원시값은 0 이 아니라 중심값 RMT_CRSF_RAW_CENTER (992) 로 둔다. (끊김 처리는 PAR_RMT_CRSF_PROC.c 무수신 분기)
 void Initialize_RMT_CRSF(void)
 {
+	uint8_t i;
 	uint32_t irq_state = __get_PRIMASK();
 	__disable_irq();
 	memset((void *)&CRSF_RCV_DATA, 0, sizeof(st_CRSF_RCV));
+	for(i = 0; i < sizeof(_stick_ch_RMT_CRSF); i++)	{CRSF_RCV_DATA.CH_RAW[_stick_ch_RMT_CRSF[i]] = (uint16_t)RMT_CRSF_RAW_CENTER;}
 	__set_PRIMASK(irq_state);
 
 	memset(&CRSF_PAR_DATA, 0, sizeof(st_CRSF_RCV));
+	for(i = 0; i < sizeof(_stick_ch_RMT_CRSF); i++)	{CRSF_PAR_DATA.CH_RAW[_stick_ch_RMT_CRSF[i]] = (uint16_t)RMT_CRSF_RAW_CENTER;}
 
 	_STEP_RMT_CRSF = STEP0;
 	_timer_parsing_RMT_CRSF.start_tick = 0;
