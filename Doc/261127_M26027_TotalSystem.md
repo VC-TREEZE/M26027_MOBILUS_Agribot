@@ -203,13 +203,13 @@ sequenceDiagram
 
 스위치 위치 : (1) 바깥으로 민 위치(기본, 채널 −100 %) / (2) 가운데 / (3) 당긴 위치(+100 %). 2단 스위치는 (1) / (2)=당긴 위치.
 
-스틱 : 좌 스틱 종 · 횡, 우 스틱 횡 = 중립 복귀, 우 스틱 종 = 위치 유지. 부호(EdgeTX 기본) 위 = +, 오른쪽 = + → 조향은 뒤집어 왼쪽 = + (차량 조향각 부호).
+스틱 : 좌 스틱 종 · 횡, 우 스틱 횡 = 중립 복귀, 우 스틱 종 = 위치 유지. 부호(EdgeTX 기본) 위 = +, 오른쪽 = + → 조향은 그대로 오른쪽 = + (차량 조향각 부호).
 
 | 입력 | 기능 | `proc_comm.rmt` |
 |---|---|---|
 | 좌 스틱 종 | 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±20 불감대, 밖 800 폭 = 100 %) | `acc_pct_cmd`, `brk_pct_cmd` |
 | 우 스틱 종 | 최대 속도 : 아래 끝 0 % ~ 위 끝 100 % → 1 ~ 10 m/s (`RMT_CRSF_MAX_SPD_MIN/MAX_MPS`) | `max_spd_pct_cmd`, `max_spd_mps_cmd` |
-| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (왼쪽 +, 불감대 없음). 제로턴은 방향만 (±10 % 불감대) | `steer_pct_cmd`, `zero_turn_dir_cmd` (+1 왼쪽, −1 오른쪽) |
+| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (오른쪽 +, 불감대 없음). 제로턴은 방향만 (±10 % 불감대) | `steer_pct_cmd`, `zero_turn_dir_cmd` (+1 오른쪽, −1 왼쪽) |
 | SF (2단) | (1) EMS OFF, (2) EMS ON | `ems_cmd` |
 | SE | (1) 제어권 OFF, (2) 제어권 ON · 속도 제어, (3) 제어권 ON · 토크 제어 | `ctrl_cmd`, `drv_md_cmd` (+ `remote_key_ctrl_mode_cmd`) |
 | SA | (1) D, (2) N, (3) R | `gear_cmd` (0:P, 1:R, 2:N, 3:D) |
@@ -231,10 +231,25 @@ sequenceDiagram
 | 최대 · 최소 조향각 | 기구 ±90° (`STEER_ANGLE_MAX_DEG`, 명령 각 제한), 차속 감응 최대각 없음 |
 | 전륜 · 후륜 · 역위상 | 바퀴(안쪽) 최대 30° (`STEER_ACKERMANN_MAX_DEG`, 설계 문서 4.2 κ_max 기준) |
 | 크랩 | 최대 ±90° (`STEER_CRAB_MAX_DEG`), R 에서 뒤집음 |
-| 제로턴 | FL −45°, FR +45°, RL +45°, RR −45° (`STEER_ZERO_TURN_DEG`, 임시) |
-| 셀프 파킹 (X) | FL +45°, FR −45°, RL −45°, RR +45° (`STEER_SELF_PARKING_DEG`, 임시) |
+| 각도 부호 | 직진 0, 오른쪽 + |
+| 제로턴 | FL +45°, FR −45°, RL −45°, RR +45° (`STEER_ZERO_TURN_DEG`, 임시) |
+| 셀프 파킹 (X) | FL −45°, FR +45°, RL +45°, RR −45° (`STEER_SELF_PARKING_DEG`, 임시), 구동 불가 |
 | 목표 / 명령 | `Calc_Steer_Target_Deg` → `whl_deg_target[]`, `Calc_Steer_Cmd` (전륜 · 후륜 `_Ackermann_2WS`, 역위상 `_Ackermann_4WS`) → `whl_deg_cmd[]` · `whl_dps_cmd[]` · `whl_acc/dec_dps2_cmd[]` |
 | 지금 | 바이패스 `_cmd = _target` (각속도 · 각가감속도 0 = 기본값). 나중에 전송 주기마다 실시간 아커만 · 좌우 속도 동기 |
+
+**조향 모드별 노드 입력 (조향 Node 1 FL · 2 FR · 3 RL · 4 RR, 구동 Node 5 FL · 6 FR · 7 RL · 8 RR)**
+
+| 모드 | 조향 | 구동 (모터 입력 값) |
+|---|---|---|
+| 전륜 | 1 · 2 = 각, 3 · 4 = 0 | 5 · 6 같은 값, 7 · 8 은 반대 값 |
+| 후륜 | 1 · 2 = 0, 3 · 4 = −각 | 5 · 6 / 7 · 8 반대 |
+| 크랩 | 1 ~ 4 = 각 (R 에서 뒤집음) | 5 · 6 / 7 · 8 반대 |
+| 역위상 | 1 · 2 = 각, 3 · 4 = −각 | 5 · 6 / 7 · 8 반대 |
+| 제로턴 | FL +45, FR −45, RL −45, RR +45 | 5 · 8 / 6 · 7 반대 |
+| 셀프 파킹 | FL −45, FR +45, RL +45, RR −45 | 구동 불가 |
+
+- 구동 "반대 값"은 장착 방향 `CANOPEN_DRV_DIR_xx` (앞 +1, 뒤 −1)이 채널 안에서 곱해서 만듦. 상위(ctrl_mode)는 차량 기준 기어(D/R)만 줌.
+- 제로턴 차량 기준 기어 (`Calc_Zero_Turn_Gear`) 우회전 FL D · FR R · RL D · RR R → 모터 입력 5 · 8 (+) / 6 · 7 (−).
 
 **리모컨 제어 규칙 (ctrl_mode 작성 예정)**
 
