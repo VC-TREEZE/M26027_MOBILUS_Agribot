@@ -232,8 +232,8 @@ sequenceDiagram
 | 전륜 · 후륜 · 역위상 | 바퀴(안쪽) 최대 30° (`STEER_ACKERMANN_MAX_DEG`, 설계 문서 4.2 κ_max 기준) |
 | 크랩 | 최대 ±90° (`STEER_CRAB_MAX_DEG`), R 에서 뒤집음 |
 | 각도 부호 | 직진 0, 오른쪽 + |
-| 제로턴 | FL +45°, FR −45°, RL −45°, RR +45° (`STEER_ZERO_TURN_DEG`, 임시) |
-| 셀프 파킹 (X) | FL −45°, FR +45°, RL +45°, RR −45° (`STEER_SELF_PARKING_DEG`, 임시), 구동 불가 |
+| 제로턴 | FL +z, FR −z, RL −z, RR +z, z = atan(L/T) ≈ 39.8° (L 1000, T 1200, `Get_Zero_Turn_Deg_STR_SYNC`) |
+| 셀프 파킹 (X) | FL −p, FR +p, RL +p, RR −p, p = atan(T/L) ≈ 50.2° (`Get_Self_Parking_Deg_STR_SYNC`), 구동 불가 |
 | 목표 / 명령 | `Calc_Steer_Target_Deg` → `whl_deg_target[]`, `Calc_Steer_Cmd` (전륜 · 후륜 `_Ackermann_2WS`, 역위상 `_Ackermann_4WS`) → `whl_deg_cmd[]` · `whl_dps_cmd[]` · `whl_acc/dec_dps2_cmd[]` |
 | 지금 | 바이패스 `_cmd = _target` (각속도 · 각가감속도 0 = 기본값). 나중에 전송 주기마다 실시간 아커만 · 좌우 속도 동기 |
 
