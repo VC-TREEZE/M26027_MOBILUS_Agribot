@@ -13,7 +13,7 @@
 //  - 조향(0x02) : -100.0 ~ 100.0 % -> 각도 (100 % = 스트로크 절반 = CANOPEN_STR_STROKE_DEG / 2)
 //                 Ctrl_Steer_STR_CH(FL, 각도, 기본 각속도) -> 조향 채널 명령(str_ch_cmd)이 위치 지령
 //                 (원점 완료 후 적용, 채널 소프트 리밋 적용)
-//  수신 끊김(rcv_state = false) : 마지막 지령 유지
+//  수신 끊김 또는 제어 권한 있음(rcv_state = false) : 마지막 지령 유지
 
 static uint8_t _cmd_st_prev_USER_CMD = USER_CMD_CMD_NONE;		// 이전 수신 명령 (원점 1회 호출 판단)
 
@@ -76,7 +76,7 @@ uint8_t Proc_Parsing_Data_USER_CMD_STR(uint8_t rcv_state)
 //  - 속도 제어(0x02) : Ctrl_Set_Limit_DRV_CH 가감속 (0 = 기본값) + Ctrl_Drive_Speed_DRV_CH(ch, 기어, 속도)
 //  - 토크 제어(0x03) : Ctrl_Drive_Torque_DRV_CH(ch, 기어, 스로틀 %)  (100 % = DRV_TORQUE_100PCT_001A, 램프로 순차 변화)
 //  - 기어 / 가속 조건은 명령 API 가 처리 (P 정지 상태만, 반대 방향 주행 중 기어 거부 -> 관성 등)
-//  수신 끊김(rcv_state = false) : 명령 API 를 부르지 않음 -> DRV_CMD_TIMEOUT_MS 후 채널 명령이 제동 -> 위치 고정
+//  수신 끊김 또는 제어 권한 있음(rcv_state = false) : 명령 API 를 부르지 않음 -> DRV_CMD_TIMEOUT_MS 후 채널 명령이 제동 -> 위치 고정
 
 typedef struct
 {

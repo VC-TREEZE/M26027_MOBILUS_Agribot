@@ -3,7 +3,7 @@
 
 #include "common_ot_util.h"
 
-// USER_CMD : 데모(시험용) 명령 패킷 파싱 (CAN1 0x010 조향 / 0x011 구동) ※ 검증 후 삭제 예정
+// USER_CMD : 데모(시험용) 명령 패킷 파싱 (CAN2 0x010 조향 / 0x011 구동) ※ 검증 후 삭제 예정
 
 #define USER_CMD_PARSING_TIMEOUT_MS		(1000U)		// 이 시간 동안 미수신 시 수신 끊김 (조향 : 마지막 지령 유지 / 구동 : 명령 API 끊김 -> 제동 -> 위치 고정)
 

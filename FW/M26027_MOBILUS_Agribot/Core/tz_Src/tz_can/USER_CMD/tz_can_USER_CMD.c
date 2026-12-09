@@ -1,13 +1,13 @@
 #include "tz_can_USER_CMD.h"
 
-// USER_CMD : 데모(시험용) 명령 패킷 수신 (CAN1 0x010 조향 / 0x011 구동) ※ 검증 후 삭제 예정
+// USER_CMD : 데모(시험용) 명령 패킷 수신 (CAN2 0x010 조향 / 0x011 구동) ※ 검증 후 삭제 예정
 
 volatile st_USER_CMD_RCV USER_CMD_RCV_DATA;
 st_USER_CMD_RCV USER_CMD_PARSING_DATA;
 
 void RXCAN_USER_CMD(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 {
-	/* Function Description : Rx CAN Data (CAN1) */
+	/* Function Description : Rx CAN Data (CAN2) */
 	if((head->IdType != FDCAN_STANDARD_ID) || (head->DataLength != FDCAN_DLC_BYTES_8))	{return;}
 
 	switch(head->Identifier)
