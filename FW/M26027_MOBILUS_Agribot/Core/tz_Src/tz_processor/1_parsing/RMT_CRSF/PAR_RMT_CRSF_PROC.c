@@ -4,18 +4,19 @@
  * RMT_CRSF : 리모컨 수신 값 정리
  *  CRSF_PAR_DATA 채널 원시값을 proc_comm.rmt 에 넣는다. (스틱 % / 스위치 위치 / 다이얼 %)
  *  리모컨 키 -> 차량 명령 값(proc_comm.rmt.*_cmd) 매칭 (Proc_Remote_Key_RMT_CRSF)
- *   좌 스틱 종 : 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 %
- *   우 스틱 종 : 최대 속도 (아래 끝 0 % ~ 위 끝 100 %) -> RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS
- *   우 스틱 횡 : 조향 -100.0 ~ +100.0 % (오른쪽 +)
+ *   좌 스틱 종 : 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±RMT_CRSF_ACC_DEADBAND_RAW 불감대)
+ *   우 스틱 종 : 최대 속도 (아래 끝 0 % ~ 위 끝 100 %, 위치 유지형) -> RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS
+ *   우 스틱 횡 : 조향 -100.0 ~ +100.0 % (왼쪽 + : 차량 조향각 부호와 같음)
  *   스위치 (1) 바깥으로 민 위치 / (2) 가운데 / (3) 당긴 위치
  *    SF (2단) : (1) EMS OFF, (2) EMS ON
  *    SE : (1) 제어권 OFF, (2) 제어권 ON 속도 제어, (3) 제어권 ON 토크 제어
  *    SA : (1) D, (2) N, (3) R
- *    SB : (1) P + 셀프 파킹, (2) P, (3) P 해제  -> P 이면 기어 = P (SA 무시)
+ *    SB : (1) P, (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정상정지 + 셀프 파킹
+ *         -> P 이면 기어 = P, 셀프 파킹이면 기어 = N (SA 무시)
  *    SC : 2륜 조향 (1) 전륜, (2) 후륜, (3) 2륜 해제 -> SD
  *    SD : 4륜 조향 (1) 크랩(동위상), (2) 4WS(역위상), (3) 제로턴
  *    SG, SH : 미정
- *   조향 모드 우선 : 셀프 파킹(SB (1)) > SC (1)/(2) > SD
+ *   조향 모드 우선 : 셀프 파킹(SB (3)) > SC (1)/(2) > SD
  *  키 값의 적용 조건(정지 중 기어 · 조향 모드 변경, 제어권 획득 시 가속 0 확인 등)은 Active 단계(ctrl_mode)에서 한다.
  *  무수신 (rcv_state = false : RMT_CRSF_PARSING_TIMEOUT_MS 미수신, 또는 IS_READY = false : 시작 후 RC 프레임 미수신)
  *   : 스틱 · 다이얼 = 0, 스위치 = PROC_RMT_SW_UNKNOWN
@@ -57,16 +58,24 @@ static float Raw_To_Pct_RMT_CRSF(uint16_t raw)
 	return pct;
 }
 
-// 스틱 % : 방향 적용 + 중립 불감대 (불감대 밖은 0 ~ 100 % 로 다시 펼쳐 끊김 없이 이어짐)
+// 스틱 % : 방향 적용 (불감대 없음, 원시값 ±RMT_CRSF_RAW_SPAN = ±100 %)
 static float Stick_Pct_RMT_CRSF(uint8_t ch, float dir)
 {
-	float pct = Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[ch]) * dir;
-	float mag = (pct < 0.0f) ? -pct : pct;
+	return Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[ch]) * dir;
+}
 
-	if(mag <= RMT_CRSF_STICK_DEADBAND_PCT)	{return 0.0f;}
+// 가속 · 브레이크 스틱 % : 중앙 ±RMT_CRSF_ACC_DEADBAND_RAW = 0, 밖은 RMT_CRSF_ACC_SPAN_RAW 폭을 0 ~ 100 % 로
+static float Acc_Stick_Pct_RMT_CRSF(uint8_t ch, float dir)
+{
+	float diff = ((float)CRSF_PAR_DATA.CH_RAW[ch] - RMT_CRSF_RAW_CENTER) * dir;
+	float mag = (diff < 0.0f) ? -diff : diff;
 
-	mag = (mag - RMT_CRSF_STICK_DEADBAND_PCT) * 100.0f / (100.0f - RMT_CRSF_STICK_DEADBAND_PCT);
-	return (pct < 0.0f) ? -mag : mag;
+	if(mag <= RMT_CRSF_ACC_DEADBAND_RAW)	{return 0.0f;}
+
+	mag = (mag - RMT_CRSF_ACC_DEADBAND_RAW) * 100.0f / RMT_CRSF_ACC_SPAN_RAW;
+	if(mag > 100.0f)	{mag = 100.0f;}
+
+	return (diff < 0.0f) ? -mag : mag;
 }
 
 // 스위치 위치 : -100 % = 위, 0 % = 가운데, +100 % = 아래
@@ -93,6 +102,7 @@ static void Reset_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 	rmt->drv_md_cmd = 0;
 	rmt->gear_cmd = 0;
 	rmt->parking_cmd = 1;
+	rmt->stop_cmd = 0;
 	rmt->self_parking_cmd = 0;
 	rmt->steer_md_cmd = 0;
 
@@ -111,8 +121,8 @@ static void Proc_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 	rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MIN_MPS
 			+ (rmt->max_spd_pct_cmd * (RMT_CRSF_MAX_SPD_MAX_MPS - RMT_CRSF_MAX_SPD_MIN_MPS) / 100.0f);
 
-	// 우 스틱 횡방향 : 조향 -100.0 ~ +100.0 %
-	rmt->steer_pct_cmd = rmt->r_stick_x_pct_st;
+	// 우 스틱 횡방향 : 조향 -100.0 ~ +100.0 % (스틱 오른쪽 + -> 조향 왼쪽 + 로 뒤집음)
+	rmt->steer_pct_cmd = -rmt->r_stick_x_pct_st;
 
 	// SF (2단) : (1) EMS OFF, (2) EMS ON
 	rmt->ems_cmd = (rmt->sw_st[PROC_RMT_SW_F] == RMT_CRSF_SW2_POS2) ? 1 : 0;
@@ -126,14 +136,19 @@ static void Proc_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 	}
 	proc_comm.remote_key_ctrl_mode_cmd = rmt->ctrl_cmd;		// sys_control.c 제어권 판단
 
-	// SB : (1) P + 셀프 파킹, (2) P, (3) P 해제
-	rmt->parking_cmd = (rmt->sw_st[PROC_RMT_SW_B] == RMT_CRSF_SW_POS3) ? 0 : 1;
-	rmt->self_parking_cmd = (rmt->sw_st[PROC_RMT_SW_B] == RMT_CRSF_SW_POS1) ? 1 : 0;
+	// SB : (1) P, (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정상정지 + 셀프 파킹
+	rmt->parking_cmd = (rmt->sw_st[PROC_RMT_SW_B] == RMT_CRSF_SW_POS1) ? 1 : 0;
+	rmt->self_parking_cmd = (rmt->sw_st[PROC_RMT_SW_B] == RMT_CRSF_SW_POS3) ? 1 : 0;
+	rmt->stop_cmd = rmt->self_parking_cmd;		// 정상정지 (Ctrl_Stop_DRV_CH : 유지력 없음 -> 바퀴가 굴러 X 자 조향)
 
-	// SA : (1) D, (2) N, (3) R  (P 이면 기어 = P)
+	// SA : (1) D, (2) N, (3) R  (P 이면 기어 = P, 셀프 파킹이면 N)
 	if(rmt->parking_cmd == 1)
 	{
 		rmt->gear_cmd = 0;		// P
+	}
+	else if(rmt->self_parking_cmd == 1)
+	{
+		rmt->gear_cmd = 2;		// N
 	}
 	else
 	{
@@ -198,7 +213,7 @@ uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state)
 
 	// 스틱
 	rmt->l_stick_x_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_L_STICK_X, RMT_CRSF_DIR_L_STICK_X);
-	rmt->l_stick_y_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_L_STICK_Y, RMT_CRSF_DIR_L_STICK_Y);
+	rmt->l_stick_y_pct_st = Acc_Stick_Pct_RMT_CRSF(RMT_CRSF_CH_L_STICK_Y, RMT_CRSF_DIR_L_STICK_Y);
 	rmt->r_stick_x_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_R_STICK_X, RMT_CRSF_DIR_R_STICK_X);
 	rmt->r_stick_y_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_R_STICK_Y, RMT_CRSF_DIR_R_STICK_Y);
 

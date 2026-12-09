@@ -83,6 +83,130 @@ void Calc_4wheel_Steer_Ackermann_Deg(float _deg, float* inner, float *outer)
 	*outer = outer_ring;
 }
 
+/*
+ * 조향 각 목표(_target) -> 명령(_cmd)  (proc_comm.steer)
+ *  1. Calc_Steer_Target_Deg : 조향 입력 % -> 차량 대표 각 (±STEER_ANGLE_MAX_DEG, 차속 감응 없음) -> 조향 모드별 바퀴 목표 각
+ *  2. Calc_Steer_Cmd        : 조향 모드에 맞는 아커만 함수로 바퀴 명령 각 · 각속도 · 각가감속도 계산
+ *  3. (ctrl_mode 주인 함수) 전송 주기마다 Ctrl_Set_Limit_STR_CH / Ctrl_Steer_STR_CH 로 _cmd 송신
+ *  ※ 지금 아커만 함수는 바이패스 (_cmd = _target). 나중에 전송 주기마다 실시간 아커만 연산
+ *     (내 · 외륜 각, 좌우 바퀴 속도 동기를 위한 바퀴별 각속도 · 각가감속도) 을 넣는다.
+ */
+
+// 조향 입력 % (-100 ~ +100, 좌 +) -> 바퀴별 목표 각 (VCU ctrl_remote 조향 모드 배치와 같음)
+void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, pst_proc_steer steer)
+{
+	float deg;
+
+	if(steer_pct > 100.0f)			{steer_pct = 100.0f;}
+	else if(steer_pct < -100.0f)	{steer_pct = -100.0f;}
+
+	deg = steer_pct * STEER_ANGLE_MAX_DEG / 100.0f;
+	steer->deg_target = deg;
+
+	switch(steer_mode)
+	{
+		case STEER_MD_FRONT:
+			steer->whl_deg_target[PROC_CH_FL] = deg;
+			steer->whl_deg_target[PROC_CH_FR] = deg;
+			steer->whl_deg_target[PROC_CH_RL] = 0.0f;
+			steer->whl_deg_target[PROC_CH_RR] = 0.0f;
+			break;
+
+		case STEER_MD_REAR:
+			steer->whl_deg_target[PROC_CH_FL] = 0.0f;
+			steer->whl_deg_target[PROC_CH_FR] = 0.0f;
+			steer->whl_deg_target[PROC_CH_RL] = -deg;
+			steer->whl_deg_target[PROC_CH_RR] = -deg;
+			break;
+
+		case STEER_MD_CRAB:		// 동위상 (R 에서는 진행 방향 기준으로 뒤집음, VCU 와 같음)
+			if(gear == 1)	{deg = -deg;}
+			steer->whl_deg_target[PROC_CH_FL] = deg;
+			steer->whl_deg_target[PROC_CH_FR] = deg;
+			steer->whl_deg_target[PROC_CH_RL] = deg;
+			steer->whl_deg_target[PROC_CH_RR] = deg;
+			break;
+
+		case STEER_MD_OPPOSITE:	// 4WS 역위상
+			steer->whl_deg_target[PROC_CH_FL] = deg;
+			steer->whl_deg_target[PROC_CH_FR] = deg;
+			steer->whl_deg_target[PROC_CH_RL] = -deg;
+			steer->whl_deg_target[PROC_CH_RR] = -deg;
+			break;
+
+		case STEER_MD_ZERO_TURN:
+			steer->whl_deg_target[PROC_CH_FL] = -STEER_ZERO_TURN_DEG;
+			steer->whl_deg_target[PROC_CH_FR] = STEER_ZERO_TURN_DEG;
+			steer->whl_deg_target[PROC_CH_RL] = STEER_ZERO_TURN_DEG;
+			steer->whl_deg_target[PROC_CH_RR] = -STEER_ZERO_TURN_DEG;
+			break;
+
+		case STEER_MD_SELF_PARKING:
+			steer->whl_deg_target[PROC_CH_FL] = STEER_SELF_PARKING_DEG;
+			steer->whl_deg_target[PROC_CH_FR] = -STEER_SELF_PARKING_DEG;
+			steer->whl_deg_target[PROC_CH_RL] = -STEER_SELF_PARKING_DEG;
+			steer->whl_deg_target[PROC_CH_RR] = STEER_SELF_PARKING_DEG;
+			break;
+
+		default:
+			steer->whl_deg_target[PROC_CH_FL] = 0.0f;
+			steer->whl_deg_target[PROC_CH_FR] = 0.0f;
+			steer->whl_deg_target[PROC_CH_RL] = 0.0f;
+			steer->whl_deg_target[PROC_CH_RR] = 0.0f;
+			break;
+	}
+}
+
+// 목표 -> 명령 바이패스 (각 = 목표, 각속도 · 각가감속도 = 0 기본값)
+static void Bypass_Steer_Cmd(pst_proc_steer steer)
+{
+	uint8_t ch;
+
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		steer->whl_deg_cmd[ch] = steer->whl_deg_target[ch];
+		steer->whl_dps_cmd[ch] = 0.0f;
+		steer->whl_acc_dps2_cmd[ch] = 0.0f;
+		steer->whl_dec_dps2_cmd[ch] = 0.0f;
+	}
+	steer->cmd_tick = HAL_GetTick();
+}
+
+// 아커만 2륜 (전륜 / 후륜 조향) : 내 · 외륜 각 + 좌우 속도 동기 (예정) -> 지금은 바이패스
+void Calc_Steer_Cmd_Ackermann_2WS(pst_proc_steer steer)
+{
+	// #### CODE #### 전송 주기마다 목표까지 중간 각 (Calc_2wheel_Steer_Ackermann_Deg), 바퀴별 각속도 · 각가감속도
+	Bypass_Steer_Cmd(steer);
+}
+
+// 아커만 4륜 (역위상) : 내 · 외륜 각 + 좌우 속도 동기 (예정) -> 지금은 바이패스
+void Calc_Steer_Cmd_Ackermann_4WS(pst_proc_steer steer)
+{
+	// #### CODE #### 전송 주기마다 목표까지 중간 각 (Calc_4wheel_Steer_Ackermann_Deg), 바퀴별 각속도 · 각가감속도
+	Bypass_Steer_Cmd(steer);
+}
+
+// 조향 모드별 명령 계산 : 전륜 · 후륜 = 아커만 2륜, 역위상 = 아커만 4륜, 크랩 · 제로턴 · 셀프 파킹 = 목표 그대로
+void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer)
+{
+	switch(steer_mode)
+	{
+		case STEER_MD_FRONT:
+		case STEER_MD_REAR:
+			Calc_Steer_Cmd_Ackermann_2WS(steer);
+			break;
+
+		case STEER_MD_OPPOSITE:
+			Calc_Steer_Cmd_Ackermann_4WS(steer);
+			break;
+
+		default:
+			Bypass_Steer_Cmd(steer);
+			break;
+	}
+}
+
+
 /**
  * @brief  조향 모드와 각도에 따라 4개 바퀴의 개별 목표 속도 제한을 계산합니다.
  * @param  steer_mode: 현재 조향 모드 (0:전륜, 1:후륜, 2:크랩, 3:역위상)

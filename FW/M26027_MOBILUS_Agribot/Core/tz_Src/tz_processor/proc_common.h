@@ -143,11 +143,11 @@ typedef struct tag_st_proc_rmt
 	uint32_t alive_st;						// RC 프레임 수신 카운트
 	uint32_t rcv_tick;						// 마지막 RC 프레임 수신 시각 1ms
 
-	// 스틱 -100 ~ +100 % (중립 = 0, 불감대 RMT_CRSF_STICK_DEADBAND_PCT 적용) : 종 = 위(앞) +, 횡 = 오른쪽 +
-	float l_stick_x_pct_st;					// 좌 스틱 횡방향 (Rudder)
-	float l_stick_y_pct_st;					// 좌 스틱 종방향 (Throttle, 중립 복귀 없음 - 아래 끝 -100)
-	float r_stick_x_pct_st;					// 우 스틱 횡방향 (Aileron)
-	float r_stick_y_pct_st;					// 우 스틱 종방향 (Elevator)
+	// 스틱 -100 ~ +100 % (중립 = 0) : 종 = 위(앞) +, 횡 = 오른쪽 +
+	float l_stick_x_pct_st;					// 좌 스틱 횡방향 (Rudder, 중립 복귀)
+	float l_stick_y_pct_st;					// 좌 스틱 종방향 (Throttle, 중립 복귀, 불감대 RMT_CRSF_ACC_DEADBAND_RAW)
+	float r_stick_x_pct_st;					// 우 스틱 횡방향 (Aileron, 중립 복귀)
+	float r_stick_y_pct_st;					// 우 스틱 종방향 (Elevator, 위치 유지)
 
 	uint8_t sw_st[PROC_RMT_SW_CNT];			// 스위치 SA ~ SH 위치 PROC_RMT_SW_*
 	float pot_pct_st[PROC_RMT_POT_CNT];		// 다이얼 S1/S2, 슬라이더 LS/RS -100 ~ +100 %
@@ -156,17 +156,36 @@ typedef struct tag_st_proc_rmt
 	//  무수신 : 제어권 OFF, 입력 0, P
 	float acc_pct_cmd;						// 가속 0 ~ 100.0 % (좌 스틱 종 위)
 	float brk_pct_cmd;						// 브레이크 0 ~ 100.0 % (좌 스틱 종 아래)
-	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡, 오른쪽 +)
+	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡, 왼쪽 + = 차량 조향각 부호)
 	float max_spd_pct_cmd;					// 최대 속도 설정 0 ~ 100.0 % (우 스틱 종, 아래 끝 = 0)
 	float max_spd_mps_cmd;					// 최대 속도 m/s (RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS)
 	uint8_t ems_cmd;						// 0:EMS OFF, 1:EMS ON (SF)
 	uint8_t ctrl_cmd;						// 0:제어권 OFF, 1:ON (SE)
 	uint8_t drv_md_cmd;						// 0:속도 제어, 1:토크 제어 (SE)
-	uint8_t gear_cmd;						// 0:P, 1:R, 2:N, 3:D (SB P 우선, SA)
-	uint8_t parking_cmd;					// 1:P (SB (1) · (2))
-	uint8_t self_parking_cmd;				// 1:셀프 파킹 모드 (SB (1))
+	uint8_t gear_cmd;						// 0:P, 1:R, 2:N, 3:D (SB P 이면 P, 셀프 파킹이면 N, 그 외 SA)
+	uint8_t parking_cmd;					// 1:P (SB (1))
+	uint8_t stop_cmd;						// 1:정상정지 Ctrl_Stop_DRV_CH (SB (3), 셀프 파킹과 함께)
+	uint8_t self_parking_cmd;				// 1:셀프 파킹 모드 (SB (3))
 	uint8_t steer_md_cmd;					// 0:Front, 1:Rear, 2:Crab, 3:Opposite(4WS), 4:ZeroTurn, 5:Parking(X) (vcu_steer_mode 와 같은 번호)
 }st_proc_rmt, *pst_proc_rmt;
+
+
+// 조향 각 계산 (proc_comm.steer) : Active ctrl_mode 에서만 갱신
+//  _target : 조향 모드 · 입력으로 정한 목표 각 (최종 각)
+//  _cmd    : 전송 주기마다 조향 API(Ctrl_Steer_STR_CH / Ctrl_Set_Limit_STR_CH) 로 보내는 값
+//            아커만 연산(Calc_Steer_Cmd_Ackermann_2WS / _4WS)으로 목표까지 가는 중간 값, 좌우 바퀴 속도 동기용 각속도 · 각가감속도
+//            ※ 지금은 바이패스 (_cmd = _target, 각속도 · 각가감속도 0 = 기본값)
+//  각도 부호 : 직진 = 0, 좌 = + (deg)
+typedef struct tag_st_proc_steer
+{
+	float deg_target;						// 차량 대표 조향각 deg (±STEER_ANGLE_MAX_DEG)
+	float whl_deg_target[PROC_CH_CNT];		// 바퀴별 목표 각 deg (조향 모드 반영)
+	float whl_deg_cmd[PROC_CH_CNT];			// 바퀴별 명령 각 deg
+	float whl_dps_cmd[PROC_CH_CNT];			// 바퀴별 각속도 deg/s (0 = 기본값)
+	float whl_acc_dps2_cmd[PROC_CH_CNT];	// 바퀴별 각가속도 deg/s^2 (0 = 기본값)
+	float whl_dec_dps2_cmd[PROC_CH_CNT];	// 바퀴별 각감속도 deg/s^2 (0 = 기본값)
+	uint32_t cmd_tick;						// 마지막 명령 계산 시각 1ms (전송 주기 · 아커만 실시간 연산용)
+}st_proc_steer, *pst_proc_steer;
 
 
 // 배터리 수신 값 (proc_comm.bat) : SJTECH SPP121 48V 100Ah BMS (CAN1)
@@ -241,6 +260,9 @@ typedef struct tag_st_proc_common_set
 
 	// 리모컨 수신 값 (파싱 PAR_RMT_CRSF_PROC.c 에서 갱신)
 	st_proc_rmt rmt;
+
+	// 조향 각 목표 · 명령 (Active ctrl_mode 에서 갱신)
+	st_proc_steer steer;
 
 	// 배터리 수신 값 (파싱 PAR_BAT_SPP121_PROC.c 에서 갱신)
 	st_proc_bat bat;

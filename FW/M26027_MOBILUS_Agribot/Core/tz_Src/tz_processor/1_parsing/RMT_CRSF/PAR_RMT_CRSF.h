@@ -22,6 +22,9 @@
  *   - ELRS AUX1(CH5) 은 2단(1bit)만 전달 -> 2단 스위치 SF 배정
  *   - (*) CH13 ~ CH16 은 ELRS Switch Mode 가 16ch(Full Res) 일 때만 전달 (12ch 모드면 값 무의미)
  *   - 스틱 방향이 반대면 RMT_CRSF_DIR_xx 를 -1 로 바꾼다
+ *   - 스틱 복귀 : 좌 스틱 종 · 횡, 우 스틱 횡 = 중립 복귀 / 우 스틱 종 = 위치 유지 (최대 속도 설정)
+ *   - 스틱 부호 (EdgeTX 기본, 출력 반전 없음) : 위 = + (원시값 1811), 오른쪽 = + (원시값 1811)
+ *     조향(steer_pct_cmd)은 차량 조향각 부호(좌 = +)에 맞춰 우 스틱 횡 값을 뒤집어 쓴다
  *
  *  무수신 : ELRS 수신기는 링크가 끊기면 RC 프레임 출력을 멈춘다 (Failsafe "No Pulses")
  *           -> RMT_CRSF_PARSING_TIMEOUT_MS 동안 RC 프레임이 없으면 IS_READY = false
@@ -57,7 +60,9 @@
 // 원시값 -> % : CRSF 11bit 172 ~ 992 ~ 1811 = EdgeTX -100 ~ 0 ~ +100 %
 #define RMT_CRSF_RAW_CENTER				(992.0f)
 #define RMT_CRSF_RAW_SPAN				(820.0f)	// 100 % 에 해당하는 원시값 폭
-#define RMT_CRSF_STICK_DEADBAND_PCT		(3.0f)		// 스틱 중립 불감대 % (밖은 0 ~ 100 % 로 다시 펼침)
+// 좌 스틱 종(가속 · 브레이크)만 불감대 : 중앙 ±20 은 0, 밖은 800 폭을 0 ~ 100 % 로 (20 + 800 = 820)
+#define RMT_CRSF_ACC_DEADBAND_RAW		(20.0f)		// 가속 · 브레이크 중립 불감대 (원시값)
+#define RMT_CRSF_ACC_SPAN_RAW			(800.0f)	// 불감대 밖 100 % 에 해당하는 원시값 폭
 #define RMT_CRSF_SW_LOW_PCT				(-50.0f)	// 이 값 미만 = PROC_RMT_SW_UP
 #define RMT_CRSF_SW_HIGH_PCT			(50.0f)		// 이 값 초과 = PROC_RMT_SW_DOWN, 그 사이 = PROC_RMT_SW_MID
 
