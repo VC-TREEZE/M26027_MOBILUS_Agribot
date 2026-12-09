@@ -53,10 +53,12 @@
 #define CANOPEN_DRV_LOG_ENABLE			0
 #endif
 
-// 바퀴 장착 방향 보정 (차량 전진 = +) : 좌/우 반대 장착 가정, 실차 바퀴 회전 확인 후 확정 (9장 P6)
+// 바퀴 장착 방향 보정 (차량 전진 = +) : 앞(Node 5, 6) / 뒤(Node 7, 8) 반대 장착 (사용자 확정 261209)
+//  같은 방향 주행 = 5 · 6 같은 값, 7 · 8 은 반대 값 / 제로턴 = 5 · 8 과 6 · 7 반대 값
+//  앞 바퀴 전진 부호(+1 / -1)는 실차 바퀴 회전 확인 후 확정 (9장 P6)
 #define CANOPEN_DRV_DIR_FL				(+1)
-#define CANOPEN_DRV_DIR_FR				(-1)
-#define CANOPEN_DRV_DIR_RL				(+1)
+#define CANOPEN_DRV_DIR_FR				(+1)
+#define CANOPEN_DRV_DIR_RL				(-1)
 #define CANOPEN_DRV_DIR_RR				(-1)
 
 // Timing

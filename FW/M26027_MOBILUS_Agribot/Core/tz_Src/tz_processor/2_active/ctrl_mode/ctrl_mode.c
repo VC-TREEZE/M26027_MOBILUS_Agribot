@@ -94,7 +94,9 @@ void Calc_4wheel_Steer_Ackermann_Deg(float _deg, float* inner, float *outer)
  *     (내 · 외륜 각, 좌우 바퀴 속도 동기를 위한 바퀴별 각속도 · 각가감속도) 을 넣는다.
  */
 
-// 조향 입력 % (-100 ~ +100, 좌 +) -> 바퀴별 목표 각 (VCU ctrl_remote 조향 모드 배치와 같음)
+// 조향 입력 % (-100 ~ +100, 오른쪽 +) -> 바퀴별 목표 각 (Node 1 FL, 2 FR, 3 RL, 4 RR)
+//  전륜 : 1 · 2 = 각, 3 · 4 = 0 / 후륜 : 1 · 2 = 0, 3 · 4 = -각 / 크랩 : 4 바퀴 = 각 (R 에서 뒤집음)
+//  역위상 : 1 · 2 = 각, 3 · 4 = -각 / 제로턴 : FL +, FR -, RL -, RR + / 셀프 파킹 : FL -, FR +, RL +, RR - (구동 불가)
 void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, pst_proc_steer steer)
 {
 	float deg;
@@ -138,17 +140,17 @@ void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, ps
 			break;
 
 		case STEER_MD_ZERO_TURN:
-			steer->whl_deg_target[PROC_CH_FL] = -STEER_ZERO_TURN_DEG;
-			steer->whl_deg_target[PROC_CH_FR] = STEER_ZERO_TURN_DEG;
-			steer->whl_deg_target[PROC_CH_RL] = STEER_ZERO_TURN_DEG;
-			steer->whl_deg_target[PROC_CH_RR] = -STEER_ZERO_TURN_DEG;
+			steer->whl_deg_target[PROC_CH_FL] = STEER_ZERO_TURN_DEG;
+			steer->whl_deg_target[PROC_CH_FR] = -STEER_ZERO_TURN_DEG;
+			steer->whl_deg_target[PROC_CH_RL] = -STEER_ZERO_TURN_DEG;
+			steer->whl_deg_target[PROC_CH_RR] = STEER_ZERO_TURN_DEG;
 			break;
 
 		case STEER_MD_SELF_PARKING:
-			steer->whl_deg_target[PROC_CH_FL] = STEER_SELF_PARKING_DEG;
-			steer->whl_deg_target[PROC_CH_FR] = -STEER_SELF_PARKING_DEG;
-			steer->whl_deg_target[PROC_CH_RL] = -STEER_SELF_PARKING_DEG;
-			steer->whl_deg_target[PROC_CH_RR] = STEER_SELF_PARKING_DEG;
+			steer->whl_deg_target[PROC_CH_FL] = -STEER_SELF_PARKING_DEG;
+			steer->whl_deg_target[PROC_CH_FR] = STEER_SELF_PARKING_DEG;
+			steer->whl_deg_target[PROC_CH_RL] = STEER_SELF_PARKING_DEG;
+			steer->whl_deg_target[PROC_CH_RR] = -STEER_SELF_PARKING_DEG;
 			break;
 
 		default:
@@ -215,6 +217,7 @@ void Calc_Steer_Cmd(uint8_t steer_mode, pst_proc_steer steer)
 }
 
 // 제로턴 바퀴별 기어 (0:P, 1:R, 2:N, 3:D) : 우회전 FL D / FR R / RL D / RR R, 좌회전 FL R / FR D / RL R / RR D, 방향 없음 = N
+//  장착 방향(CANOPEN_DRV_DIR_xx 앞 / 뒤 반대)이 곱해져 모터 입력은 Node 5 · 8 과 6 · 7 이 반대 값
 //  조건 (ctrl_mode) : 차량 기어 D 일 때만, 방향 바꿈은 4축 정지 + 기어 변경 완료 후, 회전 속도 = 가속 값, 멈출 때 = 브레이크
 void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT])
 {
@@ -240,7 +243,7 @@ void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT])
  * @brief  조향 모드와 각도에 따라 4개 바퀴의 개별 목표 속도 제한을 계산합니다.
  * @param  steer_mode: 현재 조향 모드 (0:전륜, 1:후륜, 2:크랩, 3:역위상)
  * @param  center_speed_mps: 차량 중심의 목표 주행 속도 (m/s)
- * @param  steer_angle_deg: 전륜 기준 대표 조향각 (deg, +:좌회전, -:우회전)
+ * @param  steer_angle_deg: 전륜 기준 대표 조향각 (deg, +:우회전, -:좌회전)
  * @param  spd_fl, spd_fr, spd_rl, spd_rr: 계산된 각 바퀴의 목표 속도 (m/s)가 저장될 포인터
  */
 void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double steer_angle_deg, double* spd_fl, double* spd_fr, double* spd_rl, double* spd_rr)
@@ -295,7 +298,7 @@ void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double
     // 선회 반경이 매우 작아 내측 비율이 음수가 되는 경우 0으로 처리 (제자리 회전 방지)
     if (ratio_inner < 0) ratio_inner = 0;
 
-    if (steer_angle_deg > 0) // 좌회전 (좌측이 내측, 우측이 외측)
+    if (steer_angle_deg < 0) // 좌회전 (좌측이 내측, 우측이 외측)
     {
         *spd_fl = center_speed_mps * ratio_inner;   *spd_fr = center_speed_mps * ratio_outer;
         *spd_rl = center_speed_mps * ratio_inner;   *spd_rr = center_speed_mps * ratio_outer;

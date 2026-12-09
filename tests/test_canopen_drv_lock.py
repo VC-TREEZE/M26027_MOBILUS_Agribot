@@ -21,7 +21,7 @@ from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE
 from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_S0, UC_ARM_REG_C1_C0_2
 
 CH = ['FL', 'FR', 'RL', 'RR']
-DIR = {'FL': 1, 'FR': -1, 'RL': 1, 'RR': -1}            # CANOPEN_DRV_DIR_xx
+DIR = {'FL': 1, 'FR': 1, 'RL': -1, 'RR': -1}            # CANOPEN_DRV_DIR_xx (앞 / 뒤 반대 장착)
 GEAR_P, GEAR_R, GEAR_N, GEAR_D = 0, 1, 2, 3
 OK, REJ_GEAR, REJ_EMG, REJ_WAIT = 0, 4, 3, 5          # DRV_CMD_*
 RAMP_STEP = 10                                          # DRV_TORQUE_RAMP_001A_S 1000 x 10ms

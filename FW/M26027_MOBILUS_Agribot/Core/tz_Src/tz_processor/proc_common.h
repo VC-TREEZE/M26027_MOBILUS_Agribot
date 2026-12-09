@@ -156,8 +156,8 @@ typedef struct tag_st_proc_rmt
 	//  무수신 : 제어권 OFF, 입력 0, P
 	float acc_pct_cmd;						// 가속 0 ~ 100.0 % (좌 스틱 종 위)
 	float brk_pct_cmd;						// 브레이크 0 ~ 100.0 % (좌 스틱 종 아래)
-	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡, 왼쪽 + = 차량 조향각 부호)
-	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 왼쪽, -1 오른쪽, 0 없음 (우 스틱 횡 ±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 불감대)
+	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡, 오른쪽 + = 차량 조향각 부호)
+	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 오른쪽, -1 왼쪽, 0 없음 (우 스틱 횡 ±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 불감대)
 	float max_spd_pct_cmd;					// 최대 속도 설정 0 ~ 100.0 % (우 스틱 종, 아래 끝 = 0)
 	float max_spd_mps_cmd;					// 최대 속도 m/s (RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS)
 	uint8_t ems_cmd;						// 0:EMS OFF, 1:EMS ON (SF)
@@ -176,7 +176,7 @@ typedef struct tag_st_proc_rmt
 //  _cmd    : 전송 주기마다 조향 API(Ctrl_Steer_STR_CH / Ctrl_Set_Limit_STR_CH) 로 보내는 값
 //            아커만 연산(Calc_Steer_Cmd_Ackermann_2WS / _4WS)으로 목표까지 가는 중간 값, 좌우 바퀴 속도 동기용 각속도 · 각가감속도
 //            ※ 지금은 바이패스 (_cmd = _target, 각속도 · 각가감속도 0 = 기본값)
-//  각도 부호 : 직진 = 0, 좌 = + (deg)
+//  각도 부호 : 직진 = 0, 오른쪽 = + (deg)
 typedef struct tag_st_proc_steer
 {
 	float deg_target;						// 차량 대표 조향각 deg (전륜 · 후륜 · 역위상 ±STEER_ACKERMANN_MAX_DEG, 크랩 ±STEER_CRAB_MAX_DEG)
