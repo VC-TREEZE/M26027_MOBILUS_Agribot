@@ -29,6 +29,7 @@
 최근 20건. 전체 이력은 `git log`로 본다.
 
 - 261209 [수정] proc_comm 미사용 변수 삭제(bat_est_*, remote_key_* 일부), 틀 복원 후 기능 점검 (Claude)
+- 261209 [수정] 사용하지 않는 CRSF 표준 텔레메트리 타입 코드 삭제, 구조체 설계는 주석으로 보관 (Claude)
 - 261209 [개발] 배터리 BMS SPP121 CAN 수신 적용 (CAN1, 파싱 · proc_comm.bat · J1939 BAT_ST · 통신 상태) (Claude, 실기 미검증)
 - 261209 [작성] 코드 설계 규칙 문서 (틀 · 이름 · CAN · UART · 오류 처리 · 오류 코드 · FailSafe · CANopen) (TREEZE_PJJ)
 - 261209 [수정] 파싱 · 송신 · 주기 처리를 기존 틀(타이머 + STEP)로 복원, 리모컨 파싱 재작성, 항목명 이름 정리 (TREEZE_PJJ)
@@ -47,5 +48,4 @@
 - 261204 [개발,수정] 구동모터 초기 최대속도 SDO 수정 및 상대 위치 제어·0 입력 자리 유지 추가 (Codex, 실기 미검증)
 - 261203 [개발] USER_CMD 0x011 구동모터 명령(최대 속도 · 속도 · 토크)과 DBC · 사용법 문서 추가 (TREEZE_PJJ)
 - 261203 [수정] CAN2·CAN3 수신 인터럽트 라인 설정 (TREEZE_PJJ)
-- 261203 [수정] 빌드 오류 확인 중 주석 처리한 CRSF 수신 복구 (TREEZE_PJJ)
 <!-- recent-updates:end -->

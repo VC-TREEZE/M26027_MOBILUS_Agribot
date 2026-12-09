@@ -191,12 +191,12 @@ sequenceDiagram
 
 | 항목 | 내용 |
 |---|---|
-| 경로 | `CRSF_SND_DATA` → `CRSF_Generate_Packet()` (tz_serial_CRSF.c) → `HAL_UART_Transmit_DMA(&hlpuart1)` → ER8GV → 송신기 |
-| 프레임 | `0xC8` + LEN + TYPE + PAYLOAD(빅엔디안) + CRC8(0xD5) |
-| 순환 | `switch` 단계 BATTERY(0x08) → GPS(0x02) → ATTITUDE(0x1E) → FLIGHT_MODE(0x21) → 처음, 멈춤 없음 |
-| 간격 | 패킷당 50ms (`RMT_CRSF_TX_INTERVAL_MS`), 전체 주기 50ms × 4 = 200ms |
-| 실패 | DMA 시작 실패 또는 20ms 안에 완료 안 됨(`HAL_UART_AbortTransmit`) → 같은 단계 다시. 완료(`TxCplt` → `is_busy = false`) → 다음 단계 |
-| 값 | `Update_Data_RMT_CRSF()` 비어 있음 (현재 0 / 빈 문자열 송신) |
+| 경로 | `MOBILUS_MON_SEND` 7개 메시지 → `CRSF_SND_DATA.AGRIBOT` → `CRSF_Generate_Packet(CRSF_UART_TYPE_AGRIBOT)` (tz_serial_CRSF.c) → `HAL_UART_Transmit_DMA(&hlpuart1)` → ER8GV → 송신기 |
+| 프레임 | 사용자 타입 0x7F 1 프레임 : `0xC8` + LEN + `0x7F` + PAYLOAD 60 byte(FORMAT · SEQ + J1939 MON 바이트 그대로) + CRC8(0xD5) = 64 byte (DEC-002) |
+| 간격 | 200 ms (`RMT_CRSF_TX_INTERVAL_MS`), STEP0 송신 → 대기 → STEP1 |
+| 실패 | 이전 송신이 안 끝났으면 중단(`HAL_UART_AbortTransmit`) 후 실패 카운트, 다음 간격에 다시 만듦 |
+| 값 | 표시 · 해석은 리모컨 Lua 위젯 (`Doc/CAN DBC/리모컨 텔레메트리/M26027_CRSF_텔레메트리_프레임.md`) |
+| 표준 타입 | 0x02 GPS · 0x08 배터리 · 0x1E 자세 · 0x21 비행 모드 송신 안 함. 구조체 설계만 `tz_serial_CRSF.h` 끝에 주석으로 남김 |
 | 송신기 설정 | ELRS Telem Ratio 를 Off 가 아닌 값으로 두어야 송신기에 표시 |
 
 ### 5.4 리모컨 → 차량 명령 연결 상태
