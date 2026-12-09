@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261209 [개발] 차량 EMS 버튼(DIO_SP_6) 적용, 부저(DO_RO_1) EMS 우선 · 리모컨 SH (Claude)
 - 261209 [개발] ctrl_mode EMS(긴급정지 → 셀프 파킹, 해제 시 복귀) · 정지 시퀀스(브레이크 순차 → 위치 고정) (Claude, 실기 미검증)
 - 261209 [개발] sys_control 을 VCU 와 같게 : EMS 눌린 곳 비트(리모컨 · J1939), 제어 권한(리모컨 > J1939 요청 > 없음) (Claude, 실기 미검증)
 - 261209 [수정] USER_CMD 데모 수신을 CAN2(테스트 베드)로 이동, 제어 권한 없을 때만 유저 명령 처리 (Claude, 실기 미검증)
@@ -47,5 +48,4 @@
 - 261208 [수정] J1939 VCU_SYS_ST 재배치 : Alive_Counter 맨 앞, VCU 에러 레벨·번호를 COMMUNICATION_ST 에서 이동 (헤더·DBC) (Claude)
 - 261208 [개발] 구동 TPDO2에 출력 PWM(0x2101)·온도(0x210F) 추가, J1939 MON 구동 토크 지령·상전류 신호 채움 (Claude, 실기 미검증)
 - 261208 [수정] J1939 모니터링 IMU 통신 상태 신호 주석(IMU 사용 안함, 비트 자리 유지), 매칭 검토 이력 문서 (Claude)
-- 261208 [작성] 구동·조향 명령 API 작업 이력 문서(Doc/claude) 추가 (Claude)
 <!-- recent-updates:end -->

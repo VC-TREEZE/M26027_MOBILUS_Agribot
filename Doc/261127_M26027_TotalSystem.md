@@ -216,7 +216,9 @@ sequenceDiagram
 | SB | (1) P (위치 고정), (2) P 해제 · 셀프 파킹 해제 (기본 제어), (3) 정지 + 셀프 파킹 — (1) · (3) 기어 = P (SA 무시) | `parking_cmd`, `stop_cmd`, `self_parking_cmd`, `gear_cmd` |
 | SC | 2륜 조향 (1) 전륜, (2) 후륜, (3) 2륜 해제 → SD | `steer_md_cmd` |
 | SD | 4륜 조향 (1) 크랩(동위상), (2) 4WS(역위상), (3) 제로턴 | `steer_md_cmd` |
-| SG, SH | 미정 | — |
+| SH (2단 복귀형) | 누름 = 부저 (EMS 부저가 우선, 리모컨으로 끄지 못함) | `buzzer_cmd` → `sys_control` `Check_Buzzer` → DO_RO_1 |
+| SG | 미정 | — |
+| 차량 EMS 버튼 | DIO_SP_6 (PC5), 눌러야 1 → `emergency_stop_cmd` bit0 (bit1 리모컨 SF, bit2 명령 제어). EMS 중 부저 DO_RO_1 ON | — |
 
 - 조향 모드 번호 = `vcu_steer_mode` 와 같음 (0 Front, 1 Rear, 2 Crab, 3 Opposite, 4 ZeroTurn, 5 Parking(X)). 우선 : 셀프 파킹 > SC (1)/(2) > SD.
 - 무수신 : 제어권 OFF, 가속 · 브레이크 · 조향 0, P, 셀프 파킹 해제, 최대 속도 1 m/s.
