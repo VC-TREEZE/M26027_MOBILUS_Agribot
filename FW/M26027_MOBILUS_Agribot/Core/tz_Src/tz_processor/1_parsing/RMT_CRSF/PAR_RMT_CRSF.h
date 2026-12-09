@@ -8,7 +8,8 @@
  *  RMT_CRSF : 리모컨 수신 파싱  (RadioMaster TX16S MK3 -> ER8GV 수신기, ExpressLRS, CRSF 420000bps)
  * ============================================================================================
  *  수신 : tz_serial_CRSF.c (UART 인터럽트) -> CRSF_RCV_DATA (volatile)
- *  파싱 : PAR_RMT_CRSF.c      -> CRSF_PAR_DATA 복사, RMT_CRSF_PARSING_TIMEOUT_MS 무수신 시 IS_READY = false
+ *  파싱 : PAR_RMT_CRSF.c      -> SYS_ALIVE_CNT 변화 시 CRSF_PAR_DATA 복사
+ *                                RMT_CRSF_PARSING_TIMEOUT_MS 무수신 시 Initialize_RMT_CRSF (IS_READY = false)
  *  처리 : PAR_RMT_CRSF_PROC.c -> proc_comm.rmt (스틱 % / 스위치 위치 / 다이얼 %)
  *
  *  채널 배정 (송신기 모델 Mixes 설정과 맞춰야 함, 번호는 0부터 = CH1 - 1)

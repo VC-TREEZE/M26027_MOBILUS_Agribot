@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261209 [수정] 리모컨(CRSF) 파싱을 기존 파싱 틀(STEP 타이머)로 다시 작성 (TREEZE_PJJ)
 - 261208 [개발,작성] 리모컨 텔레메트리를 CRSF 사용자 타입 0x7F(J1939 MON 7개 메시지, 64 byte, 200 ms)로 변경, Lua · GUI용 프레임 문서 (Claude, 실기 미검증)
 - 261208 [수정] J1939 VCU_SYS_ST 재배치 : Alive_Counter 맨 앞, VCU 에러 레벨·번호를 COMMUNICATION_ST 에서 이동 (헤더·DBC) (Claude)
 - 261208 [개발] 구동 TPDO2에 출력 PWM(0x2101)·온도(0x210F) 추가, J1939 MON 구동 토크 지령·상전류 신호 채움 (Claude, 실기 미검증)
@@ -47,5 +48,4 @@
 - 261203 [수정] 입출력 헤더의 pragma pack 범위 닫기 수정 (TREEZE_PJJ)
 - 261202 [수정] CRSF 수신을 LPUART1(PC0/PC1, 420000bps) 전용 채널로 분리, USART1은 RS232로 유지 (TREEZE_PJJ)
 - 261202 [수정] VC 공통 지침 적용 (TREEZE_PJJ)
-- 261202 [작성] 제어 설계·J1939 통신·DBC 문서와 시스템 구성도(2안) 추가 (TREEZE_PJJ)
 <!-- recent-updates:end -->

@@ -4,7 +4,8 @@
  * RMT_CRSF : 리모컨 수신 값 정리
  *  CRSF_PAR_DATA 채널 원시값을 proc_comm.rmt 에 넣는다. (스틱 % / 스위치 위치 / 다이얼 %)
  *  채널 -> 차량 명령(제어권 · EMS · 기어 · 엑셀 · 조향) 연결은 Active 단계에서 한다.
- *  수신 끊김(rcv_state = false) : 스틱 · 다이얼 = 0, 스위치 = PROC_RMT_SW_UNKNOWN
+ *  무수신 (rcv_state = false : RMT_CRSF_PARSING_TIMEOUT_MS 미수신, 또는 IS_READY = false : 시작 후 RC 프레임 미수신)
+ *   : 스틱 · 다이얼 = 0, 스위치 = PROC_RMT_SW_UNKNOWN
  */
 
 
@@ -70,7 +71,7 @@ uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state)
 	pst_proc_rmt rmt = &proc_comm.rmt;
 	uint8_t i;
 
-	if(rcv_state != true)
+	if((rcv_state != true) || (CRSF_PAR_DATA.IS_READY != true))
 	{
 		rmt->ready_st = false;
 		rmt->link_lq_st = 0;

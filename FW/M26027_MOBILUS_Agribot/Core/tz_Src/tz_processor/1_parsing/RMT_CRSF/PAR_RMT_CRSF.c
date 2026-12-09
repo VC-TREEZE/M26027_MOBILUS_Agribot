@@ -3,6 +3,28 @@
 // RMT_CRSF : 리모컨 수신 파싱 (ER8GV, CRSF)
 
 
+st_timer _timer_parsing_RMT_CRSF;
+void Set_Wait_Time_Parsing_RMT_CRSF(uint32_t delay)
+{
+	_timer_parsing_RMT_CRSF.delay_ms = delay;
+	_timer_parsing_RMT_CRSF.start_tick = HAL_GetTick();
+}
+uint8_t Check_Wait_Time_Parsing_RMT_CRSF(void)
+{
+	uint32_t get_tick = HAL_GetTick();
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_parsing_RMT_CRSF.start_tick, get_tick);
+
+	if(diff_time < _timer_parsing_RMT_CRSF.delay_ms)
+	{
+		return TIMER_WAIT;
+	}
+	return TIMER_END;
+}
+
+
+uint8_t _STEP_RMT_CRSF = 0;
+
+// 수신 끊김 : 수신 데이터를 모두 초기화한다. (다음 RC 프레임 수신 시 IS_READY = true)
 void Initialize_RMT_CRSF(void)
 {
 	uint32_t irq_state = __get_PRIMASK();
@@ -12,45 +34,62 @@ void Initialize_RMT_CRSF(void)
 
 	memset(&CRSF_PAR_DATA, 0, sizeof(st_CRSF_RCV));
 
-	Proc_Parsing_Data_RMT_CRSF(false);		// proc_comm.rmt 무수신 값으로 시작
+	_STEP_RMT_CRSF = STEP0;
+	_timer_parsing_RMT_CRSF.start_tick = 0;
+	_timer_parsing_RMT_CRSF.delay_ms = 0;
 }
 
 
-// 새 RC 프레임 복사 (ISR 과 동시 접근 방지), RMT_CRSF_PARSING_TIMEOUT_MS 미수신 시 수신 끊김 처리
-//  무수신 시 채널 값은 0 으로 지우지 않는다 (원시값 0 = -100 %). 처리 단계에서 IS_READY 로 중립 값 사용
-static uint8_t Receive_Data_Parsing_RMT_CRSF(void)
+uint8_t Receive_Data_Parsing_RMT_CRSF(void)
 {
+	//Type: UART (RC 프레임 수신 시 SYS_ALIVE_CNT 증가)
 	if(CRSF_PAR_DATA.SYS_ALIVE_CNT != CRSF_RCV_DATA.SYS_ALIVE_CNT)
 	{
+		// 수신 데이터 복사 (ISR 과 동시 접근 방지)
 		uint32_t irq_state = __get_PRIMASK();
 		__disable_irq();
 		memcpy(&CRSF_PAR_DATA, (const void *)&CRSF_RCV_DATA, sizeof(st_CRSF_RCV));
 		__set_PRIMASK(irq_state);
+
+		return true;
 	}
-
-	if(CRSF_PAR_DATA.IS_READY == true)
-	{
-		// RC_LAST_TICK : 마지막 RC 프레임을 ISR 에서 받은 시각
-		uint32_t diff_time = CAL_DIFF_TIMER_TICK(CRSF_PAR_DATA.RC_LAST_TICK, HAL_GetTick());
-		if(diff_time > RMT_CRSF_PARSING_TIMEOUT_MS)
-		{
-			uint32_t irq_state = __get_PRIMASK();
-			__disable_irq();
-			CRSF_RCV_DATA.IS_READY = false;
-			__set_PRIMASK(irq_state);
-
-			CRSF_PAR_DATA.IS_READY = false;
-		}
-	}
-
-	return CRSF_PAR_DATA.IS_READY;
+	return false;
 }
 
 
 uint8_t Data_Parsing_RMT_CRSF(void)
 {
-	uint8_t rcv_state = Receive_Data_Parsing_RMT_CRSF();
+	uint8_t rcv_state = true;
+	switch(_STEP_RMT_CRSF)
+	{
+		case STEP0:
+			{
+				// Data Parsing Timing
+				// Fail if response is more than RMT_CRSF_PARSING_TIMEOUT_MS
+				Set_Wait_Time_Parsing_RMT_CRSF(RMT_CRSF_PARSING_TIMEOUT_MS);
+				_STEP_RMT_CRSF++;
+			}
+			break;
+		case STEP1:
+			{
+				//Parsing check//
+				if(Receive_Data_Parsing_RMT_CRSF())
+				{
+					_STEP_RMT_CRSF = STEP0;
+					break;
+				}
 
+				//Tiemer Waite//
+				if(TIMER_END != Check_Wait_Time_Parsing_RMT_CRSF())	{	break;	}
+
+				//Data Parsing Error// -> IS_READY = false, 수신 데이터 초기화
+				Initialize_RMT_CRSF();
+
+				rcv_state = false;
+				_STEP_RMT_CRSF = STEP0;
+			}
+			break;
+	}
 	Proc_Parsing_Data_RMT_CRSF(rcv_state);
 
 	return rcv_state;
