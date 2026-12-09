@@ -48,7 +48,7 @@ BO_ 2365523329 VCU_BULK_DRV_CMD: 8 CMD_CTRL
  SG_ DrvMot_Gear : 2|2@1+ (1,0) [0|3] "" VCU
  SG_ DrvMot_Throttle : 8|16@1+ (0.1,0) [0|100] "%" VCU
  SG_ DrvMot_Brake : 24|16@1+ (0.1,0) [0|100] "%" VCU
- SG_ DrvMot_Speed : 40|16@1+ (0.001,0) [0|64.255] "m/s" VCU
+ SG_ DrvMot_Speed : 40|16@1+ (0.001,0) [0|10] "m/s" VCU
  SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
  SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
 
@@ -60,7 +60,7 @@ BO_ 2365523585 VCU_BULK_STR_CMD: 8 CMD_CTRL
  SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
 
 BO_ 2566850433 VCU_BULK_PARAM_CMD: 8 CMD_CTRL
- SG_ DrvMot_Speed_Limit : 0|16@1+ (0.001,0) [0|64.255] "m/s" VCU
+ SG_ DrvMot_Speed_Limit : 0|16@1+ (0.001,0) [0|10] "m/s" VCU
  SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
  SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
 
@@ -227,28 +227,28 @@ BO_ 2566866304 VCU_BAT_ST: 8 VCU
 CM_ "M26027 Agribot J1939 (Prop B). Intel, unsigned+offset, 2-bit states (00 off/01 on/10 err/11 N/A), unused bits=1.";
 CM_ BU_ VCU "M26027 VCU (STM32G474). J1939 SA 0x80 (proposal, to be confirmed with customer)";
 CM_ BU_ CMD_CTRL "External command controller. J1939 SA 0x81 (proposal). VCU accepts 0xFF00~0xFF08 only from this SA";
-CM_ BO_ 2365522049 "PGN 0xFF00 (Prop B), Prio 3, SA 0x81, 20ms, timeout 100ms. [System] Control request / EMS / Control mode. Always valid (Bulk & Individual). Also used as CmdCtrl heartbeat. Unused bits = 1";
+CM_ BO_ 2365522049 "PGN 0xFF00 (Prop B), Prio 3, SA 0x81, 20ms, timeout 1000ms. [System] Control request / EMS / Control mode. Always valid (Bulk & Individual). Also used as CmdCtrl heartbeat. Unused bits = 1";
 CM_ SG_ 2365522049 Request_Cmd_Ctrl_Md "Control request, level signal (01 while requesting). Other = release";
 CM_ SG_ 2365522049 Emergency "EMS, regardless of owner/mode. VCU treats any value != 00 as EMS (fail-safe)";
 CM_ SG_ 2365522049 Control_Mode "0: Bulk (0xFF05~07), 1: Individual (0xFF0A~0B, 0xFF10~13)";
 CM_ SG_ 2365522049 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365522049 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
-CM_ BO_ 2365523329 "PGN 0xFF05 (Prop B), Prio 3, SA 0x81, 20ms, timeout 100ms. [Bulk] Drive command. Valid when Control_Mode=0";
+CM_ BO_ 2365523329 "PGN 0xFF05 (Prop B), Prio 3, SA 0x81, 20ms, timeout 1000ms. [Bulk] Drive command. Valid when Control_Mode=0";
 CM_ SG_ 2365523329 DrvMot_Mode "Drive control mode";
 CM_ SG_ 2365523329 DrvMot_Gear "P top priority, standstill only. P = drive self-lock + steer X";
 CM_ SG_ 2365523329 DrvMot_Throttle "Accel 0.0~100.0% (raw 0~1000). R/D only. >=0xFE00 -> 0";
 CM_ SG_ 2365523329 DrvMot_Brake "Reverse-torque brake 0.0~100.0% (raw 0~1000). No brake HW";
-CM_ SG_ 2365523329 DrvMot_Speed "Target speed in Speed mode (raw 0~64255)";
+CM_ SG_ 2365523329 DrvMot_Speed "Target speed in Speed mode, value input 0~10 m/s (raw 0~10000, VCU limit 10 m/s)";
 CM_ SG_ 2365523329 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365523329 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
-CM_ BO_ 2365523585 "PGN 0xFF06 (Prop B), Prio 3, SA 0x81, 20ms, timeout 100ms. [Bulk] Steering command. Valid when Control_Mode=0. Bytes 3..6 reserved";
+CM_ BO_ 2365523585 "PGN 0xFF06 (Prop B), Prio 3, SA 0x81, 20ms, timeout 1000ms. [Bulk] Steering command. Valid when Control_Mode=0. Bytes 3..6 reserved";
 CM_ SG_ 2365523585 StrCtrl_Mode "4WS steering mode. 14 Error, 15 N/A";
 CM_ SG_ 2365523585 Str_AngVel_En "0: default steer limit (60deg/s, 120deg/s^2), 1: limit release";
-CM_ SG_ 2365523585 Steering_Cmd "Steering (curvature) input -100.00~+100.00% (0% = raw 32000). + = left (to be confirmed)";
+CM_ SG_ 2365523585 Steering_Cmd "Steering (curvature) input -100.00~+100.00% (0% = raw 32000). + = right (vehicle steer angle sign)";
 CM_ SG_ 2365523585 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365523585 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
-CM_ BO_ 2566850433 "PGN 0xFF07 (Prop B), Prio 6, SA 0x81, 100ms, timeout 500ms -> VCU default. [Bulk] Drive parameters. Bytes 2..6 reserved";
-CM_ SG_ 2566850433 DrvMot_Speed_Limit "Vehicle speed limit. 0xFFFF N/A = VCU default limit";
+CM_ BO_ 2566850433 "PGN 0xFF07 (Prop B), Prio 6, SA 0x81, 100ms, timeout 1000ms -> 10 m/s. [Bulk] Drive parameters. Bytes 2..6 reserved";
+CM_ SG_ 2566850433 DrvMot_Speed_Limit "Vehicle speed limit, value input 0~10 m/s (VCU fixed max 10 m/s). 0xFFFF N/A = 10 m/s";
 CM_ SG_ 2566850433 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2566850433 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
 CM_ BO_ 2365524609 "PGN 0xFF0A (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive FL(1) & FR(2). Active when Control_Mode=1. Speed limit from 0xFF07";
@@ -274,7 +274,7 @@ CM_ SG_ 2365524865 DrvMot4_Torque_Cmd "RR torque % (+ accel, - reverse-torque br
 CM_ SG_ 2365524865 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365524865 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
 CM_ BO_ 2365526145 "PGN 0xFF10 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering FL(1). Active when Control_Mode=1";
-CM_ SG_ 2365526145 StrMot1_Target_Deg "FL target angle (+ = left, to be confirmed)";
+CM_ SG_ 2365526145 StrMot1_Target_Deg "FL target angle (+ = right)";
 CM_ SG_ 2365526145 StrMot1_AngVel "FL angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526145 StrMot1_AngAcc "FL angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526145 StrMot1_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
@@ -283,7 +283,7 @@ CM_ SG_ 2365526145 StrMot1_Fault_Reset "FL fault reset";
 CM_ SG_ 2365526145 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365526145 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
 CM_ BO_ 2365526401 "PGN 0xFF11 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering FR(2). Active when Control_Mode=1";
-CM_ SG_ 2365526401 StrMot2_Target_Deg "FR target angle (+ = left, to be confirmed)";
+CM_ SG_ 2365526401 StrMot2_Target_Deg "FR target angle (+ = right)";
 CM_ SG_ 2365526401 StrMot2_AngVel "FR angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526401 StrMot2_AngAcc "FR angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526401 StrMot2_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
@@ -292,7 +292,7 @@ CM_ SG_ 2365526401 StrMot2_Fault_Reset "FR fault reset";
 CM_ SG_ 2365526401 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365526401 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
 CM_ BO_ 2365526657 "PGN 0xFF12 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering RL(3). Active when Control_Mode=1";
-CM_ SG_ 2365526657 StrMot3_Target_Deg "RL target angle (+ = left, to be confirmed)";
+CM_ SG_ 2365526657 StrMot3_Target_Deg "RL target angle (+ = right)";
 CM_ SG_ 2365526657 StrMot3_AngVel "RL angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526657 StrMot3_AngAcc "RL angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526657 StrMot3_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
@@ -301,7 +301,7 @@ CM_ SG_ 2365526657 StrMot3_Fault_Reset "RL fault reset";
 CM_ SG_ 2365526657 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365526657 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
 CM_ BO_ 2365526913 "PGN 0xFF13 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering RR(4). Active when Control_Mode=1";
-CM_ SG_ 2365526913 StrMot4_Target_Deg "RR target angle (+ = left, to be confirmed)";
+CM_ SG_ 2365526913 StrMot4_Target_Deg "RR target angle (+ = right)";
 CM_ SG_ 2365526913 StrMot4_AngVel "RR angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526913 StrMot4_AngAcc "RR angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526913 StrMot4_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
@@ -332,13 +332,13 @@ CM_ BO_ 2365535872 "PGN 0xFF36 (Prop B), Prio 3, SA 0x80, 20ms. [Bulk] Vehicle s
 CM_ SG_ 2365535872 StrCtrl_Mode "Steering mode actually applied (5 in P)";
 CM_ SG_ 2365535872 Steer_State "Steering state";
 CM_ SG_ 2365535872 Str_AngVel_En "Applied steer limit setting";
-CM_ SG_ 2365535872 Steering_Applied "Steering input actually applied (same scale as Steering_Cmd)";
-CM_ SG_ 2365535872 Steer_Deg "Representative steering angle";
+CM_ SG_ 2365535872 Steering_Applied "Steering input actually applied (same scale as Steering_Cmd, + = right)";
+CM_ SG_ 2365535872 Steer_Deg "Representative steering angle, + = right";
 CM_ BO_ 2566863488 "PGN 0xFF3A, Prio 6, SA 0x80, 50ms. [Drive motor] Torque(current) command. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566863744 "PGN 0xFF3B, Prio 6, SA 0x80, 50ms. [Drive motor] RPM. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566864000 "PGN 0xFF3C, Prio 6, SA 0x80, 50ms. [Drive motor] Wheel speed. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566864256 "PGN 0xFF3D, Prio 6, SA 0x80, 50ms. [Drive motor] Measured current. Index 1~4 = FL/FR/RL/RR";
-CM_ BO_ 2566865024 "PGN 0xFF40, Prio 6, SA 0x80, 50ms. [Steering motor] Angle. Index 1~4 = FL/FR/RL/RR";
+CM_ BO_ 2566865024 "PGN 0xFF40, Prio 6, SA 0x80, 50ms. [Steering motor] Angle. Index 1~4 = FL/FR/RL/RR, + = right";
 CM_ BO_ 2566865280 "PGN 0xFF41, Prio 6, SA 0x80, 100ms. [Steering motor] State, 1 byte per wheel (FL/FR/RL/RR). Bytes 4..7 = 0xFF";
 CM_ BO_ 2566866304 "PGN 0xFF45, Prio 6, SA 0x80, 100ms. [Battery] 48V battery & LV voltage";
 CM_ SG_ 2566866304 HV_BAT_SOC "SOC (raw 0~1000)";
