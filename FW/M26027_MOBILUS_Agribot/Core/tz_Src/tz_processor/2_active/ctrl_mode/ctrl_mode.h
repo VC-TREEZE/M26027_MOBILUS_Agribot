@@ -66,9 +66,13 @@ void Calc_4wheel_Steer_Ackermann_Deg_2(float _deg, float* inner, float *outer);
 void Calc_Steer_Target_Deg(uint8_t steer_mode, uint8_t gear, float steer_pct, pst_proc_steer steer);
 void Calc_Zero_Turn_Gear(int8_t dir, uint8_t gear[PROC_CH_CNT]);
 uint8_t IS_Steer_Aligned(pst_proc_steer steer);
+uint8_t IS_Drv_All_Stopped_Ctrl_Mode(void);
+uint8_t IS_Drv_All_Lock_Ctrl_Mode(void);
 void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double steer_angle_deg, double* spd_fl, double* spd_fr, double* spd_rl, double* spd_rr);
 
 void Processor_Ctrl_Mode(void);
+
+#include "ctrl_remote/ctrl_remote.h"			// 리모컨 제어 (vcu_ctrl_priority = 1)
 
 
 

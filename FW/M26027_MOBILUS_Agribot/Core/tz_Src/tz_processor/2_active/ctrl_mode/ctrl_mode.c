@@ -283,7 +283,7 @@ static float _stop_brk_pct_Ctrl_Mode = 0.0f;				// 정지 시퀀스 브레이크
 
 
 // 준비된 구동 채널이 모두 정지 (준비 안 된 채널은 제외)
-static uint8_t IS_Drv_All_Stopped_Ctrl_Mode(void)
+uint8_t IS_Drv_All_Stopped_Ctrl_Mode(void)
 {
 	uint8_t ch;
 
@@ -296,7 +296,7 @@ static uint8_t IS_Drv_All_Stopped_Ctrl_Mode(void)
 }
 
 // 준비된 구동 채널이 모두 위치 고정 (준비 안 된 채널은 제외)
-static uint8_t IS_Drv_All_Lock_Ctrl_Mode(void)
+uint8_t IS_Drv_All_Lock_Ctrl_Mode(void)
 {
 	uint8_t ch;
 
@@ -427,10 +427,15 @@ static void Proc_Ctrl_Mode(void)
 //        Reset_Command_Zero_Turn();
 //    zero_turn_owner_prev = zero_turn_owner;
 
-	if(Proc_Emergency_Ctrl_Mode() == true)	{return;}
-	if(Proc_Stop_Ctrl_Mode() == true)		{return;}
+	if((Proc_Emergency_Ctrl_Mode() == true) || (Proc_Stop_Ctrl_Mode() == true))
+	{
+		Reset_Remote_Ctrl_Mode();
+		return;
+	}
 
 	//0:None, 1:Remote, 2:CmdCtrl
+	if(proc_comm.vcu_ctrl_priority != 1)	{Reset_Remote_Ctrl_Mode();}
+
 	switch(proc_comm.vcu_ctrl_priority)
 	{
 		case 0:
@@ -441,6 +446,7 @@ static void Proc_Ctrl_Mode(void)
 		case 1:
 			{
 				//Remote Controller
+				Proc_Remote_Ctrl_Mode();
 			}
 			break;
 		case 2:
