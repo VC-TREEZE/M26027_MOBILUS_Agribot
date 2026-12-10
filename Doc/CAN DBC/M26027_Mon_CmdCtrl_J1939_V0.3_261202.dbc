@@ -184,24 +184,6 @@ BO_ 2566865024 VCU_STEER_MOT_ST: 8 VCU
  SG_ StrMot3_Deg : 32|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
  SG_ StrMot4_Deg : 48|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
 
-BO_ 2566865280 VCU_STEER_MOT_ST2: 8 VCU
- SG_ StrMot1_Home_Done : 0|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot1_Pos_Mode : 2|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot1_In_Target : 4|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot1_Fault : 6|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot2_Home_Done : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot2_Pos_Mode : 10|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot2_In_Target : 12|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot2_Fault : 14|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot3_Home_Done : 16|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot3_Pos_Mode : 18|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot3_In_Target : 20|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot3_Fault : 22|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot4_Home_Done : 24|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot4_Pos_Mode : 26|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot4_In_Target : 28|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ StrMot4_Fault : 30|2@1+ (1,0) [0|3] "" CMD_CTRL
-
 BO_ 2566866304 VCU_BAT_ST: 8 VCU
  SG_ HV_BAT_SOC : 0|16@1+ (0.1,0) [0|100] "%" CMD_CTRL
  SG_ HV_BAT_VOL : 16|16@1+ (0.01,0) [0|642.55] "V" CMD_CTRL
@@ -229,7 +211,7 @@ CM_ SG_ 2365523585 Str_AngVel_En "0: default steer limit (60deg/s, 120deg/s^2), 
 CM_ SG_ 2365523585 Steering_Cmd "Steering (curvature) input -100.00~+100.00% (0% = raw 32000). + = right (vehicle steer angle sign)";
 CM_ BO_ 2566850433 "PGN 0xFF07 (Prop B), Prio 6, SA 0x81, 100ms, timeout 1000ms -> 10 m/s. [Bulk] Drive parameters. Bytes 2..6 reserved";
 CM_ SG_ 2566850433 DrvMot_Speed_Limit "Vehicle speed limit, value input 0~10 m/s (VCU fixed max 10 m/s). 0xFFFF N/A = 10 m/s";
-CM_ BO_ 2365524609 "PGN 0xFF0A (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive FL(1) & FR(2). Active when Control_Mode=1. Bits 0~31 = FL, 32~63 = FR. Speed limit from 0xFF07";
+CM_ BO_ 2365524609 "PGN 0xFF0A (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Drive FL(1) & FR(2). Active when Control_Mode=1. Bits 0~31 = FL, 32~63 = FR. Speed limit from 0xFF07";
 CM_ SG_ 2365524609 DrvMot1_Mode "FL drive mode";
 CM_ SG_ 2365524609 DrvMot1_Gear "FL gear. P standstill only";
 CM_ SG_ 2365524609 DrvMot2_Mode "FR drive mode";
@@ -240,7 +222,7 @@ CM_ SG_ 2365524609 DrvMot1_Torque_Cmd "FL torque (Torque mode) 0.0~100.0% (raw 0
 CM_ SG_ 2365524609 DrvMot1_BrkTorq_Cmd "FL brake torque (reverse torque) 0.0~100.0% (raw 0~250). 100% = VCU drive max torque setting";
 CM_ SG_ 2365524609 DrvMot2_Torque_Cmd "FR torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
 CM_ SG_ 2365524609 DrvMot2_BrkTorq_Cmd "FR brake torque (reverse torque) 0.0~100.0% (raw 0~250). 100% = VCU drive max torque setting";
-CM_ BO_ 2365524865 "PGN 0xFF0B (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive RL(3) & RR(4). Active when Control_Mode=1. Bits 0~31 = RL, 32~63 = RR. Speed limit from 0xFF07";
+CM_ BO_ 2365524865 "PGN 0xFF0B (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Drive RL(3) & RR(4). Active when Control_Mode=1. Bits 0~31 = RL, 32~63 = RR. Speed limit from 0xFF07";
 CM_ SG_ 2365524865 DrvMot3_Mode "RL drive mode";
 CM_ SG_ 2365524865 DrvMot3_Gear "RL gear. P standstill only";
 CM_ SG_ 2365524865 DrvMot4_Mode "RR drive mode";
@@ -251,34 +233,34 @@ CM_ SG_ 2365524865 DrvMot3_Torque_Cmd "RL torque (Torque mode) 0.0~100.0% (raw 0
 CM_ SG_ 2365524865 DrvMot3_BrkTorq_Cmd "RL brake torque (reverse torque) 0.0~100.0% (raw 0~250). 100% = VCU drive max torque setting";
 CM_ SG_ 2365524865 DrvMot4_Torque_Cmd "RR torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
 CM_ SG_ 2365524865 DrvMot4_BrkTorq_Cmd "RR brake torque (reverse torque) 0.0~100.0% (raw 0~250). 100% = VCU drive max torque setting";
-CM_ BO_ 2365526145 "PGN 0xFF10 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering FL(1). Active when Control_Mode=1";
-CM_ SG_ 2365526145 StrMot1_Target_Deg "FL target angle (+ = right)";
+CM_ BO_ 2365526145 "PGN 0xFF10 (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Steering FL(1). Active when Control_Mode=1";
+CM_ SG_ 2365526145 StrMot1_Target_Deg "FL target angle (+ = right), VCU limit +-90 deg. Error/N/A or message lost = hold last angle";
 CM_ SG_ 2365526145 StrMot1_AngVel "FL angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526145 StrMot1_AngAcc "FL angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526145 StrMot1_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
-CM_ SG_ 2365526145 StrMot1_Home_Req "FL homing request";
-CM_ SG_ 2365526145 StrMot1_Fault_Reset "FL fault reset";
-CM_ BO_ 2365526401 "PGN 0xFF11 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering FR(2). Active when Control_Mode=1";
-CM_ SG_ 2365526401 StrMot2_Target_Deg "FR target angle (+ = right)";
+CM_ SG_ 2365526145 StrMot1_Home_Req "FL homing request. Runs once on 0->1, only when all drive wheels stopped";
+CM_ SG_ 2365526145 StrMot1_Fault_Reset "FL fault reset. Not supported (ignored by VCU)";
+CM_ BO_ 2365526401 "PGN 0xFF11 (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Steering FR(2). Active when Control_Mode=1";
+CM_ SG_ 2365526401 StrMot2_Target_Deg "FR target angle (+ = right), VCU limit +-90 deg. Error/N/A or message lost = hold last angle";
 CM_ SG_ 2365526401 StrMot2_AngVel "FR angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526401 StrMot2_AngAcc "FR angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526401 StrMot2_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
-CM_ SG_ 2365526401 StrMot2_Home_Req "FR homing request";
-CM_ SG_ 2365526401 StrMot2_Fault_Reset "FR fault reset";
-CM_ BO_ 2365526657 "PGN 0xFF12 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering RL(3). Active when Control_Mode=1";
-CM_ SG_ 2365526657 StrMot3_Target_Deg "RL target angle (+ = right)";
+CM_ SG_ 2365526401 StrMot2_Home_Req "FR homing request. Runs once on 0->1, only when all drive wheels stopped";
+CM_ SG_ 2365526401 StrMot2_Fault_Reset "FR fault reset. Not supported (ignored by VCU)";
+CM_ BO_ 2365526657 "PGN 0xFF12 (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Steering RL(3). Active when Control_Mode=1";
+CM_ SG_ 2365526657 StrMot3_Target_Deg "RL target angle (+ = right), VCU limit +-90 deg. Error/N/A or message lost = hold last angle";
 CM_ SG_ 2365526657 StrMot3_AngVel "RL angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526657 StrMot3_AngAcc "RL angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526657 StrMot3_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
-CM_ SG_ 2365526657 StrMot3_Home_Req "RL homing request";
-CM_ SG_ 2365526657 StrMot3_Fault_Reset "RL fault reset";
-CM_ BO_ 2365526913 "PGN 0xFF13 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering RR(4). Active when Control_Mode=1";
-CM_ SG_ 2365526913 StrMot4_Target_Deg "RR target angle (+ = right)";
+CM_ SG_ 2365526657 StrMot3_Home_Req "RL homing request. Runs once on 0->1, only when all drive wheels stopped";
+CM_ SG_ 2365526657 StrMot3_Fault_Reset "RL fault reset. Not supported (ignored by VCU)";
+CM_ BO_ 2365526913 "PGN 0xFF13 (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Steering RR(4). Active when Control_Mode=1";
+CM_ SG_ 2365526913 StrMot4_Target_Deg "RR target angle (+ = right), VCU limit +-90 deg. Error/N/A or message lost = hold last angle";
 CM_ SG_ 2365526913 StrMot4_AngVel "RR angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526913 StrMot4_AngAcc "RR angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526913 StrMot4_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
-CM_ SG_ 2365526913 StrMot4_Home_Req "RR homing request";
-CM_ SG_ 2365526913 StrMot4_Fault_Reset "RR fault reset";
+CM_ SG_ 2365526913 StrMot4_Home_Req "RR homing request. Runs once on 0->1, only when all drive wheels stopped";
+CM_ SG_ 2365526913 StrMot4_Fault_Reset "RR fault reset. Not supported (ignored by VCU)";
 CM_ BO_ 2365534336 "PGN 0xFF30 (Prop B), Prio 3, SA 0x80, 20ms. [System] Alive counter / control owner / EMS / mode / VCU error. Bytes 5..7 reserved, unused bits = 1";
 CM_ SG_ 2365534336 ControlUnit "Current control owner. 14 Error, 15 N/A";
 CM_ SG_ 2365534336 Remote_Link "Remote (CRSF) link OK";
@@ -308,7 +290,6 @@ CM_ BO_ 2566863744 "PGN 0xFF3B, Prio 6, SA 0x80, 50ms. [Drive motor] RPM. Index 
 CM_ BO_ 2566864000 "PGN 0xFF3C, Prio 6, SA 0x80, 50ms. [Drive motor] Wheel speed. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566864256 "PGN 0xFF3D, Prio 6, SA 0x80, 50ms. [Drive motor] Measured current. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566865024 "PGN 0xFF40, Prio 6, SA 0x80, 50ms. [Steering motor] Angle. Index 1~4 = FL/FR/RL/RR, + = right";
-CM_ BO_ 2566865280 "PGN 0xFF41, Prio 6, SA 0x80, 100ms. [Steering motor] State, 1 byte per wheel (FL/FR/RL/RR). Bytes 4..7 = 0xFF";
 CM_ BO_ 2566866304 "PGN 0xFF45, Prio 6, SA 0x80, 100ms. [Battery] 48V battery. Bytes 6..7 reserved (0xFF, LV_BAT_VOL removed)";
 CM_ SG_ 2566866304 HV_BAT_SOC "SOC (raw 0~1000)";
 CM_ SG_ 2566866304 HV_BAT_VOL "Pack voltage";
@@ -380,7 +361,6 @@ BA_ "VFrameFormat" BO_ 2566863744 3;
 BA_ "VFrameFormat" BO_ 2566864000 3;
 BA_ "VFrameFormat" BO_ 2566864256 3;
 BA_ "VFrameFormat" BO_ 2566865024 3;
-BA_ "VFrameFormat" BO_ 2566865280 3;
 BA_ "VFrameFormat" BO_ 2566866304 3;
 
 BA_ "GenMsgCycleTime" BO_ 2365522049 20;
@@ -402,7 +382,6 @@ BA_ "GenMsgCycleTime" BO_ 2566863744 50;
 BA_ "GenMsgCycleTime" BO_ 2566864000 50;
 BA_ "GenMsgCycleTime" BO_ 2566864256 50;
 BA_ "GenMsgCycleTime" BO_ 2566865024 50;
-BA_ "GenMsgCycleTime" BO_ 2566865280 100;
 BA_ "GenMsgCycleTime" BO_ 2566866304 100;
 
 BA_ "SPN" SG_ 2365522049 Request_Cmd_Ctrl_Md 520192;
@@ -515,22 +494,6 @@ BA_ "SPN" SG_ 2566865024 StrMot1_Deg 520314;
 BA_ "SPN" SG_ 2566865024 StrMot2_Deg 520315;
 BA_ "SPN" SG_ 2566865024 StrMot3_Deg 520316;
 BA_ "SPN" SG_ 2566865024 StrMot4_Deg 520317;
-BA_ "SPN" SG_ 2566865280 StrMot1_Home_Done 520318;
-BA_ "SPN" SG_ 2566865280 StrMot1_Pos_Mode 520319;
-BA_ "SPN" SG_ 2566865280 StrMot1_In_Target 520320;
-BA_ "SPN" SG_ 2566865280 StrMot1_Fault 520321;
-BA_ "SPN" SG_ 2566865280 StrMot2_Home_Done 520322;
-BA_ "SPN" SG_ 2566865280 StrMot2_Pos_Mode 520323;
-BA_ "SPN" SG_ 2566865280 StrMot2_In_Target 520324;
-BA_ "SPN" SG_ 2566865280 StrMot2_Fault 520325;
-BA_ "SPN" SG_ 2566865280 StrMot3_Home_Done 520326;
-BA_ "SPN" SG_ 2566865280 StrMot3_Pos_Mode 520327;
-BA_ "SPN" SG_ 2566865280 StrMot3_In_Target 520328;
-BA_ "SPN" SG_ 2566865280 StrMot3_Fault 520329;
-BA_ "SPN" SG_ 2566865280 StrMot4_Home_Done 520330;
-BA_ "SPN" SG_ 2566865280 StrMot4_Pos_Mode 520331;
-BA_ "SPN" SG_ 2566865280 StrMot4_In_Target 520332;
-BA_ "SPN" SG_ 2566865280 StrMot4_Fault 520333;
 BA_ "SPN" SG_ 2566866304 HV_BAT_SOC 520334;
 BA_ "SPN" SG_ 2566866304 HV_BAT_VOL 520335;
 BA_ "SPN" SG_ 2566866304 HV_BAT_CURR 520336;
@@ -607,21 +570,5 @@ VAL_ 2365535872 Str_AngVel_En 0 "Default_Limit" 1 "Release_Limit" 2 "Error" 3 "N
 
 
 
-VAL_ 2566865280 StrMot1_Home_Done 0 "Not_Done" 1 "Done" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot1_Pos_Mode 0 "Off" 1 "Pos_Mode" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot1_In_Target 0 "Moving" 1 "In_Target" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot1_Fault 0 "Normal" 1 "Fault" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot2_Home_Done 0 "Not_Done" 1 "Done" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot2_Pos_Mode 0 "Off" 1 "Pos_Mode" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot2_In_Target 0 "Moving" 1 "In_Target" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot2_Fault 0 "Normal" 1 "Fault" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot3_Home_Done 0 "Not_Done" 1 "Done" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot3_Pos_Mode 0 "Off" 1 "Pos_Mode" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot3_In_Target 0 "Moving" 1 "In_Target" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot3_Fault 0 "Normal" 1 "Fault" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot4_Home_Done 0 "Not_Done" 1 "Done" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot4_Pos_Mode 0 "Off" 1 "Pos_Mode" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot4_In_Target 0 "Moving" 1 "In_Target" 2 "Error" 3 "Not_Available" ;
-VAL_ 2566865280 StrMot4_Fault 0 "Normal" 1 "Fault" 2 "Error" 3 "Not_Available" ;
 
 
