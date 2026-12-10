@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261210 [수정] J1939 개별 구동 명령 모터별 배치 · 속도 · 토크 12 bit (Claude)
 - 261210 [수정] MON EMS_VCU 삭제, 제어 모드(Bulk ↔ Individual) 바뀔 때 이전 모드 송신 값 초기화 (Claude)
 - 261209 [수정] MON VCU_BAT_ST LV_BAT_VOL 삭제 (DBC 자리 공백) (Claude)
 - 261209 [개발] 명령 제어 부저(VCU_SYS_CMD Buzzer) 추가, MOBILUS_MON 송신 값 채움 (Bulk / Individual 구분) (Claude, 실기 미검증)
@@ -47,5 +48,4 @@
 - 261209 [개발] 조향 전륜 · 후륜 · 역위상 최대 30°, 제로턴 방향 · 바퀴별 기어 (Claude)
 - 261209 [개발,수정] 리모컨 키 수정 (SB · 조향 부호 · 가속 불감대), 조향 ±90° · 목표/명령 분리 · 아커만 바이패스 (Claude)
 - 261209 [개발] 리모컨 키 매칭 (가속 · 브레이크 · 최대 속도 · 조향, EMS · 제어권 · 기어 · P · 조향 모드), VCU ctrl_mode 분석 (Claude)
-- 261209 [수정] proc_comm 미사용 변수 삭제(bat_est_*, remote_key_* 일부), 틀 복원 후 기능 점검 (Claude)
 <!-- recent-updates:end -->

@@ -68,24 +68,24 @@ BO_ 2566850433 VCU_BULK_PARAM_CMD: 8 CMD_CTRL
 BO_ 2365524609 VCU_DRV_MOT1_CMD: 8 CMD_CTRL
  SG_ DrvMot1_Mode : 0|2@1+ (1,0) [0|3] "" VCU
  SG_ DrvMot1_Gear : 2|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot2_Mode : 4|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot2_Gear : 6|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot1_Speed_Cmd : 8|8@1+ (0.02,0) [0|5] "m/s" VCU
- SG_ DrvMot2_Speed_Cmd : 16|8@1+ (0.02,0) [0|5] "m/s" VCU
- SG_ DrvMot1_Torque_Cmd : 24|16@1+ (0.01,-320) [-100|100] "%" VCU
- SG_ DrvMot2_Torque_Cmd : 40|16@1+ (0.01,-320) [-100|100] "%" VCU
+ SG_ DrvMot1_Speed_Cmd : 4|12@1+ (0.01,0) [0|10] "m/s" VCU
+ SG_ DrvMot1_Torque_Cmd : 16|12@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot2_Mode : 28|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot2_Gear : 30|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot2_Speed_Cmd : 32|12@1+ (0.01,0) [0|10] "m/s" VCU
+ SG_ DrvMot2_Torque_Cmd : 44|12@1+ (0.1,0) [0|100] "%" VCU
  SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
  SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
 
 BO_ 2365524865 VCU_DRV_MOT2_CMD: 8 CMD_CTRL
  SG_ DrvMot3_Mode : 0|2@1+ (1,0) [0|3] "" VCU
  SG_ DrvMot3_Gear : 2|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot4_Mode : 4|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot4_Gear : 6|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot3_Speed_Cmd : 8|8@1+ (0.02,0) [0|5] "m/s" VCU
- SG_ DrvMot4_Speed_Cmd : 16|8@1+ (0.02,0) [0|5] "m/s" VCU
- SG_ DrvMot3_Torque_Cmd : 24|16@1+ (0.01,-320) [-100|100] "%" VCU
- SG_ DrvMot4_Torque_Cmd : 40|16@1+ (0.01,-320) [-100|100] "%" VCU
+ SG_ DrvMot3_Speed_Cmd : 4|12@1+ (0.01,0) [0|10] "m/s" VCU
+ SG_ DrvMot3_Torque_Cmd : 16|12@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot4_Mode : 28|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot4_Gear : 30|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot4_Speed_Cmd : 32|12@1+ (0.01,0) [0|10] "m/s" VCU
+ SG_ DrvMot4_Torque_Cmd : 44|12@1+ (0.1,0) [0|100] "%" VCU
  SG_ Msg_Counter : 56|4@1+ (1,0) [0|15] "" VCU
  SG_ Msg_Checksum : 60|4@1+ (1,0) [0|15] "" VCU
 
@@ -251,26 +251,26 @@ CM_ BO_ 2566850433 "PGN 0xFF07 (Prop B), Prio 6, SA 0x81, 100ms, timeout 1000ms 
 CM_ SG_ 2566850433 DrvMot_Speed_Limit "Vehicle speed limit, value input 0~10 m/s (VCU fixed max 10 m/s). 0xFFFF N/A = 10 m/s";
 CM_ SG_ 2566850433 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2566850433 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
-CM_ BO_ 2365524609 "PGN 0xFF0A (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive FL(1) & FR(2). Active when Control_Mode=1. Speed limit from 0xFF07";
+CM_ BO_ 2365524609 "PGN 0xFF0A (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive FL(1) & FR(2). Active when Control_Mode=1. Bits 0~27 = FL, 28~55 = FR. Speed limit from 0xFF07";
 CM_ SG_ 2365524609 DrvMot1_Mode "FL drive mode";
 CM_ SG_ 2365524609 DrvMot1_Gear "FL gear. P standstill only";
 CM_ SG_ 2365524609 DrvMot2_Mode "FR drive mode";
 CM_ SG_ 2365524609 DrvMot2_Gear "FR gear. P standstill only";
-CM_ SG_ 2365524609 DrvMot1_Speed_Cmd "FL target speed (Speed mode)";
-CM_ SG_ 2365524609 DrvMot2_Speed_Cmd "FR target speed (Speed mode)";
-CM_ SG_ 2365524609 DrvMot1_Torque_Cmd "FL torque % (+ accel, - reverse-torque brake)";
-CM_ SG_ 2365524609 DrvMot2_Torque_Cmd "FR torque % (+ accel, - reverse-torque brake)";
+CM_ SG_ 2365524609 DrvMot1_Speed_Cmd "FL target speed (Speed mode), value input 0~10 m/s (raw 0~1000, VCU limit 10 m/s)";
+CM_ SG_ 2365524609 DrvMot2_Speed_Cmd "FR target speed (Speed mode), value input 0~10 m/s (raw 0~1000, VCU limit 10 m/s)";
+CM_ SG_ 2365524609 DrvMot1_Torque_Cmd "FL torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
+CM_ SG_ 2365524609 DrvMot2_Torque_Cmd "FR torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
 CM_ SG_ 2365524609 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365524609 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
-CM_ BO_ 2365524865 "PGN 0xFF0B (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive RL(3) & RR(4). Active when Control_Mode=1. Speed limit from 0xFF07";
+CM_ BO_ 2365524865 "PGN 0xFF0B (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive RL(3) & RR(4). Active when Control_Mode=1. Bits 0~27 = RL, 28~55 = RR. Speed limit from 0xFF07";
 CM_ SG_ 2365524865 DrvMot3_Mode "RL drive mode";
 CM_ SG_ 2365524865 DrvMot3_Gear "RL gear. P standstill only";
 CM_ SG_ 2365524865 DrvMot4_Mode "RR drive mode";
 CM_ SG_ 2365524865 DrvMot4_Gear "RR gear. P standstill only";
-CM_ SG_ 2365524865 DrvMot3_Speed_Cmd "RL target speed (Speed mode)";
-CM_ SG_ 2365524865 DrvMot4_Speed_Cmd "RR target speed (Speed mode)";
-CM_ SG_ 2365524865 DrvMot3_Torque_Cmd "RL torque % (+ accel, - reverse-torque brake)";
-CM_ SG_ 2365524865 DrvMot4_Torque_Cmd "RR torque % (+ accel, - reverse-torque brake)";
+CM_ SG_ 2365524865 DrvMot3_Speed_Cmd "RL target speed (Speed mode), value input 0~10 m/s (raw 0~1000, VCU limit 10 m/s)";
+CM_ SG_ 2365524865 DrvMot4_Speed_Cmd "RR target speed (Speed mode), value input 0~10 m/s (raw 0~1000, VCU limit 10 m/s)";
+CM_ SG_ 2365524865 DrvMot3_Torque_Cmd "RL torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
+CM_ SG_ 2365524865 DrvMot4_Torque_Cmd "RR torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
 CM_ SG_ 2365524865 Msg_Counter "Message counter 0..15 (rolling)";
 CM_ SG_ 2365524865 Msg_Checksum "XBR-style: cs = B1+..+B7 + (cnt&0x0F) + 4 ID bytes; cs = ((cs>>4)+cs)&0x0F";
 CM_ BO_ 2365526145 "PGN 0xFF10 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering FL(1). Active when Control_Mode=1";
