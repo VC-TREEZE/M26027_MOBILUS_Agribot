@@ -44,10 +44,13 @@ void Receive_Data_Parsing_ALIVE_tpdo1_CANOPEN_DRV_RL(void)
 {
 	if(CANOPEN_DRV_RL_PARSING_DATA.ALIVE_tpdo1 != CANOPEN_DRV_RL_RCV_DATA.ALIVE_tpdo1)
 	{
+		// RCV 는 인터럽트가 쓰므로 막고 복사 (ALIVE 와 데이터를 같은 프레임으로)
+		uint32_t irq_state = __get_PRIMASK();
+		__disable_irq();
 		CANOPEN_DRV_RL_PARSING_DATA.ALIVE_tpdo1 = CANOPEN_DRV_RL_RCV_DATA.ALIVE_tpdo1;
-
 		fast_memory_copy(CANOPEN_DRV_RL_RCV_DATA.tpdo1.b8, CANOPEN_DRV_RL_PARSING_DATA.tpdo1.b8,
 			sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo1.CMD));
+		__set_PRIMASK(irq_state);
 		CANOPEN_DRV_RL_PARSING_DATA.IS_RD_tpdo1 = true;
 		CANOPEN_DRV_RL_PARSING_DATA.TIMER_tpdo1 = HAL_GetTick();
 	}
@@ -57,9 +60,13 @@ void Receive_Data_Parsing_ALIVE_tpdo1_CANOPEN_DRV_RL(void)
 
 		if(diff_time > CANOPEN_DRV_PARSING_TIMEOUT_MS)
 		{
+			uint32_t irq_state = __get_PRIMASK();
+			__disable_irq();
 			fast_memory_set_zero(CANOPEN_DRV_RL_RCV_DATA.tpdo1.b8, sizeof(CANOPEN_DRV_RL_RCV_DATA.tpdo1.CMD));
-			fast_memory_set_zero(CANOPEN_DRV_RL_PARSING_DATA.tpdo1.b8, sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo1.CMD));
 			CANOPEN_DRV_RL_RCV_DATA.IS_RD_tpdo1 = false;
+			__set_PRIMASK(irq_state);
+
+			fast_memory_set_zero(CANOPEN_DRV_RL_PARSING_DATA.tpdo1.b8, sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo1.CMD));
 			CANOPEN_DRV_RL_PARSING_DATA.IS_RD_tpdo1 = false;
 		}
 	}
@@ -68,10 +75,13 @@ void Receive_Data_Parsing_ALIVE_tpdo2_CANOPEN_DRV_RL(void)
 {
 	if(CANOPEN_DRV_RL_PARSING_DATA.ALIVE_tpdo2 != CANOPEN_DRV_RL_RCV_DATA.ALIVE_tpdo2)
 	{
+		// RCV 는 인터럽트가 쓰므로 막고 복사 (ALIVE 와 데이터를 같은 프레임으로)
+		uint32_t irq_state = __get_PRIMASK();
+		__disable_irq();
 		CANOPEN_DRV_RL_PARSING_DATA.ALIVE_tpdo2 = CANOPEN_DRV_RL_RCV_DATA.ALIVE_tpdo2;
-
 		fast_memory_copy(CANOPEN_DRV_RL_RCV_DATA.tpdo2.b8, CANOPEN_DRV_RL_PARSING_DATA.tpdo2.b8,
 			sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo2.CMD));
+		__set_PRIMASK(irq_state);
 		CANOPEN_DRV_RL_PARSING_DATA.IS_RD_tpdo2 = true;
 		CANOPEN_DRV_RL_PARSING_DATA.TIMER_tpdo2 = HAL_GetTick();
 	}
@@ -81,9 +91,13 @@ void Receive_Data_Parsing_ALIVE_tpdo2_CANOPEN_DRV_RL(void)
 
 		if(diff_time > CANOPEN_DRV_PARSING_TIMEOUT_MS)
 		{
+			uint32_t irq_state = __get_PRIMASK();
+			__disable_irq();
 			fast_memory_set_zero(CANOPEN_DRV_RL_RCV_DATA.tpdo2.b8, sizeof(CANOPEN_DRV_RL_RCV_DATA.tpdo2.CMD));
-			fast_memory_set_zero(CANOPEN_DRV_RL_PARSING_DATA.tpdo2.b8, sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo2.CMD));
 			CANOPEN_DRV_RL_RCV_DATA.IS_RD_tpdo2 = false;
+			__set_PRIMASK(irq_state);
+
+			fast_memory_set_zero(CANOPEN_DRV_RL_PARSING_DATA.tpdo2.b8, sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo2.CMD));
 			CANOPEN_DRV_RL_PARSING_DATA.IS_RD_tpdo2 = false;
 		}
 	}
@@ -93,10 +107,13 @@ void Receive_Data_Parsing_ALIVE_tpdo3_CANOPEN_DRV_RL(void)
 {
 	if(CANOPEN_DRV_RL_PARSING_DATA.ALIVE_tpdo3 != CANOPEN_DRV_RL_RCV_DATA.ALIVE_tpdo3)
 	{
+		// RCV 는 인터럽트가 쓰므로 막고 복사 (ALIVE 와 데이터를 같은 프레임으로)
+		uint32_t irq_state = __get_PRIMASK();
+		__disable_irq();
 		CANOPEN_DRV_RL_PARSING_DATA.ALIVE_tpdo3 = CANOPEN_DRV_RL_RCV_DATA.ALIVE_tpdo3;
-
 		fast_memory_copy(CANOPEN_DRV_RL_RCV_DATA.tpdo3.b8, CANOPEN_DRV_RL_PARSING_DATA.tpdo3.b8,
 			sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo3.CMD));
+		__set_PRIMASK(irq_state);
 		CANOPEN_DRV_RL_PARSING_DATA.IS_RD_tpdo3 = true;
 		CANOPEN_DRV_RL_PARSING_DATA.TIMER_tpdo3 = HAL_GetTick();
 	}
@@ -106,9 +123,13 @@ void Receive_Data_Parsing_ALIVE_tpdo3_CANOPEN_DRV_RL(void)
 
 		if(diff_time > CANOPEN_DRV_PARSING_TIMEOUT_MS)
 		{
+			uint32_t irq_state = __get_PRIMASK();
+			__disable_irq();
 			fast_memory_set_zero(CANOPEN_DRV_RL_RCV_DATA.tpdo3.b8, sizeof(CANOPEN_DRV_RL_RCV_DATA.tpdo3.CMD));
-			fast_memory_set_zero(CANOPEN_DRV_RL_PARSING_DATA.tpdo3.b8, sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo3.CMD));
 			CANOPEN_DRV_RL_RCV_DATA.IS_RD_tpdo3 = false;
+			__set_PRIMASK(irq_state);
+
+			fast_memory_set_zero(CANOPEN_DRV_RL_PARSING_DATA.tpdo3.b8, sizeof(CANOPEN_DRV_RL_PARSING_DATA.tpdo3.CMD));
 			CANOPEN_DRV_RL_PARSING_DATA.IS_RD_tpdo3 = false;
 		}
 	}

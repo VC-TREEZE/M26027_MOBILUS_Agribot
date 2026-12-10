@@ -1,5 +1,8 @@
 #include "tz_can.h"
 
+// 수신 인터럽트 1회에 FIFO 에서 읽는 최대 건수 (STM32G4 FDCAN Rx FIFO 깊이 3)
+#define CAN_RX_FIFO_READ_MAX	(3U)
+
 //Can_Tx_Header_Set
 FDCAN_TxHeaderTypeDef Can_Tx_Header;
 FDCAN_TxHeaderTypeDef Can_Tx_Header_can1;
@@ -322,12 +325,18 @@ void RXCAN3(FDCAN_RxHeaderTypeDef *head, uint8_t *receive)
 
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 {
+	uint32_t cnt;
+
     if (RxFifo0ITs & FDCAN_IT_RX_FIFO0_NEW_MESSAGE)
 	{
 		if(hfdcan->Instance == FDCAN1)
 		{
-			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can1, rxdata1);
-			RXCAN1(&Can_Rx_Header_can1, rxdata1);
+			// FIFO 에 쌓인 것 모두 읽음 (인터럽트 1회에 1건만 읽으면 남은 건이 다음 수신까지 밀림)
+			for(cnt = 0U; (cnt < CAN_RX_FIFO_READ_MAX) && (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO0) > 0U); cnt++)
+			{
+				if(HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can1, rxdata1) != HAL_OK)	{break;}
+				RXCAN1(&Can_Rx_Header_can1, rxdata1);
+			}
 		}
 	
 		/*************************************/
@@ -335,8 +344,12 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		/*************************************/
 		if(hfdcan->Instance == FDCAN2)
 		{
-			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can2, rxdata2);
-			RXCAN2(&Can_Rx_Header_can2, rxdata2);
+			// FIFO 에 쌓인 것 모두 읽음 (인터럽트 1회에 1건만 읽으면 남은 건이 다음 수신까지 밀림)
+			for(cnt = 0U; (cnt < CAN_RX_FIFO_READ_MAX) && (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO0) > 0U); cnt++)
+			{
+				if(HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can2, rxdata2) != HAL_OK)	{break;}
+				RXCAN2(&Can_Rx_Header_can2, rxdata2);
+			}
 		}
 	
 		/*************************************/
@@ -344,13 +357,19 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		/*************************************/
 		if(hfdcan->Instance == FDCAN3)
 		{
-			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can3, rxdata3);
-			RXCAN3(&Can_Rx_Header_can3, rxdata3);
+			// FIFO 에 쌓인 것 모두 읽음 (인터럽트 1회에 1건만 읽으면 남은 건이 다음 수신까지 밀림)
+			for(cnt = 0U; (cnt < CAN_RX_FIFO_READ_MAX) && (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO0) > 0U); cnt++)
+			{
+				if(HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &Can_Rx_Header_can3, rxdata3) != HAL_OK)	{break;}
+				RXCAN3(&Can_Rx_Header_can3, rxdata3);
+			}
 		}
 	}
 }
 void HAL_FDCAN_RxFifo1Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo1ITs)
 {
+	uint32_t cnt;
+
     if (RxFifo1ITs & FDCAN_IT_RX_FIFO1_NEW_MESSAGE)
 	{
 		/*************************************/
@@ -358,16 +377,24 @@ void HAL_FDCAN_RxFifo1Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo1ITs)
 		/*************************************/
 		if(hfdcan->Instance == FDCAN1)
 		{
-			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can1, rxdata1);
-			RXCAN1(&Can_Rx_Header_can1, rxdata1);
+			// FIFO 에 쌓인 것 모두 읽음 (인터럽트 1회에 1건만 읽으면 남은 건이 다음 수신까지 밀림)
+			for(cnt = 0U; (cnt < CAN_RX_FIFO_READ_MAX) && (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO1) > 0U); cnt++)
+			{
+				if(HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can1, rxdata1) != HAL_OK)	{break;}
+				RXCAN1(&Can_Rx_Header_can1, rxdata1);
+			}
 		}
 		/*************************************/
 		/* CAN2 Rx Interrupt  [ Shift-CAN ]  */
 		/*************************************/
 		if(hfdcan->Instance == FDCAN2)
 		{
-			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can2, rxdata2);
-			RXCAN2(&Can_Rx_Header_can2, rxdata2);
+			// FIFO 에 쌓인 것 모두 읽음 (인터럽트 1회에 1건만 읽으면 남은 건이 다음 수신까지 밀림)
+			for(cnt = 0U; (cnt < CAN_RX_FIFO_READ_MAX) && (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO1) > 0U); cnt++)
+			{
+				if(HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can2, rxdata2) != HAL_OK)	{break;}
+				RXCAN2(&Can_Rx_Header_can2, rxdata2);
+			}
 		}
 	
 		/*************************************/
@@ -375,8 +402,12 @@ void HAL_FDCAN_RxFifo1Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo1ITs)
 		/*************************************/
 		if(hfdcan->Instance == FDCAN3)
 		{
-			HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can3, rxdata3);
-			RXCAN3(&Can_Rx_Header_can3, rxdata3);
+			// FIFO 에 쌓인 것 모두 읽음 (인터럽트 1회에 1건만 읽으면 남은 건이 다음 수신까지 밀림)
+			for(cnt = 0U; (cnt < CAN_RX_FIFO_READ_MAX) && (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO1) > 0U); cnt++)
+			{
+				if(HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO1, &Can_Rx_Header_can3, rxdata3) != HAL_OK)	{break;}
+				RXCAN3(&Can_Rx_Header_can3, rxdata3);
+			}
 		}
 	}
 }
