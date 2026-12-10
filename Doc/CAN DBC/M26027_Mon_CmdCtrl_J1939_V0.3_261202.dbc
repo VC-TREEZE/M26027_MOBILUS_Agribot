@@ -61,22 +61,26 @@ BO_ 2566850433 VCU_BULK_PARAM_CMD: 8 CMD_CTRL
 BO_ 2365524609 VCU_DRV_MOT1_CMD: 8 CMD_CTRL
  SG_ DrvMot1_Mode : 0|2@1+ (1,0) [0|3] "" VCU
  SG_ DrvMot1_Gear : 2|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot1_Speed_Cmd : 4|12@1+ (0.01,0) [0|10] "m/s" VCU
- SG_ DrvMot1_Torque_Cmd : 16|12@1+ (0.1,0) [0|100] "%" VCU
- SG_ DrvMot2_Mode : 28|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot2_Gear : 30|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot2_Speed_Cmd : 32|12@1+ (0.01,0) [0|10] "m/s" VCU
- SG_ DrvMot2_Torque_Cmd : 44|12@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot1_Speed_Cmd : 4|10@1+ (0.02,0) [0|20.46] "m/s" VCU
+ SG_ DrvMot1_Torque_Cmd : 14|10@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot1_BrkTorq_Cmd : 24|8@1+ (0.4,0) [0|100] "%" VCU
+ SG_ DrvMot2_Mode : 32|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot2_Gear : 34|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot2_Speed_Cmd : 36|10@1+ (0.02,0) [0|20.46] "m/s" VCU
+ SG_ DrvMot2_Torque_Cmd : 46|10@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot2_BrkTorq_Cmd : 56|8@1+ (0.4,0) [0|100] "%" VCU
 
 BO_ 2365524865 VCU_DRV_MOT2_CMD: 8 CMD_CTRL
  SG_ DrvMot3_Mode : 0|2@1+ (1,0) [0|3] "" VCU
  SG_ DrvMot3_Gear : 2|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot3_Speed_Cmd : 4|12@1+ (0.01,0) [0|10] "m/s" VCU
- SG_ DrvMot3_Torque_Cmd : 16|12@1+ (0.1,0) [0|100] "%" VCU
- SG_ DrvMot4_Mode : 28|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot4_Gear : 30|2@1+ (1,0) [0|3] "" VCU
- SG_ DrvMot4_Speed_Cmd : 32|12@1+ (0.01,0) [0|10] "m/s" VCU
- SG_ DrvMot4_Torque_Cmd : 44|12@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot3_Speed_Cmd : 4|10@1+ (0.02,0) [0|20.46] "m/s" VCU
+ SG_ DrvMot3_Torque_Cmd : 14|10@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot3_BrkTorq_Cmd : 24|8@1+ (0.4,0) [0|100] "%" VCU
+ SG_ DrvMot4_Mode : 32|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot4_Gear : 34|2@1+ (1,0) [0|3] "" VCU
+ SG_ DrvMot4_Speed_Cmd : 36|10@1+ (0.02,0) [0|20.46] "m/s" VCU
+ SG_ DrvMot4_Torque_Cmd : 46|10@1+ (0.1,0) [0|100] "%" VCU
+ SG_ DrvMot4_BrkTorq_Cmd : 56|8@1+ (0.4,0) [0|100] "%" VCU
 
 BO_ 2365526145 VCU_STEER_FL_CMD: 8 CMD_CTRL
  SG_ StrMot1_Target_Deg : 0|16@1+ (0.01,-320) [-180|180] "deg" VCU
@@ -225,24 +229,28 @@ CM_ SG_ 2365523585 Str_AngVel_En "0: default steer limit (60deg/s, 120deg/s^2), 
 CM_ SG_ 2365523585 Steering_Cmd "Steering (curvature) input -100.00~+100.00% (0% = raw 32000). + = right (vehicle steer angle sign)";
 CM_ BO_ 2566850433 "PGN 0xFF07 (Prop B), Prio 6, SA 0x81, 100ms, timeout 1000ms -> 10 m/s. [Bulk] Drive parameters. Bytes 2..6 reserved";
 CM_ SG_ 2566850433 DrvMot_Speed_Limit "Vehicle speed limit, value input 0~10 m/s (VCU fixed max 10 m/s). 0xFFFF N/A = 10 m/s";
-CM_ BO_ 2365524609 "PGN 0xFF0A (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive FL(1) & FR(2). Active when Control_Mode=1. Bits 0~27 = FL, 28~55 = FR. Speed limit from 0xFF07";
+CM_ BO_ 2365524609 "PGN 0xFF0A (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive FL(1) & FR(2). Active when Control_Mode=1. Bits 0~31 = FL, 32~63 = FR. Speed limit from 0xFF07";
 CM_ SG_ 2365524609 DrvMot1_Mode "FL drive mode";
 CM_ SG_ 2365524609 DrvMot1_Gear "FL gear. P standstill only";
 CM_ SG_ 2365524609 DrvMot2_Mode "FR drive mode";
 CM_ SG_ 2365524609 DrvMot2_Gear "FR gear. P standstill only";
-CM_ SG_ 2365524609 DrvMot1_Speed_Cmd "FL target speed (Speed mode), value input 0~10 m/s (raw 0~1000, VCU limit 10 m/s)";
-CM_ SG_ 2365524609 DrvMot2_Speed_Cmd "FR target speed (Speed mode), value input 0~10 m/s (raw 0~1000, VCU limit 10 m/s)";
+CM_ SG_ 2365524609 DrvMot1_Speed_Cmd "FL target speed (Speed mode) 0~20.46 m/s (raw 0~1023). VCU limit 10 m/s";
+CM_ SG_ 2365524609 DrvMot2_Speed_Cmd "FR target speed (Speed mode) 0~20.46 m/s (raw 0~1023). VCU limit 10 m/s";
 CM_ SG_ 2365524609 DrvMot1_Torque_Cmd "FL torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
+CM_ SG_ 2365524609 DrvMot1_BrkTorq_Cmd "FL brake torque (reverse torque) 0.0~100.0% (raw 0~250). 100% = VCU drive max torque setting";
 CM_ SG_ 2365524609 DrvMot2_Torque_Cmd "FR torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
-CM_ BO_ 2365524865 "PGN 0xFF0B (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive RL(3) & RR(4). Active when Control_Mode=1. Bits 0~27 = RL, 28~55 = RR. Speed limit from 0xFF07";
+CM_ SG_ 2365524609 DrvMot2_BrkTorq_Cmd "FR brake torque (reverse torque) 0.0~100.0% (raw 0~250). 100% = VCU drive max torque setting";
+CM_ BO_ 2365524865 "PGN 0xFF0B (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Drive RL(3) & RR(4). Active when Control_Mode=1. Bits 0~31 = RL, 32~63 = RR. Speed limit from 0xFF07";
 CM_ SG_ 2365524865 DrvMot3_Mode "RL drive mode";
 CM_ SG_ 2365524865 DrvMot3_Gear "RL gear. P standstill only";
 CM_ SG_ 2365524865 DrvMot4_Mode "RR drive mode";
 CM_ SG_ 2365524865 DrvMot4_Gear "RR gear. P standstill only";
-CM_ SG_ 2365524865 DrvMot3_Speed_Cmd "RL target speed (Speed mode), value input 0~10 m/s (raw 0~1000, VCU limit 10 m/s)";
-CM_ SG_ 2365524865 DrvMot4_Speed_Cmd "RR target speed (Speed mode), value input 0~10 m/s (raw 0~1000, VCU limit 10 m/s)";
+CM_ SG_ 2365524865 DrvMot3_Speed_Cmd "RL target speed (Speed mode) 0~20.46 m/s (raw 0~1023). VCU limit 10 m/s";
+CM_ SG_ 2365524865 DrvMot4_Speed_Cmd "RR target speed (Speed mode) 0~20.46 m/s (raw 0~1023). VCU limit 10 m/s";
 CM_ SG_ 2365524865 DrvMot3_Torque_Cmd "RL torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
+CM_ SG_ 2365524865 DrvMot3_BrkTorq_Cmd "RL brake torque (reverse torque) 0.0~100.0% (raw 0~250). 100% = VCU drive max torque setting";
 CM_ SG_ 2365524865 DrvMot4_Torque_Cmd "RR torque (Torque mode) 0.0~100.0% (raw 0~1000). 100% = VCU drive max torque setting. Direction = gear";
+CM_ SG_ 2365524865 DrvMot4_BrkTorq_Cmd "RR brake torque (reverse torque) 0.0~100.0% (raw 0~250). 100% = VCU drive max torque setting";
 CM_ BO_ 2365526145 "PGN 0xFF10 (Prop B), Prio 3, SA 0x81, 20ms. [Individual / Draft] Steering FL(1). Active when Control_Mode=1";
 CM_ SG_ 2365526145 StrMot1_Target_Deg "FL target angle (+ = right)";
 CM_ SG_ 2365526145 StrMot1_AngVel "FL angular velocity (AngVel_En=1)";
@@ -402,6 +410,10 @@ BA_ "SPN" SG_ 2365522049 Emergency 520193;
 BA_ "SPN" SG_ 2365522049 Control_Mode 520194;
 BA_ "SPN" SG_ 2365522049 Buzzer 520338;
 BA_ "SPN" SG_ 2365522049 Alive_Counter 520339;
+BA_ "SPN" SG_ 2365524609 DrvMot1_BrkTorq_Cmd 520340;
+BA_ "SPN" SG_ 2365524609 DrvMot2_BrkTorq_Cmd 520341;
+BA_ "SPN" SG_ 2365524865 DrvMot3_BrkTorq_Cmd 520342;
+BA_ "SPN" SG_ 2365524865 DrvMot4_BrkTorq_Cmd 520343;
 BA_ "SPN" SG_ 2365523329 DrvMot_Mode 520197;
 BA_ "SPN" SG_ 2365523329 DrvMot_Gear 520198;
 BA_ "SPN" SG_ 2365523329 DrvMot_Throttle 520199;
