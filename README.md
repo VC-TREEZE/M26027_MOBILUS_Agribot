@@ -28,7 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
-- 261210 [수정] 폴트(HardFault 등) 시 MCU 리셋 (Claude)
+- 261210 [수정] 폴트(HardFault 등) 시 부저 ON 후 정지 (Claude)
 - 261210 [수정] CAN 수신 FIFO 모두 읽기, CANopen TPDO 복사 인터럽트 보호 (Claude)
 - 261210 [수정] J1939 개별 조향 명령 Fault_Reset 삭제 (Claude)
 - 261210 [개발] 명령 제어 개별(Individual) 처리, MON STEER_MOT_ST2 삭제 (Claude)
