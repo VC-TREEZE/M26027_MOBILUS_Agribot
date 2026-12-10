@@ -138,7 +138,6 @@ BO_ 2365534336 VCU_SYS_ST: 8 VCU
  SG_ EMS_Vehicle : 16|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ EMS_Remote : 18|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ EMS_CmdCtrl : 20|2@1+ (1,0) [0|3] "" CMD_CTRL
- SG_ EMS_VCU : 22|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ VCU_Error_Level : 24|3@1+ (1,0) [0|7] "" CMD_CTRL
  SG_ VCU_Error_Code : 27|13@1+ (1,0) [0|8191] "" CMD_CTRL
 
@@ -318,7 +317,6 @@ CM_ SG_ 2365534336 Control_Mode "Applied control mode";
 CM_ SG_ 2365534336 EMS_Vehicle "EMS source: vehicle switch";
 CM_ SG_ 2365534336 EMS_Remote "EMS source: remote";
 CM_ SG_ 2365534336 EMS_CmdCtrl "EMS source: command controller (EMS field != 00)";
-CM_ SG_ 2365534336 EMS_VCU "EMS source: VCU internal (command timeout, fault) - proposal";
 CM_ SG_ 2365534336 Alive_Counter "VCU alive counter 0..15";
 CM_ SG_ 2365534336 VCU_Error_Code "0 = no error, 8191 = N/A";
 CM_ BO_ 2566861184 "PGN 0xFF31, Prio 6, SA 0x80, 100ms. [System] Comm status. Index 1~4 = FL/FR/RL/RR. Unused bits = 1";
@@ -517,7 +515,6 @@ BA_ "SPN" SG_ 2365534336 Control_Mode 520267;
 BA_ "SPN" SG_ 2365534336 EMS_Vehicle 520268;
 BA_ "SPN" SG_ 2365534336 EMS_Remote 520269;
 BA_ "SPN" SG_ 2365534336 EMS_CmdCtrl 520270;
-BA_ "SPN" SG_ 2365534336 EMS_VCU 520271;
 BA_ "SPN" SG_ 2365534336 Alive_Counter 520272;
 BA_ "SPN" SG_ 2566861184 Remote_Comm_St 520273;
 BA_ "SPN" SG_ 2566861184 CmdCtrl_Comm_St 520274;
@@ -628,7 +625,6 @@ VAL_ 2365534336 Control_Mode 0 "Bulk" 1 "Individual" 2 "Error" 3 "Not_Available"
 VAL_ 2365534336 EMS_Vehicle 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365534336 EMS_Remote 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365534336 EMS_CmdCtrl 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
-VAL_ 2365534336 EMS_VCU 0 "Normal" 1 "EMS" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365534336 VCU_Error_Level 0 "Alarm" 1 "Warning1" 2 "Warning2" 3 "Warning3" 4 "Emergency" 7 "Not_Available" ;
 
 VAL_ 2566861184 Remote_Comm_St 0 "OFF" 1 "ON" 2 "Error" 3 "Not_Available" ;
