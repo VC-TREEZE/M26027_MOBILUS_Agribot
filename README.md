@@ -28,7 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
-- 261210 [수정] J1939 CMD 체크섬 · 메시지 카운터 삭제 (Claude)
+- 261210 [수정] J1939 CMD 체크섬 · 메시지 카운터 삭제, VCU_SYS_CMD 첫 바이트 Alive_Counter (Claude)
 - 261210 [수정] J1939 개별 구동 명령 모터별 배치 · 속도 · 토크 12 bit (Claude)
 - 261210 [수정] MON EMS_VCU 삭제, 제어 모드(Bulk ↔ Individual) 바뀔 때 이전 모드 송신 값 초기화 (Claude)
 - 261209 [수정] MON VCU_BAT_ST LV_BAT_VOL 삭제 (DBC 자리 공백) (Claude)

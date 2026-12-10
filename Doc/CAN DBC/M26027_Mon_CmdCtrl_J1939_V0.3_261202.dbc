@@ -37,10 +37,11 @@ BU_: VCU CMD_CTRL
 
 
 BO_ 2365522049 VCU_SYS_CMD: 8 CMD_CTRL
- SG_ Request_Cmd_Ctrl_Md : 0|2@1+ (1,0) [0|3] "" VCU
- SG_ Emergency : 2|2@1+ (1,0) [0|3] "" VCU
- SG_ Control_Mode : 4|2@1+ (1,0) [0|3] "" VCU
- SG_ Buzzer : 6|2@1+ (1,0) [0|3] "" VCU
+ SG_ Alive_Counter : 0|4@1+ (1,0) [0|15] "" VCU
+ SG_ Request_Cmd_Ctrl_Md : 8|2@1+ (1,0) [0|3] "" VCU
+ SG_ Emergency : 10|2@1+ (1,0) [0|3] "" VCU
+ SG_ Control_Mode : 12|2@1+ (1,0) [0|3] "" VCU
+ SG_ Buzzer : 14|2@1+ (1,0) [0|3] "" VCU
 
 BO_ 2365523329 VCU_BULK_DRV_CMD: 8 CMD_CTRL
  SG_ DrvMot_Mode : 0|2@1+ (1,0) [0|3] "" VCU
@@ -206,7 +207,8 @@ BO_ 2566866304 VCU_BAT_ST: 8 VCU
 CM_ "M26027 Agribot J1939 (Prop B). Intel, unsigned+offset, 2-bit states (00 off/01 on/10 err/11 N/A), unused bits=1.";
 CM_ BU_ VCU "M26027 VCU (STM32G474). J1939 SA 0x80 (proposal, to be confirmed with customer)";
 CM_ BU_ CMD_CTRL "External command controller. J1939 SA 0x81 (proposal). VCU accepts 0xFF00~0xFF08 only from this SA";
-CM_ BO_ 2365522049 "PGN 0xFF00 (Prop B), Prio 3, SA 0x81, 20ms, timeout 1000ms. [System] Control request / EMS / Control mode / Buzzer. Always valid (Bulk & Individual). Also used as CmdCtrl heartbeat. Unused bits = 1";
+CM_ BO_ 2365522049 "PGN 0xFF00 (Prop B), Prio 3, SA 0x81, 20ms, timeout 1000ms. [System] Alive counter (byte0) / Control request / EMS / Control mode / Buzzer. Always valid (Bulk & Individual). Also used as CmdCtrl heartbeat. Unused bits = 1";
+CM_ SG_ 2365522049 Alive_Counter "Rolling 0..15, +1 every frame. Byte0 low nibble only (high nibble unused = 1)";
 CM_ SG_ 2365522049 Request_Cmd_Ctrl_Md "Control request, level signal (01 while requesting). Other = release";
 CM_ SG_ 2365522049 Emergency "EMS, regardless of owner/mode. VCU treats any value != 00 as EMS (fail-safe)";
 CM_ SG_ 2365522049 Control_Mode "0: Bulk (0xFF05~07), 1: Individual (0xFF0A~0B, 0xFF10~13)";
@@ -399,6 +401,7 @@ BA_ "SPN" SG_ 2365522049 Request_Cmd_Ctrl_Md 520192;
 BA_ "SPN" SG_ 2365522049 Emergency 520193;
 BA_ "SPN" SG_ 2365522049 Control_Mode 520194;
 BA_ "SPN" SG_ 2365522049 Buzzer 520338;
+BA_ "SPN" SG_ 2365522049 Alive_Counter 520339;
 BA_ "SPN" SG_ 2365523329 DrvMot_Mode 520197;
 BA_ "SPN" SG_ 2365523329 DrvMot_Gear 520198;
 BA_ "SPN" SG_ 2365523329 DrvMot_Throttle 520199;
