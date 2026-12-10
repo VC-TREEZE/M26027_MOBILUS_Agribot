@@ -442,7 +442,9 @@ static void Proc_Ctrl_Mode(void)
 
 	//0:None, 1:Remote, 2:CmdCtrl
 	if(proc_comm.vcu_ctrl_priority != 1)	{Reset_Remote_Ctrl_Mode();}
+	// 명령 제어 모드 바뀜 : 다른 모드의 제어 변수 초기화 (Bulk <-> Individual, 다시 들어올 때 처음부터)
 	if((proc_comm.vcu_ctrl_priority != 2) || (proc_comm.vcu_ctrl_mode != 0U))	{Reset_Command_Ctrl_Mode_Bulk();}
+	// if((proc_comm.vcu_ctrl_priority != 2) || (proc_comm.vcu_ctrl_mode != 1U))	{Reset_Command_Ctrl_Mode_Individual();}	// 개별 제어 처리 후
 
 	switch(proc_comm.vcu_ctrl_priority)
 	{

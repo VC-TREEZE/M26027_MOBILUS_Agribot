@@ -45,7 +45,7 @@ typedef struct tag_st_VCU_SYS_ST_0x0CFF3080
 	uint8_t EMS_Vehicle : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
 	uint8_t EMS_Remote : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
 	uint8_t EMS_CmdCtrl : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
-	uint8_t EMS_VCU : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
+	uint8_t Known_EMS : 2;    // 공백 (EMS_VCU 삭제 : VCU 내부 오류는 VCU_Error_Level 로 알림, 미사용 비트 = 1)
 	uint8_t VCU_Error_Level : 3;    // Enum(0=Alarm, 1=Warning1, 2=Warning2, 3=Warning3, 4=Emergency, 7=Not_Available)
 	uint16_t VCU_Error_Code : 13;    // 0 = 오류 없음, 8191 = Not_Available
 	uint32_t Known2 : 24;

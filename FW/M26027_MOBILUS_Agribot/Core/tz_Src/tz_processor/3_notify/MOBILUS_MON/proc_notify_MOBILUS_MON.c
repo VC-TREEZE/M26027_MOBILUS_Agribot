@@ -39,10 +39,17 @@ uint8_t Check_Wait_Time_Notify_MOBILUS_MON(void)
 
 
 uint8_t _STEP_NOTIFY_MOBILUS_MON = 0;
+uint8_t _ctrl_mode_prev_MOBILUS_MON = 0;		// 이전 제어 모드 (0 Bulk, 1 Individual) : 바뀌면 이전 모드 송신 값 초기화
+
+static void Init_Bulk_ST_MOBILUS_MON(void);
+static void Init_Individual_ST_MOBILUS_MON(void);
 
 void Initialize_Notify_MOBILUS_MON(void)
 {
 	memset(&MOBILUS_MON_SEND, 0, sizeof(MOBILUS_MON_SEND));
+	Init_Bulk_ST_MOBILUS_MON();
+	Init_Individual_ST_MOBILUS_MON();
+	_ctrl_mode_prev_MOBILUS_MON = proc_comm.vcu_ctrl_mode;
 
 	_STEP_NOTIFY_MOBILUS_MON = STEP0;
 	_timer_notify_MOBILUS_MON.start_tick = 0;
@@ -160,6 +167,43 @@ static uint8_t Steer_State_MOBILUS_MON(void)
 }
 
 
+// Bulk 송신 값 초기화 (BULK_DRV_ST · BULK_STR_ST) : 상태 = Not_Available, 값 = 물리값 0 (기어 = P)
+//  Bulk -> Individual 로 바뀔 때 (Individual 중 마지막 Bulk 값이 남아 나가지 않게), 부팅 시
+static void Init_Bulk_ST_MOBILUS_MON(void)
+{
+	pst_VCU_BULK_DRV_ST_0x0CFF3580 drv_st = &MOBILUS_MON_SEND.VCU_BULK_DRV_ST_0x0CFF3580.CMD;
+	pst_VCU_BULK_STR_ST_0x0CFF3680 str_st = &MOBILUS_MON_SEND.VCU_BULK_STR_ST_0x0CFF3680.CMD;
+
+	drv_st->Drive_State = 15U;										// Not_Available
+	drv_st->DrvMot_Mode = 3U;										// Not_Available
+	drv_st->Vehicle_Gear = DRV_CH_GEAR_P;							// 2bit 모두 사용 (N/A 없음)
+	drv_st->Throttle_Applied = 0U;
+	drv_st->Brake_Applied = 0U;
+	drv_st->Vehicle_Speed = Raw_U16_MOBILUS_MON(0.0f, 0.001f, -32.0f);
+
+	str_st->StrCtrl_Mode = 15U;										// Not_Available
+	str_st->Steer_State = 15U;										// Not_Available
+	str_st->Str_AngVel_En = 3U;										// Not_Available
+	str_st->Steering_Applied = Raw_U16_MOBILUS_MON(0.0f, 0.01f, -320.0f);
+	str_st->Steer_Deg = Raw_U16_MOBILUS_MON(0.0f, 0.01f, -320.0f);
+}
+
+// Individual 송신 값 초기화 : Individual -> Bulk 로 바뀔 때, 부팅 시 (개별 제어 처리 후 작성, 구조만)
+static void Init_Individual_ST_MOBILUS_MON(void)
+{
+}
+
+// 제어 모드 바뀜 : 이전 모드의 송신 값 초기화. 새 모드 값은 각 Notify 에서 그 모드일 때만 채움
+static void Check_Ctrl_Mode_MOBILUS_MON(void)
+{
+	if(proc_comm.vcu_ctrl_mode == _ctrl_mode_prev_MOBILUS_MON)	{return;}
+
+	if(_ctrl_mode_prev_MOBILUS_MON == 0U)	{Init_Bulk_ST_MOBILUS_MON();}			// Bulk -> Individual
+	else									{Init_Individual_ST_MOBILUS_MON();}		// Individual -> Bulk
+	_ctrl_mode_prev_MOBILUS_MON = proc_comm.vcu_ctrl_mode;
+}
+
+
 // 0x0CFF3080 (20ms)
 void Notify_VCU_SYS_ST_0x0CFF3080(void)
 {
@@ -177,7 +221,7 @@ void Notify_VCU_SYS_ST_0x0CFF3080(void)
 	sys_st->EMS_Vehicle = MON_BIT2((proc_comm.emergency_stop_cmd & 0x01U) != 0U);
 	sys_st->EMS_Remote = MON_BIT2((proc_comm.emergency_stop_cmd & 0x02U) != 0U);
 	sys_st->EMS_CmdCtrl = MON_BIT2((proc_comm.emergency_stop_cmd & 0x04U) != 0U);
-	sys_st->EMS_VCU = 0U;											// VCU 내부 EMS (명령 끊김 · 고장) : 제안 항목, 아직 없음
+	sys_st->Known_EMS = 0x3U;										// 공백 (EMS_VCU 삭제, 미사용 비트 = 1)
 
 	// VCU 오류 (err_code, 오류 수집 등록 전이면 0)
 	sys_st->VCU_Error_Level = proc_comm.total_Err_Level & 0x07U;
@@ -204,7 +248,7 @@ void Notify_VCU_BULK_DRV_ST_0x0CFF3580(void)
 	}
 	else
 	{
-		// Individual : 개별 제어 처리 후 작성 (구조만)
+		// Individual : 개별 제어 처리 후 작성 (구조만). Bulk 값은 모드가 바뀔 때 Init_Bulk_ST_MOBILUS_MON 로 초기화됨
 	}
 
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BULK_DRV_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BULK_DRV_ST_0x0CFF3580.b8);
@@ -226,7 +270,7 @@ void Notify_VCU_BULK_STR_ST_0x0CFF3680(void)
 	}
 	else
 	{
-		// Individual : 개별 제어 처리 후 작성 (구조만)
+		// Individual : 개별 제어 처리 후 작성 (구조만). Bulk 값은 모드가 바뀔 때 Init_Bulk_ST_MOBILUS_MON 로 초기화됨
 	}
 
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BULK_STR_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BULK_STR_ST_0x0CFF3680.b8);
@@ -380,6 +424,8 @@ void Notify_VCU_BAT_ST_0x18FF4580(void)
 uint8_t Notify_Data_MOBILUS_MON(void)
 {
 	uint8_t comm_result = true;
+
+	Check_Ctrl_Mode_MOBILUS_MON();
 
 	switch(_STEP_NOTIFY_MOBILUS_MON)
 	{
