@@ -280,8 +280,6 @@ typedef struct tag_st_proc_common_set
 	uint8_t vcu_steer_mode;					// 0:Front(''), 1:Rear(..), 2:Crab(//), 3:Opposite(>>), 4:ZeroTurn(O), 5:Parking(X)
 	float vcu_acc_pct_cmd;					// 적용 가속 0 ~ 100.0 % (리모컨 · Bulk : 토크 모드 = 가속 %, 속도 모드 = 목표 속도 / 최대 속도) -> MON Throttle_Applied
 	float vcu_brk_pct_cmd;					// 적용 브레이크 0 ~ 100.0 % (리모컨 · Bulk · 정지 시퀀스 역토크) -> MON Brake_Applied
-	double vcu_brake_press_target;			// Bulk/Remote brake request, 0~100.0%
-	double vcu_brake_press_set;			// Bulk/Remote ramped brake request, 0~100.0%
 
 	un_ERR_CODE err_code;
 	uint8_t total_Err_Level;
