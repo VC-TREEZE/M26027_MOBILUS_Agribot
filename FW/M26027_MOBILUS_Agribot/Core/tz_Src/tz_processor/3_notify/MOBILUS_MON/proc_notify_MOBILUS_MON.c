@@ -46,7 +46,8 @@ static void Init_Individual_ST_MOBILUS_MON(void);
 
 void Initialize_Notify_MOBILUS_MON(void)
 {
-	memset(&MOBILUS_MON_SEND, 0, sizeof(MOBILUS_MON_SEND));
+	// 미사용 비트 (KnownX) = 1 : J1939 관례 (DBC 작업본 1장). 처음 한 번 0xFF 로 채우고, 신호는 Notify_VCU_XXX 에서 매번 덮어씀
+	memset(&MOBILUS_MON_SEND, 0xFF, sizeof(MOBILUS_MON_SEND));
 	Init_Bulk_ST_MOBILUS_MON();
 	Init_Individual_ST_MOBILUS_MON();
 	_ctrl_mode_prev_MOBILUS_MON = proc_comm.vcu_ctrl_mode;
@@ -221,13 +222,10 @@ void Notify_VCU_SYS_ST_0x0CFF3080(void)
 	sys_st->EMS_Vehicle = MON_BIT2((proc_comm.emergency_stop_cmd & 0x01U) != 0U);
 	sys_st->EMS_Remote = MON_BIT2((proc_comm.emergency_stop_cmd & 0x02U) != 0U);
 	sys_st->EMS_CmdCtrl = MON_BIT2((proc_comm.emergency_stop_cmd & 0x04U) != 0U);
-	sys_st->Known_EMS = 0x3U;										// 공백 (EMS_VCU 삭제, 미사용 비트 = 1)
 
 	// VCU 오류 (err_code, 오류 수집 등록 전이면 0)
 	sys_st->VCU_Error_Level = proc_comm.total_Err_Level & 0x07U;
 	sys_st->VCU_Error_Code = proc_comm.err_code.b16 & 0x1FFFU;
-	sys_st->Known1 = 0x3U;											// 미사용 비트 = 1 (DBC)
-	sys_st->Known2 = 0xFFFFFFUL;
 
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_SYS_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_SYS_ST_0x0CFF3080.b8);
 }
@@ -294,11 +292,6 @@ void Notify_VCU_COMMUNICATION_ST_0x18FF3180(void)
 	comm_st->SteerMot2_Comm_St = MON_BIT2(proc_comm.str_motor[PROC_CH_FR].ready_st == true);
 	comm_st->SteerMot3_Comm_St = MON_BIT2(proc_comm.str_motor[PROC_CH_RL].ready_st == true);
 	comm_st->SteerMot4_Comm_St = MON_BIT2(proc_comm.str_motor[PROC_CH_RR].ready_st == true);
-	comm_st->Known1 = 0xFU;											// 미사용 비트 = 1 (DBC)
-	comm_st->Known2 = 0xFFFFU;
-	comm_st->Known_IMU = 0x3U;										// IMU 없음 = Not_Available
-	comm_st->Known3 = 0xFU;
-	comm_st->Known4 = 0xFFFFU;
 
 	// 배터리 통신 : 0=OFF(무수신), 1=ON
 	MOBILUS_MON_SEND.VCU_COMMUNICATION_ST_0x18FF3180.CMD.Battery_Comm_St = (proc_comm.bat.ready_st == true) ? 1U : 0U;
@@ -402,7 +395,6 @@ void Notify_VCU_STEER_MOT_ST2_0x18FF4180(void)
 	mot_st2->StrMot2_Home_Done = home[PROC_CH_FR];	mot_st2->StrMot2_Pos_Mode = pos[PROC_CH_FR];	mot_st2->StrMot2_In_Target = in_tgt[PROC_CH_FR];	mot_st2->StrMot2_Fault = fault[PROC_CH_FR];
 	mot_st2->StrMot3_Home_Done = home[PROC_CH_RL];	mot_st2->StrMot3_Pos_Mode = pos[PROC_CH_RL];	mot_st2->StrMot3_In_Target = in_tgt[PROC_CH_RL];	mot_st2->StrMot3_Fault = fault[PROC_CH_RL];
 	mot_st2->StrMot4_Home_Done = home[PROC_CH_RR];	mot_st2->StrMot4_Pos_Mode = pos[PROC_CH_RR];	mot_st2->StrMot4_In_Target = in_tgt[PROC_CH_RR];	mot_st2->StrMot4_Fault = fault[PROC_CH_RR];
-	mot_st2->Known1 = 0xFFFFFFFFUL;						// Bytes 4..7 = 0xFF (DBC)
 
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_STEER_MOT_ST2, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_STEER_MOT_ST2_0x18FF4180.b8);
 }
@@ -415,7 +407,6 @@ void Notify_VCU_BAT_ST_0x18FF4580(void)
 	bat_st->HV_BAT_SOC = Raw_U16_MOBILUS_MON(proc_comm.bat.soc_pct_st, 0.1f, 0.0f);
 	bat_st->HV_BAT_VOL = Raw_U16_MOBILUS_MON(proc_comm.bat.voltage_v_st, 0.01f, 0.0f);
 	bat_st->HV_BAT_CURR = Raw_U16_MOBILUS_MON(proc_comm.bat.current_a_st, 0.1f, -3200.0f);
-	bat_st->Known1 = 0xFFFFU;										// Byte 6~7 공백 (LV_BAT_VOL 삭제)
 
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BAT_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BAT_ST_0x18FF4580.b8);
 }
