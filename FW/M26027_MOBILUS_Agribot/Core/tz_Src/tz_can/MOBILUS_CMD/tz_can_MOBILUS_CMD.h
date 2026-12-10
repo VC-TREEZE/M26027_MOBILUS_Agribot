@@ -11,7 +11,7 @@
  *  - 인텔(LSB first) @1, DLC 8, 비트필드 구조 (바이트 교환 없음)
  *  - DBC BO_ 번호 & 0x1FFFFFFF = 실제 29-bit ID
  *  - 구조체는 원시값(배율 적용 전). F(배율) / O(오프셋) / 단위 / Enum 은 필드 주석 참고
- *  - 카운터 · 체크섬 없음 (261210 삭제, byte7 미사용)
+ *  - 체크섬 없음, 메시지 카운터 없음 (261210 삭제). VCU_SYS_CMD 첫 바이트에만 Alive_Counter (261210 추가, 검사 없음)
  *
  *  사용 위치 : tz_can.c RXCAN1 (수신) / 1_parsing/MOBILUS_CMD (파싱 + Proc_Parsing_Data_MOBILUS_CMD)
  *  수신 필터 : main.c FDCAN_Filter_EXT_FIFO0_Add (CAN1 확장 ID, PF 0xFF / SA 0x81 마스크)
@@ -36,13 +36,14 @@
 // VCU_SYS_CMD | J1939 0x0CFF0081 | PGN 0x0FF00 | SA 0x81 | DLC 8
 typedef struct tag_st_VCU_SYS_CMD_0x0CFF0081
 {
+	uint8_t Alive_Counter : 4;    // 0~15 순환 (261210 추가, MON VCU_SYS_ST 와 같은 자리)
+	uint8_t Known1 : 4;
 	uint8_t Request_Cmd_Ctrl_Md : 2;    // Enum(0=Release, 1=Request, 2=Error, 3=Not_Available)
 	uint8_t Emergency : 2;    // Enum(0=Normal, 1=EMS, 2=Error, 3=Not_Available)
 	uint8_t Control_Mode : 2;    // Enum(0=Bulk, 1=Individual, 2=Error, 3=Not_Available)
-	uint8_t Buzzer : 2;    // Enum(0=Off, 1=On, 2=Error, 3=Not_Available) (261209 추가, 여분 비트 6|2)
-	uint32_t Known1 : 30;
-	uint32_t Known2 : 18;
-	uint8_t Known3 : 8;
+	uint8_t Buzzer : 2;    // Enum(0=Off, 1=On, 2=Error, 3=Not_Available) (261209 추가)
+	uint32_t Known2 : 32;
+	uint16_t Known3 : 16;
 }st_VCU_SYS_CMD_0x0CFF0081, *pst_VCU_SYS_CMD_0x0CFF0081;
 
 typedef union tag_un_VCU_SYS_CMD_0x0CFF0081
