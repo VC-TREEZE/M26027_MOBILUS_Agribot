@@ -141,8 +141,7 @@ typedef struct tag_st_VCU_STEER_FL_CMD_0x0CFF1081
 	uint16_t StrMot1_AngAcc : 16;    // F(0.1), Unit(deg/s^2)
 	uint8_t StrMot1_AngVel_En : 2;    // Enum(0=Default_Limit, 1=Custom_Enable, 2=Error, 3=Not_Available)
 	uint8_t StrMot1_Home_Req : 2;    // Enum(0=Normal, 1=Home_Req, 2=Error, 3=Not_Available)
-	uint8_t StrMot1_Fault_Reset : 2;    // Enum(0=Normal, 1=Fault_Reset, 2=Error, 3=Not_Available)
-	uint8_t Known1 : 2;
+	uint8_t Known1 : 4;
 	uint8_t Known2 : 8;
 }st_VCU_STEER_FL_CMD_0x0CFF1081, *pst_VCU_STEER_FL_CMD_0x0CFF1081;
 
@@ -160,8 +159,7 @@ typedef struct tag_st_VCU_STEER_FR_CMD_0x0CFF1181
 	uint16_t StrMot2_AngAcc : 16;    // F(0.1), Unit(deg/s^2)
 	uint8_t StrMot2_AngVel_En : 2;    // Enum(0=Default_Limit, 1=Custom_Enable, 2=Error, 3=Not_Available)
 	uint8_t StrMot2_Home_Req : 2;    // Enum(0=Normal, 1=Home_Req, 2=Error, 3=Not_Available)
-	uint8_t StrMot2_Fault_Reset : 2;    // Enum(0=Normal, 1=Fault_Reset, 2=Error, 3=Not_Available)
-	uint8_t Known1 : 2;
+	uint8_t Known1 : 4;
 	uint8_t Known2 : 8;
 }st_VCU_STEER_FR_CMD_0x0CFF1181, *pst_VCU_STEER_FR_CMD_0x0CFF1181;
 
@@ -179,8 +177,7 @@ typedef struct tag_st_VCU_STEER_RL_CMD_0x0CFF1281
 	uint16_t StrMot3_AngAcc : 16;    // F(0.1), Unit(deg/s^2)
 	uint8_t StrMot3_AngVel_En : 2;    // Enum(0=Default_Limit, 1=Custom_Enable, 2=Error, 3=Not_Available)
 	uint8_t StrMot3_Home_Req : 2;    // Enum(0=Normal, 1=Home_Req, 2=Error, 3=Not_Available)
-	uint8_t StrMot3_Fault_Reset : 2;    // Enum(0=Normal, 1=Fault_Reset, 2=Error, 3=Not_Available)
-	uint8_t Known1 : 2;
+	uint8_t Known1 : 4;
 	uint8_t Known2 : 8;
 }st_VCU_STEER_RL_CMD_0x0CFF1281, *pst_VCU_STEER_RL_CMD_0x0CFF1281;
 
@@ -198,8 +195,7 @@ typedef struct tag_st_VCU_STEER_RR_CMD_0x0CFF1381
 	uint16_t StrMot4_AngAcc : 16;    // F(0.1), Unit(deg/s^2)
 	uint8_t StrMot4_AngVel_En : 2;    // Enum(0=Default_Limit, 1=Custom_Enable, 2=Error, 3=Not_Available)
 	uint8_t StrMot4_Home_Req : 2;    // Enum(0=Normal, 1=Home_Req, 2=Error, 3=Not_Available)
-	uint8_t StrMot4_Fault_Reset : 2;    // Enum(0=Normal, 1=Fault_Reset, 2=Error, 3=Not_Available)
-	uint8_t Known1 : 2;
+	uint8_t Known1 : 4;
 	uint8_t Known2 : 8;
 }st_VCU_STEER_RR_CMD_0x0CFF1381, *pst_VCU_STEER_RR_CMD_0x0CFF1381;
 

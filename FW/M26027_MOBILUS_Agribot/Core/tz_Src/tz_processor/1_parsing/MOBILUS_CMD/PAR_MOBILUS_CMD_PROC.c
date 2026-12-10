@@ -201,7 +201,7 @@ static void Set_Ind_Str_MOBILUS_CMD(pst_proc_cmd cmd, uint8_t ch, uint8_t is_rd,
 	cmd->ind_str_home_req_cmd[ch] = (home_req == 1U) ? 1 : 0;							// 1 Home_Req (2 Error, 3 N/A = 없음)
 }
 
-// VCU_STEER_FL / FR / RL / RR_CMD (Fault_Reset 은 조향 채널에 리셋 명령이 없어 읽지 않음)
+// VCU_STEER_FL / FR / RL / RR_CMD
 static void Proc_Ind_Str_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 {
 	const st_VCU_STEER_FL_CMD_0x0CFF1081 *fl = &MOBILUS_CMD_PARSING_DATA.VCU_STEER_FL_CMD_0x0CFF1081.CMD;

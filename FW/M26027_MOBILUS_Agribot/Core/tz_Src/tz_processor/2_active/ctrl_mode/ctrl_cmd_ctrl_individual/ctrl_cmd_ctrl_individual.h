@@ -16,7 +16,6 @@
  *   - 목표 각 : StrMotX_Target_Deg (오른쪽 +, ±STEER_ANGLE_MAX_DEG 로 자름). 메시지 끊김 · Error / N/A = 마지막 각 유지
  *   - 각속도 · 각가속도 : AngVel_En 1 = StrMotX_AngVel (최대 STR_SYNC_WHL_MAX_DPS) · StrMotX_AngAcc (가속 = 감속), 0 · 2 · 3 = 기본값
  *   - 원점 : Home_Req 0 -> 1 바뀐 순간, 4륜 정지 중일 때만 Ctrl_Home_STR_CH (1회)
- *   - 고장 리셋 (Fault_Reset) : 조향 채널에 리셋 명령이 없어 처리하지 않음
  *  구동 (바퀴별, VCU 와 같이 바퀴마다 기어 · 모드)
  *   - 속도 모드 (Mode 0) : 목표 속도 DrvMotX_Speed_Cmd (최대 속도 이하), 토크 모드 (Mode 1) : 가속 % DrvMotX_Torque_Cmd
  *   - 브레이크 : DrvMotX_BrkTorq_Cmd % (역토크, > 0 이면 가속 무시 -> 정지 후 위치 고정)
