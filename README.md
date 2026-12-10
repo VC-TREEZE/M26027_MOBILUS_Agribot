@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261210 [수정] 폴트(HardFault 등) 시 MCU 리셋 (Claude)
 - 261210 [수정] CAN 수신 FIFO 모두 읽기, CANopen TPDO 복사 인터럽트 보호 (Claude)
 - 261210 [수정] J1939 개별 조향 명령 Fault_Reset 삭제 (Claude)
 - 261210 [개발] 명령 제어 개별(Individual) 처리, MON STEER_MOT_ST2 삭제 (Claude)
@@ -47,5 +48,4 @@
 - 261209 [개발] sys_control 을 VCU 와 같게 : EMS 눌린 곳 비트(리모컨 · J1939), 제어 권한(리모컨 > J1939 요청 > 없음) (Claude, 실기 미검증)
 - 261209 [수정] USER_CMD 데모 수신을 CAN2(테스트 베드)로 이동, 제어 권한 없을 때만 유저 명령 처리 (Claude, 실기 미검증)
 - 261209 [수정] 셀프 파킹 바퀴 각을 차량 치수로 계산 (atan(T/L) 50.2°) (Claude)
-- 261209 [개발] 조향 동기화 · 아커만 모듈 STR_SYNC (차량 치수, 10 ms 대표각 프로파일 → 아커만 바퀴 각 · 바퀴별 각속도 · 각가감속도, 구동 바퀴 속도 비율) (Claude, 실기 미검증)
 <!-- recent-updates:end -->
