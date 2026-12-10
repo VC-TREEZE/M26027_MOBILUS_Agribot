@@ -88,7 +88,6 @@ BO_ 2365526145 VCU_STEER_FL_CMD: 8 CMD_CTRL
  SG_ StrMot1_AngAcc : 32|16@1+ (0.1,0) [0|6425.5] "deg/s^2" VCU
  SG_ StrMot1_AngVel_En : 48|2@1+ (1,0) [0|3] "" VCU
  SG_ StrMot1_Home_Req : 50|2@1+ (1,0) [0|3] "" VCU
- SG_ StrMot1_Fault_Reset : 52|2@1+ (1,0) [0|3] "" VCU
 
 BO_ 2365526401 VCU_STEER_FR_CMD: 8 CMD_CTRL
  SG_ StrMot2_Target_Deg : 0|16@1+ (0.01,-320) [-180|180] "deg" VCU
@@ -96,7 +95,6 @@ BO_ 2365526401 VCU_STEER_FR_CMD: 8 CMD_CTRL
  SG_ StrMot2_AngAcc : 32|16@1+ (0.1,0) [0|6425.5] "deg/s^2" VCU
  SG_ StrMot2_AngVel_En : 48|2@1+ (1,0) [0|3] "" VCU
  SG_ StrMot2_Home_Req : 50|2@1+ (1,0) [0|3] "" VCU
- SG_ StrMot2_Fault_Reset : 52|2@1+ (1,0) [0|3] "" VCU
 
 BO_ 2365526657 VCU_STEER_RL_CMD: 8 CMD_CTRL
  SG_ StrMot3_Target_Deg : 0|16@1+ (0.01,-320) [-180|180] "deg" VCU
@@ -104,7 +102,6 @@ BO_ 2365526657 VCU_STEER_RL_CMD: 8 CMD_CTRL
  SG_ StrMot3_AngAcc : 32|16@1+ (0.1,0) [0|6425.5] "deg/s^2" VCU
  SG_ StrMot3_AngVel_En : 48|2@1+ (1,0) [0|3] "" VCU
  SG_ StrMot3_Home_Req : 50|2@1+ (1,0) [0|3] "" VCU
- SG_ StrMot3_Fault_Reset : 52|2@1+ (1,0) [0|3] "" VCU
 
 BO_ 2365526913 VCU_STEER_RR_CMD: 8 CMD_CTRL
  SG_ StrMot4_Target_Deg : 0|16@1+ (0.01,-320) [-180|180] "deg" VCU
@@ -112,7 +109,6 @@ BO_ 2365526913 VCU_STEER_RR_CMD: 8 CMD_CTRL
  SG_ StrMot4_AngAcc : 32|16@1+ (0.1,0) [0|6425.5] "deg/s^2" VCU
  SG_ StrMot4_AngVel_En : 48|2@1+ (1,0) [0|3] "" VCU
  SG_ StrMot4_Home_Req : 50|2@1+ (1,0) [0|3] "" VCU
- SG_ StrMot4_Fault_Reset : 52|2@1+ (1,0) [0|3] "" VCU
 
 BO_ 2365534336 VCU_SYS_ST: 8 VCU
  SG_ Alive_Counter : 0|4@1+ (1,0) [0|15] "" CMD_CTRL
@@ -239,28 +235,24 @@ CM_ SG_ 2365526145 StrMot1_AngVel "FL angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526145 StrMot1_AngAcc "FL angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526145 StrMot1_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
 CM_ SG_ 2365526145 StrMot1_Home_Req "FL homing request. Runs once on 0->1, only when all drive wheels stopped";
-CM_ SG_ 2365526145 StrMot1_Fault_Reset "FL fault reset. Not supported (ignored by VCU)";
 CM_ BO_ 2365526401 "PGN 0xFF11 (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Steering FR(2). Active when Control_Mode=1";
 CM_ SG_ 2365526401 StrMot2_Target_Deg "FR target angle (+ = right), VCU limit +-90 deg. Error/N/A or message lost = hold last angle";
 CM_ SG_ 2365526401 StrMot2_AngVel "FR angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526401 StrMot2_AngAcc "FR angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526401 StrMot2_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
 CM_ SG_ 2365526401 StrMot2_Home_Req "FR homing request. Runs once on 0->1, only when all drive wheels stopped";
-CM_ SG_ 2365526401 StrMot2_Fault_Reset "FR fault reset. Not supported (ignored by VCU)";
 CM_ BO_ 2365526657 "PGN 0xFF12 (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Steering RL(3). Active when Control_Mode=1";
 CM_ SG_ 2365526657 StrMot3_Target_Deg "RL target angle (+ = right), VCU limit +-90 deg. Error/N/A or message lost = hold last angle";
 CM_ SG_ 2365526657 StrMot3_AngVel "RL angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526657 StrMot3_AngAcc "RL angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526657 StrMot3_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
 CM_ SG_ 2365526657 StrMot3_Home_Req "RL homing request. Runs once on 0->1, only when all drive wheels stopped";
-CM_ SG_ 2365526657 StrMot3_Fault_Reset "RL fault reset. Not supported (ignored by VCU)";
 CM_ BO_ 2365526913 "PGN 0xFF13 (Prop B), Prio 3, SA 0x81, 20ms. [Individual] Steering RR(4). Active when Control_Mode=1";
 CM_ SG_ 2365526913 StrMot4_Target_Deg "RR target angle (+ = right), VCU limit +-90 deg. Error/N/A or message lost = hold last angle";
 CM_ SG_ 2365526913 StrMot4_AngVel "RR angular velocity (AngVel_En=1)";
 CM_ SG_ 2365526913 StrMot4_AngAcc "RR angular acceleration (AngVel_En=1)";
 CM_ SG_ 2365526913 StrMot4_AngVel_En "0: default limit, 1: apply AngVel/AngAcc";
 CM_ SG_ 2365526913 StrMot4_Home_Req "RR homing request. Runs once on 0->1, only when all drive wheels stopped";
-CM_ SG_ 2365526913 StrMot4_Fault_Reset "RR fault reset. Not supported (ignored by VCU)";
 CM_ BO_ 2365534336 "PGN 0xFF30 (Prop B), Prio 3, SA 0x80, 20ms. [System] Alive counter / control owner / EMS / mode / VCU error. Bytes 5..7 reserved, unused bits = 1";
 CM_ SG_ 2365534336 ControlUnit "Current control owner. 14 Error, 15 N/A";
 CM_ SG_ 2365534336 Remote_Link "Remote (CRSF) link OK";
@@ -423,25 +415,21 @@ BA_ "SPN" SG_ 2365526145 StrMot1_AngVel 520233;
 BA_ "SPN" SG_ 2365526145 StrMot1_AngAcc 520234;
 BA_ "SPN" SG_ 2365526145 StrMot1_AngVel_En 520235;
 BA_ "SPN" SG_ 2365526145 StrMot1_Home_Req 520236;
-BA_ "SPN" SG_ 2365526145 StrMot1_Fault_Reset 520237;
 BA_ "SPN" SG_ 2365526401 StrMot2_Target_Deg 520240;
 BA_ "SPN" SG_ 2365526401 StrMot2_AngVel 520241;
 BA_ "SPN" SG_ 2365526401 StrMot2_AngAcc 520242;
 BA_ "SPN" SG_ 2365526401 StrMot2_AngVel_En 520243;
 BA_ "SPN" SG_ 2365526401 StrMot2_Home_Req 520244;
-BA_ "SPN" SG_ 2365526401 StrMot2_Fault_Reset 520245;
 BA_ "SPN" SG_ 2365526657 StrMot3_Target_Deg 520248;
 BA_ "SPN" SG_ 2365526657 StrMot3_AngVel 520249;
 BA_ "SPN" SG_ 2365526657 StrMot3_AngAcc 520250;
 BA_ "SPN" SG_ 2365526657 StrMot3_AngVel_En 520251;
 BA_ "SPN" SG_ 2365526657 StrMot3_Home_Req 520252;
-BA_ "SPN" SG_ 2365526657 StrMot3_Fault_Reset 520253;
 BA_ "SPN" SG_ 2365526913 StrMot4_Target_Deg 520256;
 BA_ "SPN" SG_ 2365526913 StrMot4_AngVel 520257;
 BA_ "SPN" SG_ 2365526913 StrMot4_AngAcc 520258;
 BA_ "SPN" SG_ 2365526913 StrMot4_AngVel_En 520259;
 BA_ "SPN" SG_ 2365526913 StrMot4_Home_Req 520260;
-BA_ "SPN" SG_ 2365526913 StrMot4_Fault_Reset 520261;
 BA_ "SPN" SG_ 2365534336 ControlUnit 520264;
 BA_ "SPN" SG_ 2365534336 Remote_Link 520265;
 BA_ "SPN" SG_ 2365534336 CmdCtrl_Request 520266;
@@ -522,19 +510,15 @@ VAL_ 2365524865 DrvMot4_Gear 0 "P" 1 "R" 2 "N" 3 "D" ;
 
 VAL_ 2365526145 StrMot1_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365526145 StrMot1_Home_Req 0 "Normal" 1 "Home_Req" 2 "Error" 3 "Not_Available" ;
-VAL_ 2365526145 StrMot1_Fault_Reset 0 "Normal" 1 "Fault_Reset" 2 "Error" 3 "Not_Available" ;
 
 VAL_ 2365526401 StrMot2_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365526401 StrMot2_Home_Req 0 "Normal" 1 "Home_Req" 2 "Error" 3 "Not_Available" ;
-VAL_ 2365526401 StrMot2_Fault_Reset 0 "Normal" 1 "Fault_Reset" 2 "Error" 3 "Not_Available" ;
 
 VAL_ 2365526657 StrMot3_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365526657 StrMot3_Home_Req 0 "Normal" 1 "Home_Req" 2 "Error" 3 "Not_Available" ;
-VAL_ 2365526657 StrMot3_Fault_Reset 0 "Normal" 1 "Fault_Reset" 2 "Error" 3 "Not_Available" ;
 
 VAL_ 2365526913 StrMot4_AngVel_En 0 "Default_Limit" 1 "Custom_Enable" 2 "Error" 3 "Not_Available" ;
 VAL_ 2365526913 StrMot4_Home_Req 0 "Normal" 1 "Home_Req" 2 "Error" 3 "Not_Available" ;
-VAL_ 2365526913 StrMot4_Fault_Reset 0 "Normal" 1 "Fault_Reset" 2 "Error" 3 "Not_Available" ;
 
 VAL_ 2365534336 ControlUnit 0 "None" 1 "Remote" 2 "CmdCtrl" 14 "Error" 15 "Not_Available" ;
 VAL_ 2365534336 Remote_Link 0 "No_Link" 1 "Link_OK" 2 "Error" 3 "Not_Available" ;
