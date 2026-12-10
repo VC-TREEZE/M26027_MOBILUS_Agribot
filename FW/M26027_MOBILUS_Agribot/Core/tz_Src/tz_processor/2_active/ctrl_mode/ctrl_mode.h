@@ -74,6 +74,7 @@ void Processor_Ctrl_Mode(void);
 
 #include "ctrl_remote/ctrl_remote.h"			// 리모컨 제어 (vcu_ctrl_priority = 1)
 #include "ctrl_cmd_ctrl_bulk/ctrl_cmd_ctrl_bulk.h"	// 명령 제어 Bulk (vcu_ctrl_priority = 2, vcu_ctrl_mode = 0)
+#include "ctrl_cmd_ctrl_individual/ctrl_cmd_ctrl_individual.h"	// 명령 제어 Individual (vcu_ctrl_priority = 2, vcu_ctrl_mode = 1)
 
 
 

@@ -13,6 +13,8 @@
  *  입력 (명령 API, ctrl_mode 에서 매 루프 호출)
  *   Ctrl_Steer_STR_SYNC(steer_mode, deg)        조향 모드 + 차량 대표 조향각 목표 (Calc_Steer_Target_Deg 의 deg_target)
  *   Ctrl_Set_Limit_STR_SYNC(dps, acc, dec)      대표각 각속도 · 각가감속도 (0 = 기본값)
+ *   Ctrl_Release_STR_SYNC()                     동기 명령 해제 (송신 멈춤) : 명령 제어 Individual 이 바퀴별로 직접 명령할 때
+ *                                               다음 Ctrl_Steer_STR_SYNC 는 현재 바퀴 각에서 다시 시작 (MOVE)
  *
  *  처리 (Processor_STR_SYNC, STR_SYNC_PERIOD_MS = 조향 채널 전송 주기마다)
  *   TRACK (전륜 · 후륜 · 역위상 · 크랩)
@@ -68,6 +70,7 @@ void Processor_STR_SYNC(void);
 // 명령 API
 void Ctrl_Steer_STR_SYNC(uint8_t steer_mode, float deg);
 void Ctrl_Set_Limit_STR_SYNC(float dps, float acc_dps2, float dec_dps2);
+void Ctrl_Release_STR_SYNC(void);
 
 // 상태
 uint8_t IS_Done_STR_SYNC(void);

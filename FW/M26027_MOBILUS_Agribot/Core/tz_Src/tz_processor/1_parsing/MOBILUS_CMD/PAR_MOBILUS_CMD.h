@@ -12,6 +12,9 @@
 #define MOBILUS_CMD_MAX_SPD_MPS				(10.0f)		// 최대 속도 m/s, VCU 고정 상한 (DBC DrvMot_Speed · DrvMot_Speed_Limit 0 ~ 10, N/A · 끊김 = 10, 리모컨 최대 속도와 같음)
 #define MOBILUS_CMD_STEER_DIR				(1.0f)		// Steering_Cmd 부호 (+1 : + = 오른쪽, 차량 조향각 · MON Steering_Applied · Steer_Deg 와 같음)
 #define MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT	(10.0f)		// 제로턴 방향 불감대 % (리모컨과 같음)
+#define MOBILUS_CMD_IND_TORQUE_RAW_MAX		(1000U)		// 개별 DrvMotX_Torque_Cmd 10bit 유효 raw (100.0 %, 넘으면 0)
+#define MOBILUS_CMD_IND_BRK_RAW_MAX			(250U)		// 개별 DrvMotX_BrkTorq_Cmd 8bit 유효 raw (100.0 %, J1939 0xFB ~ 0xFF 는 0)
+#define MOBILUS_CMD_IND_STR_DPS_MAX			(6425.5f)	// 개별 StrMotX_AngVel · AngAcc 값 상한 (DBC 범위, 실제 제한은 ctrl_mode)
 
 
 void Initialize_MOBILUS_CMD(void);

@@ -7,7 +7,8 @@
  *   BULK_DRV_CMD  : 구동 모드 · 기어 · 가속 · 브레이크 · 목표 속도      -> ctrl_mode Bulk
  *   BULK_STR_CMD  : 조향 모드 · 조향 % · 각속도 제한                   -> ctrl_mode Bulk
  *   BULK_PARAM    : 최대 속도                                          -> ctrl_mode Bulk
- *   개별 명령(DRV_MOT1/2, STEER_FL~RR)은 아직 처리하지 않음 (Bulk 만)
+ *   DRV_MOT1/2    : 바퀴별 구동 모드 · 기어 · 목표 속도 · 토크 · 브레이크 토크  -> ctrl_mode Individual
+ *   STEER_FL~RR   : 바퀴별 목표 각 · 각속도 · 각가속도 · 원점 요청             -> ctrl_mode Individual
  *  값 기준 : Doc/CAN DBC/M26027_Mon_CmdCtrl_J1939_V0.3_261202.dbc
  *  메시지 끊김 (IS_RD_XXX = false, tz_can 에서 그 메시지 0) : proc_common.h st_proc_cmd 주석의 안전 값
  *  전체 끊김 (rcv_state = false) : 모든 값 안전 값 (제어권 요청 0 -> sys_control 이 정지 시퀀스)
@@ -122,6 +123,98 @@ static void Proc_Bulk_Param_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 	cmd->max_spd_mps_cmd = Raw_To_Val_MOBILUS_CMD(raw, 0.001f, MOBILUS_CMD_MAX_SPD_MPS);
 }
 
+// 개별 구동 바퀴 하나 (VCU_DRV_MOT1/2_CMD, 최대 속도 먼저 정한 뒤 호출). 끊김 = 속도 모드 · P · 0
+static void Set_Ind_Drv_MOBILUS_CMD(pst_proc_cmd cmd, uint8_t ch, uint8_t is_rd, uint8_t md, uint8_t gear, uint16_t spd_raw, uint16_t tq_raw, uint8_t brk_raw)
+{
+	float spd;
+
+	if(is_rd != true)
+	{
+		cmd->ind_drv_md_cmd[ch] = 0;
+		cmd->ind_gear_cmd[ch] = DRV_CH_GEAR_P;
+		cmd->ind_spd_mps_cmd[ch] = 0.0f;
+		cmd->ind_acc_pct_cmd[ch] = 0.0f;
+		cmd->ind_brk_pct_cmd[ch] = 0.0f;
+		return;
+	}
+
+	spd = (float)spd_raw * 0.02f;
+	if(spd > cmd->max_spd_mps_cmd)	{spd = cmd->max_spd_mps_cmd;}
+
+	cmd->ind_gear_cmd[ch] = gear;
+	cmd->ind_spd_mps_cmd[ch] = spd;
+	cmd->ind_acc_pct_cmd[ch] = (tq_raw <= MOBILUS_CMD_IND_TORQUE_RAW_MAX) ? ((float)tq_raw * 0.1f) : 0.0f;
+	cmd->ind_brk_pct_cmd[ch] = (brk_raw <= MOBILUS_CMD_IND_BRK_RAW_MAX) ? ((float)brk_raw * 0.4f) : 0.0f;
+
+	if(md <= 1U)
+	{
+		cmd->ind_drv_md_cmd[ch] = md;
+	}
+	else
+	{
+		// 2 Error, 3 N/A : 속도 모드 + 가속 0
+		cmd->ind_drv_md_cmd[ch] = 0;
+		cmd->ind_acc_pct_cmd[ch] = 0.0f;
+		cmd->ind_spd_mps_cmd[ch] = 0.0f;
+	}
+}
+
+// VCU_DRV_MOT1_CMD (FL · FR) / VCU_DRV_MOT2_CMD (RL · RR)
+static void Proc_Ind_Drv_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
+{
+	const st_VCU_DRV_MOT1_CMD_0x0CFF0A81 *m1 = &MOBILUS_CMD_PARSING_DATA.VCU_DRV_MOT1_CMD_0x0CFF0A81.CMD;
+	const st_VCU_DRV_MOT2_CMD_0x0CFF0B81 *m2 = &MOBILUS_CMD_PARSING_DATA.VCU_DRV_MOT2_CMD_0x0CFF0B81.CMD;
+	uint8_t rd1 = MOBILUS_CMD_PARSING_DATA.IS_RD_VCU_DRV_MOT1_CMD_0x0CFF0A81;
+	uint8_t rd2 = MOBILUS_CMD_PARSING_DATA.IS_RD_VCU_DRV_MOT2_CMD_0x0CFF0B81;
+
+	Set_Ind_Drv_MOBILUS_CMD(cmd, PROC_CH_FL, rd1, m1->DrvMot1_Mode, m1->DrvMot1_Gear, m1->DrvMot1_Speed_Cmd, m1->DrvMot1_Torque_Cmd, m1->DrvMot1_BrkTorq_Cmd);
+	Set_Ind_Drv_MOBILUS_CMD(cmd, PROC_CH_FR, rd1, m1->DrvMot2_Mode, m1->DrvMot2_Gear, m1->DrvMot2_Speed_Cmd, m1->DrvMot2_Torque_Cmd, m1->DrvMot2_BrkTorq_Cmd);
+	Set_Ind_Drv_MOBILUS_CMD(cmd, PROC_CH_RL, rd2, m2->DrvMot3_Mode, m2->DrvMot3_Gear, m2->DrvMot3_Speed_Cmd, m2->DrvMot3_Torque_Cmd, m2->DrvMot3_BrkTorq_Cmd);
+	Set_Ind_Drv_MOBILUS_CMD(cmd, PROC_CH_RR, rd2, m2->DrvMot4_Mode, m2->DrvMot4_Gear, m2->DrvMot4_Speed_Cmd, m2->DrvMot4_Torque_Cmd, m2->DrvMot4_BrkTorq_Cmd);
+}
+
+// 개별 조향 바퀴 하나 (VCU_STEER_XX_CMD). 끊김 · 목표 각 Error / N/A = 마지막 각 유지
+static void Set_Ind_Str_MOBILUS_CMD(pst_proc_cmd cmd, uint8_t ch, uint8_t is_rd, uint16_t deg_raw, uint16_t vel_raw, uint16_t acc_raw, uint8_t vel_en, uint8_t home_req)
+{
+	if(is_rd != true)
+	{
+		cmd->ind_str_valid_st[ch] = false;
+		cmd->ind_str_angvel_en_cmd[ch] = 0;
+		cmd->ind_str_dps_cmd[ch] = 0.0f;
+		cmd->ind_str_acc_dps2_cmd[ch] = 0.0f;
+		cmd->ind_str_home_req_cmd[ch] = 0;
+		return;
+	}
+
+	if(deg_raw < MOBILUS_CMD_RAW_INVALID)
+	{
+		cmd->ind_str_valid_st[ch] = true;
+		cmd->ind_str_deg_cmd[ch] = (((float)deg_raw * 0.01f) - 320.0f) * MOBILUS_CMD_STEER_DIR;
+	}
+	else
+	{
+		cmd->ind_str_valid_st[ch] = false;
+	}
+	cmd->ind_str_angvel_en_cmd[ch] = (vel_en == 1U) ? 1 : 0;							// 1 Custom (0 Default, 2 Error, 3 N/A = 기본값)
+	cmd->ind_str_dps_cmd[ch] = Raw_To_Val_MOBILUS_CMD(vel_raw, 0.1f, MOBILUS_CMD_IND_STR_DPS_MAX);
+	cmd->ind_str_acc_dps2_cmd[ch] = Raw_To_Val_MOBILUS_CMD(acc_raw, 0.1f, MOBILUS_CMD_IND_STR_DPS_MAX);
+	cmd->ind_str_home_req_cmd[ch] = (home_req == 1U) ? 1 : 0;							// 1 Home_Req (2 Error, 3 N/A = 없음)
+}
+
+// VCU_STEER_FL / FR / RL / RR_CMD (Fault_Reset 은 조향 채널에 리셋 명령이 없어 읽지 않음)
+static void Proc_Ind_Str_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
+{
+	const st_VCU_STEER_FL_CMD_0x0CFF1081 *fl = &MOBILUS_CMD_PARSING_DATA.VCU_STEER_FL_CMD_0x0CFF1081.CMD;
+	const st_VCU_STEER_FR_CMD_0x0CFF1181 *fr = &MOBILUS_CMD_PARSING_DATA.VCU_STEER_FR_CMD_0x0CFF1181.CMD;
+	const st_VCU_STEER_RL_CMD_0x0CFF1281 *rl = &MOBILUS_CMD_PARSING_DATA.VCU_STEER_RL_CMD_0x0CFF1281.CMD;
+	const st_VCU_STEER_RR_CMD_0x0CFF1381 *rr = &MOBILUS_CMD_PARSING_DATA.VCU_STEER_RR_CMD_0x0CFF1381.CMD;
+
+	Set_Ind_Str_MOBILUS_CMD(cmd, PROC_CH_FL, MOBILUS_CMD_PARSING_DATA.IS_RD_VCU_STEER_FL_CMD_0x0CFF1081, fl->StrMot1_Target_Deg, fl->StrMot1_AngVel, fl->StrMot1_AngAcc, fl->StrMot1_AngVel_En, fl->StrMot1_Home_Req);
+	Set_Ind_Str_MOBILUS_CMD(cmd, PROC_CH_FR, MOBILUS_CMD_PARSING_DATA.IS_RD_VCU_STEER_FR_CMD_0x0CFF1181, fr->StrMot2_Target_Deg, fr->StrMot2_AngVel, fr->StrMot2_AngAcc, fr->StrMot2_AngVel_En, fr->StrMot2_Home_Req);
+	Set_Ind_Str_MOBILUS_CMD(cmd, PROC_CH_RL, MOBILUS_CMD_PARSING_DATA.IS_RD_VCU_STEER_RL_CMD_0x0CFF1281, rl->StrMot3_Target_Deg, rl->StrMot3_AngVel, rl->StrMot3_AngAcc, rl->StrMot3_AngVel_En, rl->StrMot3_Home_Req);
+	Set_Ind_Str_MOBILUS_CMD(cmd, PROC_CH_RR, MOBILUS_CMD_PARSING_DATA.IS_RD_VCU_STEER_RR_CMD_0x0CFF1381, rr->StrMot4_Target_Deg, rr->StrMot4_AngVel, rr->StrMot4_AngAcc, rr->StrMot4_AngVel_En, rr->StrMot4_Home_Req);
+}
+
 // 기어 · 조향 모드 -> P · 정지 · 셀프 파킹 (리모컨 SB 와 같은 처리)
 static void Proc_Parking_MOBILUS_CMD(pst_proc_cmd cmd)
 {
@@ -134,6 +227,8 @@ static void Proc_Parking_MOBILUS_CMD(pst_proc_cmd cmd)
 // 전체 끊김 : 안전 값
 static void Reset_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 {
+	uint8_t ch;
+
 	cmd->ready_st = false;
 	cmd->ctrl_req_cmd = 0;
 	cmd->ems_cmd = 0;
@@ -151,6 +246,19 @@ static void Reset_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 	cmd->parking_cmd = 1;
 	cmd->stop_cmd = 0;
 	cmd->self_parking_cmd = 0;
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		cmd->ind_drv_md_cmd[ch] = 0;
+		cmd->ind_gear_cmd[ch] = DRV_CH_GEAR_P;
+		cmd->ind_spd_mps_cmd[ch] = 0.0f;
+		cmd->ind_acc_pct_cmd[ch] = 0.0f;
+		cmd->ind_brk_pct_cmd[ch] = 0.0f;
+		cmd->ind_str_valid_st[ch] = false;
+		cmd->ind_str_angvel_en_cmd[ch] = 0;
+		cmd->ind_str_dps_cmd[ch] = 0.0f;
+		cmd->ind_str_acc_dps2_cmd[ch] = 0.0f;
+		cmd->ind_str_home_req_cmd[ch] = 0;
+	}
 }
 
 
@@ -170,6 +278,8 @@ uint8_t Proc_Parsing_Data_MOBILUS_CMD(uint8_t rcv_state)
 	Proc_Bulk_Drv_Cmd_MOBILUS_CMD(cmd);
 	Proc_Bulk_Str_Cmd_MOBILUS_CMD(cmd);
 	Proc_Parking_MOBILUS_CMD(cmd);
+	Proc_Ind_Drv_Cmd_MOBILUS_CMD(cmd);
+	Proc_Ind_Str_Cmd_MOBILUS_CMD(cmd);
 
 	return true;
 }

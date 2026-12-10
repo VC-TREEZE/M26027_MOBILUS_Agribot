@@ -582,6 +582,14 @@ void Ctrl_Set_Limit_STR_SYNC(float dps, float acc_dps2, float dec_dps2)
 	_lim_dec_STR_SYNC = (dec_dps2 > 0.0f) ? dec_dps2 : 0.0f;
 }
 
+// 동기 명령 해제 : 송신 멈춤 (Individual 바퀴별 직접 명령). 다음 Ctrl_Steer_STR_SYNC 는 현재 바퀴 각에서 다시 시작
+void Ctrl_Release_STR_SYNC(void)
+{
+	_is_cmd_STR_SYNC = false;
+	_state_STR_SYNC = STR_SYNC_STATE_NONE;
+	_ready_mask_STR_SYNC = 0U;
+}
+
 // 마지막 입력 명령 (Ctrl_Steer_STR_SYNC) : 반환 true = 입력 있음 (EMS 해제 후 복귀용)
 uint8_t Get_Cmd_STR_SYNC(uint8_t *steer_mode, float *deg)
 {

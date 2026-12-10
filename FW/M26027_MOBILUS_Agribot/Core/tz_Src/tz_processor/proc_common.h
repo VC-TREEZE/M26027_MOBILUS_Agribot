@@ -205,6 +205,21 @@ typedef struct tag_st_proc_cmd
 	uint8_t parking_cmd;					// 1: P 위치 고정 (기어 P)
 	uint8_t stop_cmd;						// 1: 정지 시퀀스 브레이크 감속 -> 위치 고정 (셀프 파킹과 함께)
 	uint8_t self_parking_cmd;				// 1: 셀프 파킹 (조향 모드 5)
+
+	// Individual (vcu_ctrl_mode = 1) : 바퀴별 [PROC_CH_FL / FR / RL / RR], 메시지 끊김 = 아래 안전 값
+	// VCU_DRV_MOT1_CMD (0x0CFF0A81, FL · FR) / VCU_DRV_MOT2_CMD (0x0CFF0B81, RL · RR)
+	uint8_t ind_drv_md_cmd[PROC_CH_CNT];		// 0: 속도, 1: 토크 (2 · 3 = 속도 + 가속 0, 끊김 = 0)
+	uint8_t ind_gear_cmd[PROC_CH_CNT];			// 0:P, 1:R, 2:N, 3:D (끊김 = P)
+	float ind_spd_mps_cmd[PROC_CH_CNT];			// 목표 속도 m/s (DrvMotX_Speed_Cmd 0.02, max_spd_mps_cmd 이하, 끊김 = 0)
+	float ind_acc_pct_cmd[PROC_CH_CNT];			// 가속 0 ~ 100.0 % (DrvMotX_Torque_Cmd 0.1, raw 1000 초과 = 0, 끊김 = 0)
+	float ind_brk_pct_cmd[PROC_CH_CNT];			// 브레이크 0 ~ 100.0 % (DrvMotX_BrkTorq_Cmd 0.4, 역토크, raw 250 초과 = 0, 끊김 = 0)
+	// VCU_STEER_FL / FR / RL / RR_CMD (0x0CFF1081 ~ 0x0CFF1381)
+	uint8_t ind_str_valid_st[PROC_CH_CNT];		// 1: 목표 각 있음 (수신 중 + 값 유효), 0: 마지막 각 유지
+	float ind_str_deg_cmd[PROC_CH_CNT];			// 바퀴 목표 각 deg (오른쪽 +, StrMotX_Target_Deg)
+	uint8_t ind_str_angvel_en_cmd[PROC_CH_CNT];	// 1: 각속도 · 각가속도 사용 (AngVel_En = 1), 0: 기본값
+	float ind_str_dps_cmd[PROC_CH_CNT];			// 바퀴 각속도 deg/s (StrMotX_AngVel 0.1)
+	float ind_str_acc_dps2_cmd[PROC_CH_CNT];	// 바퀴 각가속도 deg/s^2 (StrMotX_AngAcc 0.1, 감속도 같이 씀)
+	uint8_t ind_str_home_req_cmd[PROC_CH_CNT];	// 1: 원점 요청 (Home_Req = 1, 0 -> 1 바뀐 순간 원점)
 }st_proc_cmd, *pst_proc_cmd;
 
 

@@ -437,6 +437,7 @@ static void Proc_Ctrl_Mode(void)
 	{
 		Reset_Remote_Ctrl_Mode();
 		Reset_Command_Ctrl_Mode_Bulk();
+		Reset_Command_Ctrl_Mode_Individual();
 		return;
 	}
 
@@ -444,7 +445,7 @@ static void Proc_Ctrl_Mode(void)
 	if(proc_comm.vcu_ctrl_priority != 1)	{Reset_Remote_Ctrl_Mode();}
 	// 명령 제어 모드 바뀜 : 다른 모드의 제어 변수 초기화 (Bulk <-> Individual, 다시 들어올 때 처음부터)
 	if((proc_comm.vcu_ctrl_priority != 2) || (proc_comm.vcu_ctrl_mode != 0U))	{Reset_Command_Ctrl_Mode_Bulk();}
-	// if((proc_comm.vcu_ctrl_priority != 2) || (proc_comm.vcu_ctrl_mode != 1U))	{Reset_Command_Ctrl_Mode_Individual();}	// 개별 제어 처리 후
+	if((proc_comm.vcu_ctrl_priority != 2) || (proc_comm.vcu_ctrl_mode != 1U))	{Reset_Command_Ctrl_Mode_Individual();}
 
 	switch(proc_comm.vcu_ctrl_priority)
 	{
@@ -461,8 +462,9 @@ static void Proc_Ctrl_Mode(void)
 			break;
 		case 2:
 			{
-				//Command Control : 0 Bulk, 1 Individual (Individual 은 아직 처리 안 함 -> 구동 명령 없음 = 구동 감시가 브레이크 · 위치 고정)
+				//Command Control : 0 Bulk, 1 Individual
 				if(proc_comm.vcu_ctrl_mode == 0U)	{Proc_Command_Ctrl_Mode_Bulk();}
+				else								{Proc_Command_Ctrl_Mode_Individual();}
 			}
 			break;
 	}

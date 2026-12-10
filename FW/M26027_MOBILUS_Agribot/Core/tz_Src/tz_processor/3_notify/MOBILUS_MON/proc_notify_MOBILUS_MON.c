@@ -5,7 +5,7 @@
  *  - 메시지마다 Notify_VCU_XXX() 에서 송신 값을 채우고(proc_comm -> MOBILUS_MON_SEND) 바로 송신한다.
  *  - 신호 값은 확정된 신호부터 작성
  *  - 제어 모드별 (M26016 VCU monitoring 과 같음) : Bulk(리모컨 · 명령 제어 Bulk, vcu_ctrl_mode = 0) 일 때 BULK_DRV_ST · BULK_STR_ST 를 채움
- *    Individual(vcu_ctrl_mode = 1) 은 구조만 두고 비워 둠 (개별 제어 처리 후 작성)
+ *    Individual(vcu_ctrl_mode = 1) 전용 메시지는 없음 : 바퀴별 값은 모드와 관계없는 모터 공통 메시지 (DRV_MOT_ST ~ ST4 · STEER_MOT_ST)
  *  - 부호 : 조향 오른쪽 +, 차속 · 바퀴 속도 · RPM 전진 + (기어 R = -), 모터 공통 메시지는 제어 모드와 관계없이 채움
  *  - 송신 순서 (100ms 1주기, DBC GenMsgCycleTime 기준)
  *      0ms  : SYS_ST / BULK_DRV_ST / BULK_STR_ST (20ms)
@@ -189,7 +189,7 @@ static void Init_Bulk_ST_MOBILUS_MON(void)
 	str_st->Steer_Deg = Raw_U16_MOBILUS_MON(0.0f, 0.01f, -320.0f);
 }
 
-// Individual 송신 값 초기화 : Individual -> Bulk 로 바뀔 때, 부팅 시 (개별 제어 처리 후 작성, 구조만)
+// Individual 송신 값 초기화 : Individual -> Bulk 로 바뀔 때, 부팅 시 (Individual 전용 메시지가 없어 비어 있음, 생기면 여기서 초기화)
 static void Init_Individual_ST_MOBILUS_MON(void)
 {
 }
