@@ -12,7 +12,7 @@
  *      2ms  : DRV_MOT_ST / DRV_MOT_ST2 (50ms)
  *      4ms  : DRV_MOT_ST3 / DRV_MOT_ST4 (50ms)
  *      6ms  : STEER_MOT_ST (50ms) / COMMUNICATION_ST (100ms)
- *      8ms  : STEER_MOT_ST2 / BAT_ST (100ms)
+ *      8ms  : BAT_ST (100ms)
  *      20ms, 40ms : 20ms 메시지
  *      50ms : DRV_MOT_ST / DRV_MOT_ST2,  52ms : DRV_MOT_ST3 / DRV_MOT_ST4,  54ms : STEER_MOT_ST
  *      60ms, 80ms : 20ms 메시지
@@ -363,41 +363,6 @@ void Notify_VCU_STEER_MOT_ST_0x18FF4080(void)
 
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_STEER_MOT_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_STEER_MOT_ST_0x18FF4080.b8);
 }
-// 0x18FF4180 (100ms)
-void Notify_VCU_STEER_MOT_ST2_0x18FF4180(void)
-{
-	pst_VCU_STEER_MOT_ST2_0x18FF4180 mot_st2 = &MOBILUS_MON_SEND.VCU_STEER_MOT_ST2_0x18FF4180.CMD;
-	uint8_t home[PROC_CH_CNT], pos[PROC_CH_CNT], in_tgt[PROC_CH_CNT], fault[PROC_CH_CNT];
-	uint8_t ch;
-	float diff;
-
-	// 바퀴별 상태 : 통신 · Init 미완료면 원점 · 위치 모드 · 도착 = 3 (N/A)
-	for(ch = 0; ch < PROC_CH_CNT; ch++)
-	{
-		pst_proc_str_motor str = &proc_comm.str_motor[ch];
-
-		fault[ch] = MON_BIT2(str->err_st != STR_MOT_ERR_NONE);
-		if(str->ready_st != true)
-		{
-			home[ch] = 3U;
-			pos[ch] = 3U;
-			in_tgt[ch] = 3U;
-			continue;
-		}
-		home[ch] = MON_BIT2(str->homed_st == true);
-		pos[ch] = MON_BIT2(str->act_cmd == STR_ACT_ANGLE);
-		diff = str->angle_deg_st - str->angle_deg_cmd;
-		if(diff < 0.0f)	{diff = -diff;}
-		in_tgt[ch] = (str->angle_valid_st == true) ? MON_BIT2(diff <= MOBILUS_MON_STR_IN_TARGET_DEG) : 3U;
-	}
-
-	mot_st2->StrMot1_Home_Done = home[PROC_CH_FL];	mot_st2->StrMot1_Pos_Mode = pos[PROC_CH_FL];	mot_st2->StrMot1_In_Target = in_tgt[PROC_CH_FL];	mot_st2->StrMot1_Fault = fault[PROC_CH_FL];
-	mot_st2->StrMot2_Home_Done = home[PROC_CH_FR];	mot_st2->StrMot2_Pos_Mode = pos[PROC_CH_FR];	mot_st2->StrMot2_In_Target = in_tgt[PROC_CH_FR];	mot_st2->StrMot2_Fault = fault[PROC_CH_FR];
-	mot_st2->StrMot3_Home_Done = home[PROC_CH_RL];	mot_st2->StrMot3_Pos_Mode = pos[PROC_CH_RL];	mot_st2->StrMot3_In_Target = in_tgt[PROC_CH_RL];	mot_st2->StrMot3_Fault = fault[PROC_CH_RL];
-	mot_st2->StrMot4_Home_Done = home[PROC_CH_RR];	mot_st2->StrMot4_Pos_Mode = pos[PROC_CH_RR];	mot_st2->StrMot4_In_Target = in_tgt[PROC_CH_RR];	mot_st2->StrMot4_Fault = fault[PROC_CH_RR];
-
-	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_STEER_MOT_ST2, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_STEER_MOT_ST2_0x18FF4180.b8);
-}
 // 0x18FF4580 (100ms)
 void Notify_VCU_BAT_ST_0x18FF4580(void)
 {
@@ -469,7 +434,6 @@ uint8_t Notify_Data_MOBILUS_MON(void)
 			{
 				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
 
-				Notify_VCU_STEER_MOT_ST2_0x18FF4180();
 				Notify_VCU_BAT_ST_0x18FF4580();
 
 				Set_Wait_Time_Notify_MOBILUS_MON(12);

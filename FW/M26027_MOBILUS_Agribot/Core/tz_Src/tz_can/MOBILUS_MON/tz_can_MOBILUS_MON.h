@@ -27,7 +27,6 @@
 #define MOBILUS_MON_ID_VCU_DRV_MOT_ST3     	(0x18FF3C80UL)	// PGN 0x0FF3C SA 0x80 50 ms
 #define MOBILUS_MON_ID_VCU_DRV_MOT_ST4     	(0x18FF3D80UL)	// PGN 0x0FF3D SA 0x80 50 ms
 #define MOBILUS_MON_ID_VCU_STEER_MOT_ST    	(0x18FF4080UL)	// PGN 0x0FF40 SA 0x80 50 ms
-#define MOBILUS_MON_ID_VCU_STEER_MOT_ST2   	(0x18FF4180UL)	// PGN 0x0FF41 SA 0x80 100 ms
 #define MOBILUS_MON_ID_VCU_BAT_ST          	(0x18FF4580UL)	// PGN 0x0FF45 SA 0x80 100 ms
 
 
@@ -197,34 +196,6 @@ typedef union tag_un_VCU_STEER_MOT_ST_0x18FF4080
 	uint8_t b8[8];
 }un_VCU_STEER_MOT_ST_0x18FF4080, *pun_VCU_STEER_MOT_ST_0x18FF4080;
 
-// VCU_STEER_MOT_ST2 | J1939 0x18FF4180 | PGN 0x0FF41 | SA 0x80 | DLC 8
-typedef struct tag_st_VCU_STEER_MOT_ST2_0x18FF4180
-{
-	uint8_t StrMot1_Home_Done : 2;    // Enum(0=Not_Done, 1=Done, 2=Error, 3=Not_Available)
-	uint8_t StrMot1_Pos_Mode : 2;    // Enum(0=Off, 1=Pos_Mode, 2=Error, 3=Not_Available)
-	uint8_t StrMot1_In_Target : 2;    // Enum(0=Moving, 1=In_Target, 2=Error, 3=Not_Available)
-	uint8_t StrMot1_Fault : 2;    // Enum(0=Normal, 1=Fault, 2=Error, 3=Not_Available)
-	uint8_t StrMot2_Home_Done : 2;    // Enum(0=Not_Done, 1=Done, 2=Error, 3=Not_Available)
-	uint8_t StrMot2_Pos_Mode : 2;    // Enum(0=Off, 1=Pos_Mode, 2=Error, 3=Not_Available)
-	uint8_t StrMot2_In_Target : 2;    // Enum(0=Moving, 1=In_Target, 2=Error, 3=Not_Available)
-	uint8_t StrMot2_Fault : 2;    // Enum(0=Normal, 1=Fault, 2=Error, 3=Not_Available)
-	uint8_t StrMot3_Home_Done : 2;    // Enum(0=Not_Done, 1=Done, 2=Error, 3=Not_Available)
-	uint8_t StrMot3_Pos_Mode : 2;    // Enum(0=Off, 1=Pos_Mode, 2=Error, 3=Not_Available)
-	uint8_t StrMot3_In_Target : 2;    // Enum(0=Moving, 1=In_Target, 2=Error, 3=Not_Available)
-	uint8_t StrMot3_Fault : 2;    // Enum(0=Normal, 1=Fault, 2=Error, 3=Not_Available)
-	uint8_t StrMot4_Home_Done : 2;    // Enum(0=Not_Done, 1=Done, 2=Error, 3=Not_Available)
-	uint8_t StrMot4_Pos_Mode : 2;    // Enum(0=Off, 1=Pos_Mode, 2=Error, 3=Not_Available)
-	uint8_t StrMot4_In_Target : 2;    // Enum(0=Moving, 1=In_Target, 2=Error, 3=Not_Available)
-	uint8_t StrMot4_Fault : 2;    // Enum(0=Normal, 1=Fault, 2=Error, 3=Not_Available)
-	uint32_t Known1 : 32;
-}st_VCU_STEER_MOT_ST2_0x18FF4180, *pst_VCU_STEER_MOT_ST2_0x18FF4180;
-
-typedef union tag_un_VCU_STEER_MOT_ST2_0x18FF4180
-{
-	st_VCU_STEER_MOT_ST2_0x18FF4180 CMD;
-	uint8_t b8[8];
-}un_VCU_STEER_MOT_ST2_0x18FF4180, *pun_VCU_STEER_MOT_ST2_0x18FF4180;
-
 // VCU_BAT_ST | J1939 0x18FF4580 | PGN 0x0FF45 | SA 0x80 | DLC 8
 typedef struct tag_st_VCU_BAT_ST_0x18FF4580
 {
@@ -251,7 +222,6 @@ typedef struct tag_st_MOBILUS_MON_SEND
 	un_VCU_DRV_MOT_ST3_0x18FF3C80 VCU_DRV_MOT_ST3_0x18FF3C80;
 	un_VCU_DRV_MOT_ST4_0x18FF3D80 VCU_DRV_MOT_ST4_0x18FF3D80;
 	un_VCU_STEER_MOT_ST_0x18FF4080 VCU_STEER_MOT_ST_0x18FF4080;
-	un_VCU_STEER_MOT_ST2_0x18FF4180 VCU_STEER_MOT_ST2_0x18FF4180;
 	un_VCU_BAT_ST_0x18FF4580 VCU_BAT_ST_0x18FF4580;
 }st_MOBILUS_MON_SEND, *pst_MOBILUS_MON_SEND;
 
@@ -266,7 +236,6 @@ _Static_assert(sizeof(st_VCU_DRV_MOT_ST2_0x18FF3B80) == 8U, "VCU_DRV_MOT_ST2 siz
 _Static_assert(sizeof(st_VCU_DRV_MOT_ST3_0x18FF3C80) == 8U, "VCU_DRV_MOT_ST3 size");
 _Static_assert(sizeof(st_VCU_DRV_MOT_ST4_0x18FF3D80) == 8U, "VCU_DRV_MOT_ST4 size");
 _Static_assert(sizeof(st_VCU_STEER_MOT_ST_0x18FF4080) == 8U, "VCU_STEER_MOT_ST size");
-_Static_assert(sizeof(st_VCU_STEER_MOT_ST2_0x18FF4180) == 8U, "VCU_STEER_MOT_ST2 size");
 _Static_assert(sizeof(st_VCU_BAT_ST_0x18FF4580) == 8U, "VCU_BAT_ST size");
 
 
