@@ -11,7 +11,7 @@
  *  - 인텔(LSB first) @1, DLC 8, 비트필드 구조 (바이트 교환 없음)
  *  - DBC BO_ 번호 & 0x1FFFFFFF = 실제 29-bit ID
  *  - 구조체는 원시값(배율 적용 전). F(배율) / O(오프셋) / 단위 / Enum 은 필드 주석 참고
- *  - Msg_Counter 검증 없음, 체크섬 없음 (261210 삭제, byte7 상위 4bit 미사용)
+ *  - 카운터 · 체크섬 없음 (261210 삭제, byte7 미사용)
  *
  *  사용 위치 : tz_can.c RXCAN1 (수신) / 1_parsing/MOBILUS_CMD (파싱 + Proc_Parsing_Data_MOBILUS_CMD)
  *  수신 필터 : main.c FDCAN_Filter_EXT_FIFO0_Add (CAN1 확장 ID, PF 0xFF / SA 0x81 마스크)
@@ -42,8 +42,7 @@ typedef struct tag_st_VCU_SYS_CMD_0x0CFF0081
 	uint8_t Buzzer : 2;    // Enum(0=Off, 1=On, 2=Error, 3=Not_Available) (261209 추가, 여분 비트 6|2)
 	uint32_t Known1 : 30;
 	uint32_t Known2 : 18;
-	uint8_t Msg_Counter : 4;
-	uint8_t Known3 : 4;
+	uint8_t Known3 : 8;
 }st_VCU_SYS_CMD_0x0CFF0081, *pst_VCU_SYS_CMD_0x0CFF0081;
 
 typedef union tag_un_VCU_SYS_CMD_0x0CFF0081
@@ -61,8 +60,7 @@ typedef struct tag_st_VCU_BULK_DRV_CMD_0x0CFF0581
 	uint16_t DrvMot_Throttle : 16;    // F(0.1), Unit(%)
 	uint16_t DrvMot_Brake : 16;    // F(0.1), Unit(%)
 	uint16_t DrvMot_Speed : 16;    // F(0.001), Unit(m/s)
-	uint8_t Msg_Counter : 4;
-	uint8_t Known2 : 4;
+	uint8_t Known2 : 8;
 }st_VCU_BULK_DRV_CMD_0x0CFF0581, *pst_VCU_BULK_DRV_CMD_0x0CFF0581;
 
 typedef union tag_un_VCU_BULK_DRV_CMD_0x0CFF0581
@@ -79,8 +77,7 @@ typedef struct tag_st_VCU_BULK_STR_CMD_0x0CFF0681
 	uint8_t Known1 : 2;
 	uint16_t Steering_Cmd : 16;    // F(0.01), O(-320), Unit(%)
 	uint32_t Known2 : 32;
-	uint8_t Msg_Counter : 4;
-	uint8_t Known3 : 4;
+	uint8_t Known3 : 8;
 }st_VCU_BULK_STR_CMD_0x0CFF0681, *pst_VCU_BULK_STR_CMD_0x0CFF0681;
 
 typedef union tag_un_VCU_BULK_STR_CMD_0x0CFF0681
@@ -102,8 +99,7 @@ typedef struct tag_st_VCU_DRV_MOT1_CMD_0x0CFF0A81
 	uint8_t DrvMot2_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
 	uint16_t DrvMot2_Speed_Cmd : 12;    // F(0.01), Unit(m/s), 0 ~ 10 (VCU 상한 10 m/s)
 	uint16_t DrvMot2_Torque_Cmd : 12;    // F(0.1), Unit(%), 0 ~ 100.0 (100 % = VCU 구동 최대 토크 DRV_TORQUE_100PCT_001A, 방향 = 기어)
-	uint8_t Msg_Counter : 4;
-	uint8_t Known1 : 4;
+	uint8_t Known1 : 8;
 }st_VCU_DRV_MOT1_CMD_0x0CFF0A81, *pst_VCU_DRV_MOT1_CMD_0x0CFF0A81;
 
 typedef union tag_un_VCU_DRV_MOT1_CMD_0x0CFF0A81
@@ -125,8 +121,7 @@ typedef struct tag_st_VCU_DRV_MOT2_CMD_0x0CFF0B81
 	uint8_t DrvMot4_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
 	uint16_t DrvMot4_Speed_Cmd : 12;    // F(0.01), Unit(m/s), 0 ~ 10 (VCU 상한 10 m/s)
 	uint16_t DrvMot4_Torque_Cmd : 12;    // F(0.1), Unit(%), 0 ~ 100.0 (100 % = VCU 구동 최대 토크 DRV_TORQUE_100PCT_001A, 방향 = 기어)
-	uint8_t Msg_Counter : 4;
-	uint8_t Known1 : 4;
+	uint8_t Known1 : 8;
 }st_VCU_DRV_MOT2_CMD_0x0CFF0B81, *pst_VCU_DRV_MOT2_CMD_0x0CFF0B81;
 
 typedef union tag_un_VCU_DRV_MOT2_CMD_0x0CFF0B81
@@ -145,8 +140,7 @@ typedef struct tag_st_VCU_STEER_FL_CMD_0x0CFF1081
 	uint8_t StrMot1_Home_Req : 2;    // Enum(0=Normal, 1=Home_Req, 2=Error, 3=Not_Available)
 	uint8_t StrMot1_Fault_Reset : 2;    // Enum(0=Normal, 1=Fault_Reset, 2=Error, 3=Not_Available)
 	uint8_t Known1 : 2;
-	uint8_t Msg_Counter : 4;
-	uint8_t Known2 : 4;
+	uint8_t Known2 : 8;
 }st_VCU_STEER_FL_CMD_0x0CFF1081, *pst_VCU_STEER_FL_CMD_0x0CFF1081;
 
 typedef union tag_un_VCU_STEER_FL_CMD_0x0CFF1081
@@ -165,8 +159,7 @@ typedef struct tag_st_VCU_STEER_FR_CMD_0x0CFF1181
 	uint8_t StrMot2_Home_Req : 2;    // Enum(0=Normal, 1=Home_Req, 2=Error, 3=Not_Available)
 	uint8_t StrMot2_Fault_Reset : 2;    // Enum(0=Normal, 1=Fault_Reset, 2=Error, 3=Not_Available)
 	uint8_t Known1 : 2;
-	uint8_t Msg_Counter : 4;
-	uint8_t Known2 : 4;
+	uint8_t Known2 : 8;
 }st_VCU_STEER_FR_CMD_0x0CFF1181, *pst_VCU_STEER_FR_CMD_0x0CFF1181;
 
 typedef union tag_un_VCU_STEER_FR_CMD_0x0CFF1181
@@ -185,8 +178,7 @@ typedef struct tag_st_VCU_STEER_RL_CMD_0x0CFF1281
 	uint8_t StrMot3_Home_Req : 2;    // Enum(0=Normal, 1=Home_Req, 2=Error, 3=Not_Available)
 	uint8_t StrMot3_Fault_Reset : 2;    // Enum(0=Normal, 1=Fault_Reset, 2=Error, 3=Not_Available)
 	uint8_t Known1 : 2;
-	uint8_t Msg_Counter : 4;
-	uint8_t Known2 : 4;
+	uint8_t Known2 : 8;
 }st_VCU_STEER_RL_CMD_0x0CFF1281, *pst_VCU_STEER_RL_CMD_0x0CFF1281;
 
 typedef union tag_un_VCU_STEER_RL_CMD_0x0CFF1281
@@ -205,8 +197,7 @@ typedef struct tag_st_VCU_STEER_RR_CMD_0x0CFF1381
 	uint8_t StrMot4_Home_Req : 2;    // Enum(0=Normal, 1=Home_Req, 2=Error, 3=Not_Available)
 	uint8_t StrMot4_Fault_Reset : 2;    // Enum(0=Normal, 1=Fault_Reset, 2=Error, 3=Not_Available)
 	uint8_t Known1 : 2;
-	uint8_t Msg_Counter : 4;
-	uint8_t Known2 : 4;
+	uint8_t Known2 : 8;
 }st_VCU_STEER_RR_CMD_0x0CFF1381, *pst_VCU_STEER_RR_CMD_0x0CFF1381;
 
 typedef union tag_un_VCU_STEER_RR_CMD_0x0CFF1381
@@ -221,8 +212,7 @@ typedef struct tag_st_VCU_BULK_PARAM_CMD_0x18FF0781
 	uint16_t DrvMot_Speed_Limit : 16;    // F(0.001), Unit(m/s)
 	uint32_t Known1 : 32;
 	uint8_t Known2 : 8;
-	uint8_t Msg_Counter : 4;
-	uint8_t Known3 : 4;
+	uint8_t Known3 : 8;
 }st_VCU_BULK_PARAM_CMD_0x18FF0781, *pst_VCU_BULK_PARAM_CMD_0x18FF0781;
 
 typedef union tag_un_VCU_BULK_PARAM_CMD_0x18FF0781
