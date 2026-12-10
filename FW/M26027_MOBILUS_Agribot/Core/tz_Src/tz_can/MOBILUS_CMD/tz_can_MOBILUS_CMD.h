@@ -92,14 +92,16 @@ typedef union tag_un_VCU_BULK_STR_CMD_0x0CFF0681
 // VCU_DRV_MOT1_CMD | J1939 0x0CFF0A81 | PGN 0x0FF0A | SA 0x81 | DLC 8
 typedef struct tag_st_VCU_DRV_MOT1_CMD_0x0CFF0A81
 {
+	// 모터 1 (bit 0 ~ 27)
 	uint8_t DrvMot1_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot1_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
+	uint16_t DrvMot1_Speed_Cmd : 12;    // F(0.01), Unit(m/s), 0 ~ 10 (VCU 상한 10 m/s)
+	uint16_t DrvMot1_Torque_Cmd : 12;    // F(0.1), Unit(%), 0 ~ 100.0 (100 % = VCU 구동 최대 토크 DRV_TORQUE_100PCT_001A, 방향 = 기어)
+	// 모터 2 (bit 28 ~ 55)
 	uint8_t DrvMot2_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot2_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
-	uint8_t DrvMot1_Speed_Cmd : 8;    // F(0.02), Unit(m/s)
-	uint8_t DrvMot2_Speed_Cmd : 8;    // F(0.02), Unit(m/s)
-	uint16_t DrvMot1_Torque_Cmd : 16;    // F(0.01), O(-320), Unit(%)
-	uint16_t DrvMot2_Torque_Cmd : 16;    // F(0.01), O(-320), Unit(%)
+	uint16_t DrvMot2_Speed_Cmd : 12;    // F(0.01), Unit(m/s), 0 ~ 10 (VCU 상한 10 m/s)
+	uint16_t DrvMot2_Torque_Cmd : 12;    // F(0.1), Unit(%), 0 ~ 100.0 (100 % = VCU 구동 최대 토크 DRV_TORQUE_100PCT_001A, 방향 = 기어)
 	uint8_t Msg_Counter : 4;
 	uint8_t Msg_Checksum : 4;
 }st_VCU_DRV_MOT1_CMD_0x0CFF0A81, *pst_VCU_DRV_MOT1_CMD_0x0CFF0A81;
@@ -113,14 +115,16 @@ typedef union tag_un_VCU_DRV_MOT1_CMD_0x0CFF0A81
 // VCU_DRV_MOT2_CMD | J1939 0x0CFF0B81 | PGN 0x0FF0B | SA 0x81 | DLC 8
 typedef struct tag_st_VCU_DRV_MOT2_CMD_0x0CFF0B81
 {
+	// 모터 3 (bit 0 ~ 27)
 	uint8_t DrvMot3_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot3_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
+	uint16_t DrvMot3_Speed_Cmd : 12;    // F(0.01), Unit(m/s), 0 ~ 10 (VCU 상한 10 m/s)
+	uint16_t DrvMot3_Torque_Cmd : 12;    // F(0.1), Unit(%), 0 ~ 100.0 (100 % = VCU 구동 최대 토크 DRV_TORQUE_100PCT_001A, 방향 = 기어)
+	// 모터 4 (bit 28 ~ 55)
 	uint8_t DrvMot4_Mode : 2;    // Enum(0=Speed, 1=Torque, 2=Error, 3=Not_Available) = proc_comm.vcu_drive_mode
 	uint8_t DrvMot4_Gear : 2;    // Enum(0=P, 1=R, 2=N, 3=D)
-	uint8_t DrvMot3_Speed_Cmd : 8;    // F(0.02), Unit(m/s)
-	uint8_t DrvMot4_Speed_Cmd : 8;    // F(0.02), Unit(m/s)
-	uint16_t DrvMot3_Torque_Cmd : 16;    // F(0.01), O(-320), Unit(%)
-	uint16_t DrvMot4_Torque_Cmd : 16;    // F(0.01), O(-320), Unit(%)
+	uint16_t DrvMot4_Speed_Cmd : 12;    // F(0.01), Unit(m/s), 0 ~ 10 (VCU 상한 10 m/s)
+	uint16_t DrvMot4_Torque_Cmd : 12;    // F(0.1), Unit(%), 0 ~ 100.0 (100 % = VCU 구동 최대 토크 DRV_TORQUE_100PCT_001A, 방향 = 기어)
 	uint8_t Msg_Counter : 4;
 	uint8_t Msg_Checksum : 4;
 }st_VCU_DRV_MOT2_CMD_0x0CFF0B81, *pst_VCU_DRV_MOT2_CMD_0x0CFF0B81;
