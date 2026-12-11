@@ -137,7 +137,11 @@ void Check_Emergency_Stop(void)               //Switch Type : Tact
 
     proc_comm.emergency_stop_cmd = (cmd_ctrl_ems << 2);
     proc_comm.emergency_stop_cmd |= (remote_ems << 1);
+#if (EMERGENCY_SWITCH_ENABLE == 1)
     proc_comm.emergency_stop_cmd |= (btn == GPIO_PIN_SET ? 1 : 0);		// VCU 는 눌러야 0 (B 접점), M26027 은 눌러야 1
+#else
+    (void)btn;		// 차량 EMS 버튼 미사용 : 입력이 떠 있어 눌림(1)으로 읽힘 -> bit0 항상 0
+#endif
 }
 
 // 부저 (DO_RO_1) : EMS(차량 · 리모컨 · 명령 제어 중 하나라도) 이면 ON, 아니면 리모컨 SH 누름 · 명령 제어 Buzzer = 1 동안 ON
