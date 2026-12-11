@@ -12,17 +12,18 @@
  *                                RMT_CRSF_PARSING_TIMEOUT_MS 무수신 시 Initialize_RMT_CRSF (IS_READY = false)
  *  처리 : PAR_RMT_CRSF_PROC.c -> proc_comm.rmt (스틱 % / 스위치 위치 / 다이얼 %)
  *
- *  채널 배정 (송신기 모델 Mixes 설정과 맞춰야 함, 번호는 0부터 = CH1 - 1)
- *   CH1  우 스틱 횡  (Aileron)        CH7  SB  (3단)        CH13 S1 다이얼   (*)
- *   CH2  우 스틱 종  (Elevator)       CH8  SC  (3단)        CH14 S2 다이얼   (*)
- *   CH3  좌 스틱 종  (Throttle)       CH9  SD  (3단)        CH15 LS 슬라이더 (*)
- *   CH4  좌 스틱 횡  (Rudder)         CH10 SE  (3단)        CH16 RS 슬라이더 (*)
- *   CH5  SF  (2단)  : ELRS AUX1      CH11 SG  (3단)
- *   CH6  SA  (3단)                   CH12 SH  (2단 복귀형)
+ *  채널 배정 = 송신기 모델 Mixes 기본 순서 (EdgeTX 기본 목록, 스틱 Mode 1 : 스로틀 = 우 스틱 상하), 번호는 0부터 = CH1 - 1
+ *   CH1  우 스틱 좌우 (Ail)           CH7  SB  (3단)        CH13 SG  (3단)
+ *   CH2  좌 스틱 상하 (Ele, 복귀)     CH8  SC  (3단)        CH14 SH  (2단 복귀형)
+ *   CH3  우 스틱 상하 (Thr, 위치유지) CH9  SD  (3단)        CH15 TltX (기울기, 사용 안 함)
+ *   CH4  좌 스틱 좌우 (Rud)           CH10 SE  (3단)        CH16 TltY (기울기, 사용 안 함)
+ *   CH5  SF  (2단)  : ELRS AUX1      CH11 S1 다이얼
+ *   CH6  SA  (3단)                   CH12 S2 다이얼
+ *   - LS · RS 슬라이더는 Mixes CH17 · CH18 이라 CRSF(16 채널)로 전달 안 됨 -> 사용 안 함
  *   - ELRS AUX1(CH5) 은 2단(1bit)만 전달 -> 2단 스위치 SF 배정
- *   - (*) CH13 ~ CH16 은 ELRS Switch Mode 가 16ch(Full Res) 일 때만 전달 (12ch 모드면 값 무의미)
+ *   - ELRS Switch Mode 는 16ch Rate/2 (Packet Rate 100Hz Full) : 8ch 이면 CH9 이후 전달 안 됨
  *   - 스틱 방향이 반대면 RMT_CRSF_DIR_xx 를 -1 로 바꾼다
- *   - 스틱 복귀 : 좌 스틱 종 · 횡, 우 스틱 횡 = 중립 복귀 / 우 스틱 종 = 위치 유지 (최대 속도 설정)
+ *   - 스틱 복귀 : 좌 스틱 상하 · 좌우, 우 스틱 좌우 = 중립 복귀 / 우 스틱 상하 = 위치 유지 (최대 속도 설정)
  *   - 스틱 부호 (EdgeTX 기본, 출력 반전 없음) : 위 = + (원시값 1811), 오른쪽 = + (원시값 1811)
  *     조향(steer_pct_cmd)은 우 스틱 횡 값 그대로 (오른쪽 = +, 차량 조향각 부호와 같음)
  *
@@ -35,8 +36,8 @@
 
 // 채널 번호 (CRSF_PAR_DATA.CH_RAW[] 인덱스 = CHn - 1)
 #define RMT_CRSF_CH_R_STICK_X			0			// CH1  Aileron
-#define RMT_CRSF_CH_R_STICK_Y			1			// CH2  Elevator
-#define RMT_CRSF_CH_L_STICK_Y			2			// CH3  Throttle
+#define RMT_CRSF_CH_L_STICK_Y			1			// CH2  Ele : 좌 스틱 상하 (가속 · 브레이크, 중립 복귀)
+#define RMT_CRSF_CH_R_STICK_Y			2			// CH3  Thr : 우 스틱 상하 (최대 속도, 위치 유지)
 #define RMT_CRSF_CH_L_STICK_X			3			// CH4  Rudder
 #define RMT_CRSF_CH_SW_F				4			// CH5  SF (ELRS AUX1, 2단)
 #define RMT_CRSF_CH_SW_A				5			// CH6
@@ -44,12 +45,10 @@
 #define RMT_CRSF_CH_SW_C				7			// CH8
 #define RMT_CRSF_CH_SW_D				8			// CH9
 #define RMT_CRSF_CH_SW_E				9			// CH10
-#define RMT_CRSF_CH_SW_G				10			// CH11
-#define RMT_CRSF_CH_SW_H				11			// CH12
-#define RMT_CRSF_CH_POT_S1				12			// CH13
-#define RMT_CRSF_CH_POT_S2				13			// CH14
-#define RMT_CRSF_CH_POT_LS				14			// CH15
-#define RMT_CRSF_CH_POT_RS				15			// CH16
+#define RMT_CRSF_CH_POT_S1				10			// CH11
+#define RMT_CRSF_CH_POT_S2				11			// CH12
+#define RMT_CRSF_CH_SW_G				12			// CH13
+#define RMT_CRSF_CH_SW_H				13			// CH14
 
 // 스틱 방향 (+1 : 종 = 위 +, 횡 = 오른쪽 +, 반대면 -1)
 #define RMT_CRSF_DIR_R_STICK_X			(1.0f)

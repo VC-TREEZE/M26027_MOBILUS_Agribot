@@ -129,9 +129,7 @@ typedef struct tag_st_proc_str_motor
 // 리모컨 다이얼/슬라이더 번호 (proc_comm.rmt.pot_pct_st[] 인덱스)
 #define PROC_RMT_POT_S1		0		// 다이얼 S1
 #define PROC_RMT_POT_S2		1		// 다이얼 S2
-#define PROC_RMT_POT_LS		2		// 왼쪽 슬라이더
-#define PROC_RMT_POT_RS		3		// 오른쪽 슬라이더
-#define PROC_RMT_POT_CNT	4
+#define PROC_RMT_POT_CNT	2		// LS · RS 슬라이더는 CRSF 16 채널 밖 (Mixes CH17 · 18) 이라 없음
 
 // 리모컨 수신 값 (proc_comm.rmt) : RadioMaster TX16S MK3 -> ER8GV (ELRS, CRSF)
 //  파싱 PAR_RMT_CRSF_PROC.c 에서만 갱신, 다른 곳은 읽기만
@@ -150,7 +148,7 @@ typedef struct tag_st_proc_rmt
 	float r_stick_y_pct_st;					// 우 스틱 종방향 (Elevator, 위치 유지)
 
 	uint8_t sw_st[PROC_RMT_SW_CNT];			// 스위치 SA ~ SH 위치 PROC_RMT_SW_*
-	float pot_pct_st[PROC_RMT_POT_CNT];		// 다이얼 S1/S2, 슬라이더 LS/RS -100 ~ +100 %
+	float pot_pct_st[PROC_RMT_POT_CNT];		// 다이얼 S1/S2 -100 ~ +100 %
 
 	// 리모컨 키 -> 차량 명령 값 (PAR_RMT_CRSF_PROC.c Proc_Remote_Key_RMT_CRSF, 적용 조건은 Active ctrl_mode)
 	//  무수신 : 제어권 OFF, 입력 0, P
