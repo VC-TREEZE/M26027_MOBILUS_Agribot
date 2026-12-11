@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261211 [수정] 리모컨 채널 번호를 리모컨 기본 Mixes · Mode 1 스틱에 맞춤 (Claude)
 - 261210 [작성] 리모컨 · 명령 제어부 통신 흐름 전체 점검 문서 (Claude)
 - 261210 [수정] 폴트(HardFault 등) 시 부저 ON 후 정지 (Claude)
 - 261210 [수정] CAN 수신 FIFO 모두 읽기, CANopen TPDO 복사 인터럽트 보호 (Claude)
@@ -47,5 +48,4 @@
 - 261209 [개발] 차량 EMS 버튼(DIO_SP_6) 적용, 부저(DO_RO_1) EMS 우선 · 리모컨 SH (Claude)
 - 261209 [개발] ctrl_mode EMS(긴급정지 → 셀프 파킹, 해제 시 복귀) · 정지 시퀀스(브레이크 순차 → 위치 고정) (Claude, 실기 미검증)
 - 261209 [개발] sys_control 을 VCU 와 같게 : EMS 눌린 곳 비트(리모컨 · J1939), 제어 권한(리모컨 > J1939 요청 > 없음) (Claude, 실기 미검증)
-- 261209 [수정] USER_CMD 데모 수신을 CAN2(테스트 베드)로 이동, 제어 권한 없을 때만 유저 명령 처리 (Claude, 실기 미검증)
 <!-- recent-updates:end -->

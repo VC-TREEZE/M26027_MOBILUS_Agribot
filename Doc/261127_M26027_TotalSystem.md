@@ -170,22 +170,23 @@ sequenceDiagram
 | 메인 루프 파싱 | `Data_Parsing_*` | `Data_Parsing_RMT_CRSF()` → `Proc_Parsing_Data_RMT_CRSF()` |
 | 처리 결과 | `proc_comm.str_motor[] / drv_motor[]` 의 `*_st` | `proc_comm.rmt` (스틱 % · 스위치 위치 · 다이얼 %) |
 
-채널 배정 (TX16S MK3 모델 Mixes 를 이 순서로 맞춤, [PAR_RMT_CRSF.h](../FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_processor/1_parsing/RMT_CRSF/PAR_RMT_CRSF.h)) :
+채널 배정 (TX16S MK3 모델 Mixes 기본 순서, 스틱 Mode 1 = 스로틀 우 스틱 상하. 261211 실기 확인으로 코드를 리모컨에 맞춤, [PAR_RMT_CRSF.h](../FW/M26027_MOBILUS_Agribot/Core/tz_Src/tz_processor/1_parsing/RMT_CRSF/PAR_RMT_CRSF.h)) :
 
 | CH | 입력 | `proc_comm.rmt` | CH | 입력 | `proc_comm.rmt` |
 |---|---|---|---|---|---|
-| 1 | 우 스틱 횡 (Ail) | `r_stick_x_pct_st` | 9 | SD (3단) | `sw_st[PROC_RMT_SW_D]` |
-| 2 | 우 스틱 종 (Ele) | `r_stick_y_pct_st` | 10 | SE (3단) | `sw_st[PROC_RMT_SW_E]` |
-| 3 | 좌 스틱 종 (Thr) | `l_stick_y_pct_st` | 11 | SG (3단) | `sw_st[PROC_RMT_SW_G]` |
-| 4 | 좌 스틱 횡 (Rud) | `l_stick_x_pct_st` | 12 | SH (2단 복귀형) | `sw_st[PROC_RMT_SW_H]` |
-| 5 | SF (2단, ELRS AUX1) | `sw_st[PROC_RMT_SW_F]` | 13 | S1 다이얼 (*) | `pot_pct_st[PROC_RMT_POT_S1]` |
-| 6 | SA (3단) | `sw_st[PROC_RMT_SW_A]` | 14 | S2 다이얼 (*) | `pot_pct_st[PROC_RMT_POT_S2]` |
-| 7 | SB (3단) | `sw_st[PROC_RMT_SW_B]` | 15 | LS 슬라이더 (*) | `pot_pct_st[PROC_RMT_POT_LS]` |
-| 8 | SC (3단) | `sw_st[PROC_RMT_SW_C]` | 16 | RS 슬라이더 (*) | `pot_pct_st[PROC_RMT_POT_RS]` |
+| 1 | 우 스틱 좌우 (Ail) | `r_stick_x_pct_st` | 9 | SD (3단) | `sw_st[PROC_RMT_SW_D]` |
+| 2 | 좌 스틱 상하 (Ele, 중립 복귀) | `l_stick_y_pct_st` | 10 | SE (3단) | `sw_st[PROC_RMT_SW_E]` |
+| 3 | 우 스틱 상하 (Thr, 위치 유지) | `r_stick_y_pct_st` | 11 | S1 다이얼 | `pot_pct_st[PROC_RMT_POT_S1]` |
+| 4 | 좌 스틱 좌우 (Rud) | `l_stick_x_pct_st` | 12 | S2 다이얼 | `pot_pct_st[PROC_RMT_POT_S2]` |
+| 5 | SF (2단, ELRS AUX1) | `sw_st[PROC_RMT_SW_F]` | 13 | SG (3단) | `sw_st[PROC_RMT_SW_G]` |
+| 6 | SA (3단) | `sw_st[PROC_RMT_SW_A]` | 14 | SH (2단 복귀형) | `sw_st[PROC_RMT_SW_H]` |
+| 7 | SB (3단) | `sw_st[PROC_RMT_SW_B]` | 15 | TltX (사용 안 함) | - |
+| 8 | SC (3단) | `sw_st[PROC_RMT_SW_C]` | 16 | TltY (사용 안 함) | - |
 
 - 스틱 −100 ~ +100 % (종 = 위 +, 횡 = 오른쪽 +, 중립 불감대 3 %). 스위치 −100 % = UP, 0 % = MID, +100 % = DOWN.
 - 무수신 시 스틱·다이얼 = 0, 스위치 = `PROC_RMT_SW_UNKNOWN`, `ready_st = 0`.
-- ELRS AUX1(CH5)은 2단만 전달 → 2단 스위치 SF 배정. (*) CH13~16 은 ELRS Switch Mode 16ch(Full Res)에서만 전달.
+- ELRS AUX1(CH5)은 2단만 전달 → 2단 스위치 SF 배정. ELRS Packet Rate `100Hz Full` · Switch Mode `16ch Rate/2` 필요 (8ch 이면 CH9 이후 전달 안 됨, 수신기 전원 끈 상태에서만 바꿀 수 있음).
+- LS · RS 슬라이더는 Mixes CH17 · 18 이라 CRSF(16 채널)로 전달되지 않아 쓰지 않음.
 
 ### 5.3 텔레메트리 송신 (3_notify/RMT_CRSF)
 
