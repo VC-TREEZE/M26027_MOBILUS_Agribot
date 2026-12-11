@@ -92,7 +92,7 @@
  * --------------------------------------------------------------------------------------------
  *  Ctrl_Set_Limit_CANOPEN_STR_XX(float max_speed_dps, float acc_dps2, float dec_dps2)
  *      최대 각속도 deg/s / 각가속도 deg/s^2 / 각감속도 deg/s^2 -> 모터 RPM 변환 후 RPDO2 (값 변경 시에만 송신)
- *      Default : CANOPEN_STR_DEF_MAX_SPEED_DPS 28 / CANOPEN_STR_DEF_ACC_DPS2 150 / CANOPEN_STR_DEF_DEC_DPS2 150
+ *      Default : CANOPEN_STR_DEF_MAX_SPEED_DPS 37 / CANOPEN_STR_DEF_ACC_DPS2 120 / CANOPEN_STR_DEF_DEC_DPS2 120
  *      ※ 명령 API(Ctrl_Set_Limit_STR_CH) 사용 중에는 채널 명령이 주기마다 그 값으로 덮어쓴다.
  *
  *  Ctrl_Set_Current_Limit_CANOPEN_STR_XX(uint16_t current_limit_001A, uint16_t current_rate_001A_s)

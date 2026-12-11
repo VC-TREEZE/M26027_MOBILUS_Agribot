@@ -78,10 +78,10 @@
 #define CANOPEN_STR_STROKE_NOMINAL_CNT	(160100U)	// 스트로크 미확인(Init 전) 시 변환 기준 count (FL 실측)
 
 // Default 각속도 / 각가감속도 (부팅 / 통신 재연결 시 기본값)
-#define CANOPEN_STR_DEF_MAX_SPEED_DPS	(28.0f)		// 0x2008 최대 각속도 deg/s (약 1500 RPM, 모터 정격 1800 RPM 이하)
-#define CANOPEN_STR_DEF_SPEED_DPS		(18.0f)		// 이동 각속도 deg/s (약 960 RPM, 원점 후 중앙 이동 포함)
-#define CANOPEN_STR_DEF_ACC_DPS2		(150.0f)	// 0x2006 각가속도 deg/s^2 (약 8000 RPM/s)
-#define CANOPEN_STR_DEF_DEC_DPS2		(150.0f)	// 0x2007 각감속도 deg/s^2
+#define CANOPEN_STR_DEF_MAX_SPEED_DPS	(37.0f)		// 0x2008 최대 각속도 deg/s (약 1780 RPM, 모터 정격 1800 RPM 이하)
+#define CANOPEN_STR_DEF_SPEED_DPS		(35.0f)		// 이동 각속도 deg/s (약 1690 RPM, 원점 후 중앙 이동 포함)
+#define CANOPEN_STR_DEF_ACC_DPS2		(120.0f)	// 0x2006 각가속도 deg/s^2 (약 5800 RPM/s)
+#define CANOPEN_STR_DEF_DEC_DPS2		(120.0f)	// 0x2007 각감속도 deg/s^2
 #define CANOPEN_STR_DEF_CURRENT_LIMIT	(0U)		// 0x4087 0.01A, 0: PC 프로그램 설정값 유지 (SDO 미전송)
 #define CANOPEN_STR_DEF_CURRENT_RATE	(0U)		// 0.01A/s, 0: 변화율 제한 없음
 
