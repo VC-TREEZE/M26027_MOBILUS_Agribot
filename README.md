@@ -18,7 +18,7 @@
 - 문서 원본은 md로 쓰고, 워드·엑셀·파워포인트는 원본에서 만든다. `_v2`, `_최종` 같은 사본을 만들지 않는다.
 - Drive에서는 지우거나 덮어쓰지 않는다. 받을 때는 로컬에 없는 파일만 받는다.
 - 개인 토큰·SSH 개인키·개인 비밀번호는 리포에 두지 않는다. 리포 밖 `vc-secrets` 폴더에 두고 Drive `vc-secrets/<사람>/`에 따로 올린다(공유 금지).
-- Drive 폴더: [github_gdrive/M26027_MOBILUS_Agribot](https://drive.google.com/drive/folders/1jNVK7xu6C7Ea1ZJG722lOqk2e4BMW4zw)
+- Drive 폴더 링크: vc-guidelines [repos.json](https://github.com/VC-TREEZE/vc-guidelines/blob/main/repos.json)에서 이 리포(`M26027_MOBILUS_Agribot`)의 `driveUrl`을 본다. 링크는 그곳 한 곳에만 둔다.
 - Windows(Drive for Desktop): `G:\내 드라이브\github_gdrive\M26027_MOBILUS_Agribot\`
 - 전체 지침: [VC 리포 공통 작업 지침](https://github.com/VC-TREEZE/vc-guidelines#readme)
 <!-- vc-guidelines:end -->
