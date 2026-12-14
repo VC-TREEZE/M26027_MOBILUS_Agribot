@@ -36,7 +36,7 @@
 
 // Zero turn drive : vehicle gear D only, speed = accel % x ZERO_TURN_MAX_SPD_MPS (remote max speed setting not used)
 //  stick center = coast (N), stop = brake, direction change = 4 wheels stopped + gear change done
-#define ZERO_TURN_MAX_SPD_MPS		(4.0f)		// zero turn wheel speed at accel 100 % m/s
+#define ZERO_TURN_MAX_SPD_MPS		(1.0f)		// zero turn wheel speed at accel 100 % m/s (261214 4 -> 1 : 1 turn about 4.9 s at L 1000 / T 1200)
 
 // Zero turn direction (rmt.zero_turn_dir_cmd) : +1 right (CW), -1 left (CCW), 0 none
 #define ZERO_TURN_DIR_RIGHT			(1)
