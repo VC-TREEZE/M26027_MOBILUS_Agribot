@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261214 [작성] 고객사 킥오프용 J1939 명령 · 모니터링 인터페이스 문서 (Claude)
 - 261211 [수정] 조향 기본 각속도 35 deg/s · 가감속 120 deg/s^2 (Claude)
 - 261211 [수정] 차량 EMS 버튼 입력 끔 (입력 플로팅으로 EMS 켜져 조향이 셀프 파킹 각으로 감) (Claude)
 - 261211 [수정] 리모컨 채널 번호를 리모컨 기본 Mixes · Mode 1 스틱에 맞춤 (Claude)
@@ -47,5 +48,4 @@
 - 261209 [수정] 구동 모드 번호를 vcu_drive_mode(0 RPM / 1 Torque) 기준으로 통일 : 리모컨 · J1939 DrvMot_Mode · MON · DBC (TREEZE_PJJ, Claude)
 - 261209 [개발] ctrl_mode 리모컨 제어 (조향 모드 · 기어 · P/정지 감속 · SE/정렬 대기 · 제로턴 · 바퀴 속도 비율) (Claude, 실기 미검증)
 - 261209 [수정] 리모컨 끊김 · 시작 시 스틱 원시값 초기값을 중심(992)으로 (Claude)
-- 261209 [개발] 차량 EMS 버튼(DIO_SP_6) 적용, 부저(DO_RO_1) EMS 우선 · 리모컨 SH (Claude)
 <!-- recent-updates:end -->
