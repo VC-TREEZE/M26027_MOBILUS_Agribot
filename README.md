@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261214 [수정] MOBILUS_MON 송신 스케줄 20ms / 50·100ms 두 그룹으로 분리 (Claude, 실기 미검증)
 - 261214 [수정] 제로턴 최대 속도 4 → 1 m/s (Claude, 실기 미검증)
 - 261214 [작성] 고객사 킥오프용 J1939 명령 · 모니터링 인터페이스 문서 (Claude)
 - 261211 [수정] 조향 기본 각속도 35 deg/s · 가감속 120 deg/s^2 (Claude)
@@ -47,5 +48,4 @@
 - 261209 [수정] 조향 + = 오른쪽 CMD · MON · DBC 통일, MON 조향 신호 채움, 최대 속도 10 m/s 고정 · 끊김 1000 ms DBC 반영 (Claude)
 - 261209 [개발] MOBILUS_CMD 명령 제어 Bulk 처리 (proc_comm.cmd 파싱, 제어권 요청 · EMS, ctrl_cmd_ctrl_bulk) (Claude, 실기 미검증)
 - 261209 [수정] 구동 모드 번호를 vcu_drive_mode(0 RPM / 1 Torque) 기준으로 통일 : 리모컨 · J1939 DrvMot_Mode · MON · DBC (TREEZE_PJJ, Claude)
-- 261209 [개발] ctrl_mode 리모컨 제어 (조향 모드 · 기어 · P/정지 감속 · SE/정렬 대기 · 제로턴 · 바퀴 속도 비율) (Claude, 실기 미검증)
 <!-- recent-updates:end -->
