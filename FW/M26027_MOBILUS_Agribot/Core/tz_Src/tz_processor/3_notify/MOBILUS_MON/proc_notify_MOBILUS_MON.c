@@ -7,30 +7,49 @@
  *  - 제어 모드별 (M26016 VCU monitoring 과 같음) : Bulk(리모컨 · 명령 제어 Bulk, vcu_ctrl_mode = 0) 일 때 BULK_DRV_ST · BULK_STR_ST 를 채움
  *    Individual(vcu_ctrl_mode = 1) 전용 메시지는 없음 : 바퀴별 값은 모드와 관계없는 모터 공통 메시지 (DRV_MOT_ST ~ ST4 · STEER_MOT_ST)
  *  - 부호 : 조향 오른쪽 +, 차속 · 바퀴 속도 · RPM 전진 + (기어 R = -), 모터 공통 메시지는 제어 모드와 관계없이 채움
- *  - 송신 순서 (100ms 1주기, DBC GenMsgCycleTime 기준)
- *      0ms  : SYS_ST / BULK_DRV_ST / BULK_STR_ST (20ms)
- *      2ms  : DRV_MOT_ST / DRV_MOT_ST2 (50ms)
- *      4ms  : DRV_MOT_ST3 / DRV_MOT_ST4 (50ms)
- *      6ms  : STEER_MOT_ST (50ms) / COMMUNICATION_ST (100ms)
- *      8ms  : BAT_ST (100ms)
- *      20ms, 40ms : 20ms 메시지
- *      50ms : DRV_MOT_ST / DRV_MOT_ST2,  52ms : DRV_MOT_ST3 / DRV_MOT_ST4,  54ms : STEER_MOT_ST
- *      60ms, 80ms : 20ms 메시지
+ */
+
+/*
+ * 송신 스케줄 (DBC GenMsgCycleTime 기준) : 한 스텝에 패킷 1개 (FDCAN 송신 FIFO 3칸, CAN1 다른 송신과 겹침 방지)
+ *  - 20ms 그룹 (_STEP_NOTIFY_MOBILUS_MON_20) : 시작 지연 MOBILUS_MON_20_START_MS(0ms) 후 2ms 간격, 20ms 1주기
+ *      0 : SYS_ST,  2 : BULK_DRV_ST,  4 : BULK_STR_ST  -> 16ms 대기 (2 + 2 + 16 = 20)
+ *  - 50/100ms 그룹 (_STEP_NOTIFY_MOBILUS_MON_50) : 시작 지연 MOBILUS_MON_50_START_MS(1ms) 후 2ms 간격, 100ms 1주기
+ *      0 : DRV_MOT_ST,  2 : DRV_MOT_ST2,  4 : DRV_MOT_ST3,  6 : DRV_MOT_ST4,  8 : STEER_MOT_ST (50ms)
+ *      10 : COMMUNICATION_ST,  12 : BAT_ST (100ms)  -> 38ms 대기 (2 x 6 + 38 = 50)
+ *      50 : DRV_MOT_ST,  52 : DRV_MOT_ST2,  54 : DRV_MOT_ST3,  56 : DRV_MOT_ST4,  58 : STEER_MOT_ST  -> 42ms 대기 (2 x 4 + 42 = 50)
+ *  - 20ms 그룹은 짝수 ms, 50/100ms 그룹은 홀수 ms 에 송신 (시작 1ms 차이, 두 그룹 대기 시간은 모두 짝수 ms)
+ *  - 두 그룹은 같은 tick(_tick_now_MOBILUS_MON) 에서 시작하고, 대기는 이전 송신 예정 시각부터 셈 (루프 지연이 쌓이지 않아 1주기 = 20 / 100ms 유지)
+ *  - 예정 시각보다 MOBILUS_MON_RESYNC_MS 넘게 늦으면 두 그룹을 STEP0 부터 다시 시작 (짝수 / 홀수 ms 엇갈림 다시 맞춤)
  */
 
 
-st_timer _timer_notify_MOBILUS_MON;
-void Set_Wait_Time_Notify_MOBILUS_MON(uint32_t delay)
-{
-	_timer_notify_MOBILUS_MON.delay_ms = delay;
-	_timer_notify_MOBILUS_MON.start_tick = HAL_GetTick();
-}
-uint8_t Check_Wait_Time_Notify_MOBILUS_MON(void)
-{
-	uint32_t get_tick = HAL_GetTick();
-	uint32_t diff_time = CAL_DIFF_TIMER_TICK(_timer_notify_MOBILUS_MON.start_tick, get_tick);
+st_timer _timer_notify_MOBILUS_MON_20;		// 20ms 그룹
+st_timer _timer_notify_MOBILUS_MON_50;		// 50/100ms 그룹
+uint32_t _tick_now_MOBILUS_MON = 0;		// Notify_Data_MOBILUS_MON 시작 시 tick : 두 그룹이 같은 tick 사용
+uint8_t _is_resync_MOBILUS_MON = false;		// 송신 예정 시각보다 크게 늦음 -> 두 그룹 STEP0 부터 다시
 
-	if(diff_time < _timer_notify_MOBILUS_MON.delay_ms)
+// 시작 : 현재 tick 기준 delay 후
+static void Set_Wait_Time_Notify_MOBILUS_MON(pst_timer timer, uint32_t delay)
+{
+	timer->delay_ms = delay;
+	timer->start_tick = _tick_now_MOBILUS_MON;
+}
+// 다음 송신 : 이번 송신 예정 시각 기준 delay 후 (루프 지연 누적 없음)
+static void Next_Wait_Time_Notify_MOBILUS_MON(pst_timer timer, uint32_t delay)
+{
+	timer->start_tick += timer->delay_ms;
+	timer->delay_ms = delay;
+
+	if(CAL_DIFF_TIMER_TICK(timer->start_tick, _tick_now_MOBILUS_MON) > MOBILUS_MON_RESYNC_MS)
+	{
+		_is_resync_MOBILUS_MON = true;
+	}
+}
+static uint8_t Check_Wait_Time_Notify_MOBILUS_MON(pst_timer timer)
+{
+	uint32_t diff_time = CAL_DIFF_TIMER_TICK(timer->start_tick, _tick_now_MOBILUS_MON);
+
+	if(diff_time < timer->delay_ms)
 	{
 		return TIMER_WAIT;
 	}
@@ -38,7 +57,8 @@ uint8_t Check_Wait_Time_Notify_MOBILUS_MON(void)
 }
 
 
-uint8_t _STEP_NOTIFY_MOBILUS_MON = 0;
+uint8_t _STEP_NOTIFY_MOBILUS_MON_20 = 0;		// 20ms 그룹 스텝
+uint8_t _STEP_NOTIFY_MOBILUS_MON_50 = 0;		// 50/100ms 그룹 스텝
 uint8_t _ctrl_mode_prev_MOBILUS_MON = 0;		// 이전 제어 모드 (0 Bulk, 1 Individual) : 바뀌면 이전 모드 송신 값 초기화
 
 static void Init_Bulk_ST_MOBILUS_MON(void);
@@ -52,10 +72,14 @@ void Initialize_Notify_MOBILUS_MON(void)
 	Init_Individual_ST_MOBILUS_MON();
 	_ctrl_mode_prev_MOBILUS_MON = proc_comm.vcu_ctrl_mode;
 
-	_STEP_NOTIFY_MOBILUS_MON = STEP0;
-	_timer_notify_MOBILUS_MON.start_tick = 0;
-	_timer_notify_MOBILUS_MON.delay_ms = 0;
+	_STEP_NOTIFY_MOBILUS_MON_20 = STEP0;
+	_STEP_NOTIFY_MOBILUS_MON_50 = STEP0;
+	_timer_notify_MOBILUS_MON_20.start_tick = 0;
+	_timer_notify_MOBILUS_MON_20.delay_ms = 0;
+	_timer_notify_MOBILUS_MON_50.start_tick = 0;
+	_timer_notify_MOBILUS_MON_50.delay_ms = 0;
 }
+
 
 
 // 물리값 -> J1939 원시값 (raw = (값 - Offset) / Factor, 0 ~ 65535 제한)
@@ -377,150 +401,216 @@ void Notify_VCU_BAT_ST_0x18FF4580(void)
 }
 
 
+
+// 20ms 그룹 : SYS_ST / BULK_DRV_ST / BULK_STR_ST (스텝당 1개)
+static void Notify_Step_20_MOBILUS_MON(void)
+{
+	pst_timer timer = &_timer_notify_MOBILUS_MON_20;
+
+	switch(_STEP_NOTIFY_MOBILUS_MON_20)
+	{
+		case STEP0:		// 시작 지연
+			{
+				Set_Wait_Time_Notify_MOBILUS_MON(timer, MOBILUS_MON_20_START_MS);
+				_STEP_NOTIFY_MOBILUS_MON_20++;
+			}
+			break;
+		case STEP1:		// 0ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_SYS_ST_0x0CFF3080();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_20++;
+			}
+			break;
+		case STEP2:		// 2ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_BULK_DRV_ST_0x0CFF3580();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_20++;
+			}
+			break;
+		case STEP3:		// 4ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_BULK_STR_ST_0x0CFF3680();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 16);		// 2 + 2 + 16 = 20ms
+				_STEP_NOTIFY_MOBILUS_MON_20 = STEP1;
+			}
+			break;
+		default:
+			{
+				_STEP_NOTIFY_MOBILUS_MON_20 = STEP0;
+			}
+			break;
+	}
+}
+
+// 50/100ms 그룹 : DRV_MOT_ST ~ ST4 / STEER_MOT_ST (50ms), COMMUNICATION_ST / BAT_ST (100ms) (스텝당 1개)
+static void Notify_Step_50_MOBILUS_MON(void)
+{
+	pst_timer timer = &_timer_notify_MOBILUS_MON_50;
+
+	switch(_STEP_NOTIFY_MOBILUS_MON_50)
+	{
+		case STEP0:		// 시작 지연 (20ms 그룹과 1ms 차이)
+			{
+				Set_Wait_Time_Notify_MOBILUS_MON(timer, MOBILUS_MON_50_START_MS);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP1:		// 0ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_DRV_MOT_ST_0x18FF3A80();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP2:		// 2ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_DRV_MOT_ST2_0x18FF3B80();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP3:		// 4ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_DRV_MOT_ST3_0x18FF3C80();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP4:		// 6ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_DRV_MOT_ST4_0x18FF3D80();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP5:		// 8ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_STEER_MOT_ST_0x18FF4080();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP6:		// 10ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_COMMUNICATION_ST_0x18FF3180();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP7:		// 12ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_BAT_ST_0x18FF4580();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 38);		// 2 x 6 + 38 = 50ms
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP8:		// 50ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_DRV_MOT_ST_0x18FF3A80();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP9:		// 52ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_DRV_MOT_ST2_0x18FF3B80();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP10:	// 54ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_DRV_MOT_ST3_0x18FF3C80();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP11:	// 56ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_DRV_MOT_ST4_0x18FF3D80();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 2);
+				_STEP_NOTIFY_MOBILUS_MON_50++;
+			}
+			break;
+		case STEP12:	// 58ms
+			{
+				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON(timer))	{	break;	}
+
+				Notify_VCU_STEER_MOT_ST_0x18FF4080();
+
+				Next_Wait_Time_Notify_MOBILUS_MON(timer, 42);		// 2 x 4 + 42 = 50ms, 100ms 에서 STEP1 부터 다시
+				_STEP_NOTIFY_MOBILUS_MON_50 = STEP1;
+			}
+			break;
+		default:
+			{
+				_STEP_NOTIFY_MOBILUS_MON_50 = STEP0;
+			}
+			break;
+	}
+}
+
+
 uint8_t Notify_Data_MOBILUS_MON(void)
 {
 	uint8_t comm_result = true;
 
 	Check_Ctrl_Mode_MOBILUS_MON();
 
-	switch(_STEP_NOTIFY_MOBILUS_MON)
+	_tick_now_MOBILUS_MON = HAL_GetTick();
+	if(_is_resync_MOBILUS_MON == true)
 	{
-		case STEP0:		// 0ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_SYS_ST_0x0CFF3080();
-				Notify_VCU_BULK_DRV_ST_0x0CFF3580();
-				Notify_VCU_BULK_STR_ST_0x0CFF3680();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(2);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP1:		// 2ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_DRV_MOT_ST_0x18FF3A80();
-				Notify_VCU_DRV_MOT_ST2_0x18FF3B80();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(2);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP2:		// 4ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_DRV_MOT_ST3_0x18FF3C80();
-				Notify_VCU_DRV_MOT_ST4_0x18FF3D80();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(2);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP3:		// 6ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_STEER_MOT_ST_0x18FF4080();
-				Notify_VCU_COMMUNICATION_ST_0x18FF3180();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(2);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP4:		// 8ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_BAT_ST_0x18FF4580();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(12);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP5:		// 20ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_SYS_ST_0x0CFF3080();
-				Notify_VCU_BULK_DRV_ST_0x0CFF3580();
-				Notify_VCU_BULK_STR_ST_0x0CFF3680();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(20);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP6:		// 40ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_SYS_ST_0x0CFF3080();
-				Notify_VCU_BULK_DRV_ST_0x0CFF3580();
-				Notify_VCU_BULK_STR_ST_0x0CFF3680();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(10);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP7:		// 50ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_DRV_MOT_ST_0x18FF3A80();
-				Notify_VCU_DRV_MOT_ST2_0x18FF3B80();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(2);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP8:		// 52ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_DRV_MOT_ST3_0x18FF3C80();
-				Notify_VCU_DRV_MOT_ST4_0x18FF3D80();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(2);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP9:		// 54ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_STEER_MOT_ST_0x18FF4080();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(6);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP10:	// 60ms
-			{
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_SYS_ST_0x0CFF3080();
-				Notify_VCU_BULK_DRV_ST_0x0CFF3580();
-				Notify_VCU_BULK_STR_ST_0x0CFF3680();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(20);
-				_STEP_NOTIFY_MOBILUS_MON++;
-			}
-			break;
-		case STEP11:	// 80ms
-			{
-				//Tiemer Waite//
-				if(TIMER_END != Check_Wait_Time_Notify_MOBILUS_MON())	{	break;	}
-
-				Notify_VCU_SYS_ST_0x0CFF3080();
-				Notify_VCU_BULK_DRV_ST_0x0CFF3580();
-				Notify_VCU_BULK_STR_ST_0x0CFF3680();
-
-				Set_Wait_Time_Notify_MOBILUS_MON(20);
-				_STEP_NOTIFY_MOBILUS_MON = STEP0;		// 100ms 에서 다시 시작
-			}
-			break;
+		_is_resync_MOBILUS_MON = false;
+		_STEP_NOTIFY_MOBILUS_MON_20 = STEP0;
+		_STEP_NOTIFY_MOBILUS_MON_50 = STEP0;
 	}
+
+	Notify_Step_20_MOBILUS_MON();		// 짝수 ms 송신
+	Notify_Step_50_MOBILUS_MON();		// 홀수 ms 송신
+
 	return comm_result;
 }
