@@ -19,7 +19,7 @@
  *  구동 (바퀴별, VCU 와 같이 바퀴마다 기어 · 모드)
  *   - 속도 모드 (Mode 0) : 목표 속도 DrvMotX_Speed_Cmd (최대 속도 이하), 토크 모드 (Mode 1) : 가속 % DrvMotX_Torque_Cmd
  *   - 브레이크 : DrvMotX_BrkTorq_Cmd % (역토크, > 0 이면 가속 무시 -> 정지 후 위치 고정)
- *   - 바퀴 최대 속도 = max_spd_mps_cmd (VCU 상한 10 m/s)
+ *   - 바퀴 최대 속도 = max_spd_mps_cmd (VCU 상한 10 m/s, 구동 채널에서 5.0 m/s 로 다시 제한)
  *   - 모드 바뀜 / 제어권 얻음 : 그 바퀴의 가속 · 목표 속도가 모두 0 을 한 번 받을 때까지 구동 0 (Bulk 와 같음)
  *   - 기어 P (메시지 끊김 포함) : 주행 중이면 브레이크 순차 증가 (CTRL_STOP_BRK_STEP_PCT / CTRL_STOP_BRK_PERIOD_MS), 정지하면 P 위치 고정
  */

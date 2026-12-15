@@ -77,7 +77,7 @@
 
 // 최대 속도 (우 스틱 종방향 : 아래 끝 0 % = MIN, 위 끝 100 % = MAX)
 #define RMT_CRSF_MAX_SPD_MIN_MPS		(1.0f)		// 최대 속도 설정 최소 m/s
-#define RMT_CRSF_MAX_SPD_MAX_MPS		(10.0f)		// 최대 속도 설정 최대 m/s
+#define RMT_CRSF_MAX_SPD_MAX_MPS		(5.0f)		// 최대 속도 설정 최대 m/s (구동 상한 CANOPEN_DRV_DEF_MAX_SPEED_MPS 와 같게)
 
 
 void Initialize_RMT_CRSF(void);

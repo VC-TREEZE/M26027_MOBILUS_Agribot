@@ -43,7 +43,7 @@
  *  Ctrl_Stop_DRV_CH(ch)          정상정지 0x10 (FailSafe 용, 정지 후 유지력 없음). 해제 = Ctrl_Release_DRV_CH
  *                                평소 정지는 Ctrl_Brake_DRV_CH (제동 -> 위치 고정)
  *
- *  설정  Ctrl_Set_Limit_DRV_CH(ch, max_speed_mps, acc_mps2, dec_mps2)   0 = 기본값 (13.9 m/s, 5.0, 5.0 m/s^2)
+ *  설정  Ctrl_Set_Limit_DRV_CH(ch, max_speed_mps, acc_mps2, dec_mps2)   0 = 기본값 (5.0 m/s, 5.0, 5.0 m/s^2), 최대 속도는 5.0 m/s 상한
  *
  *  상태  IS_Ready_DRV_CH(ch)                통신 정상 + Init 완료
  *        IS_Lock_DRV_CH(ch)                 위치 고정 성립 (위치 고정 요청 + TPDO3 모드 에코 0x03)
@@ -133,7 +133,7 @@
  * --------------------------------------------------------------------------------------------
  *  Ctrl_Set_Limit_CANOPEN_DRV_XX(float max_speed_mps, float acc_mps2, float dec_mps2)
  *      최대 속도 m/s / 가속 m/s^2 / 감속 m/s^2 -> 0.1Hz 변환 후 RPDO2 (값 변경 시에만 송신)
- *      Default : CANOPEN_DRV_DEF_MAX_SPEED_MPS 13.9 (50 km/h) / CANOPEN_DRV_DEF_ACC_MPS2 5.0 / CANOPEN_DRV_DEF_DEC_MPS2 5.0
+ *      Default : CANOPEN_DRV_DEF_MAX_SPEED_MPS 5.0 (상한) / CANOPEN_DRV_DEF_ACC_MPS2 5.0 / CANOPEN_DRV_DEF_DEC_MPS2 5.0
  *
  *  Ctrl_Set_Current_Limit_CANOPEN_DRV_XX(uint16_t current_limit_001A, uint16_t current_rate_001A_s)
  *      current_limit_001A  : 최대 부하전류 0.01A -> SDO 0x406B (0 = 송신 안 함, PC 설정값 24.50A 유지)
@@ -555,7 +555,7 @@ void Example_Drive_Ctrl_CANOPEN_DRV(void)
 
 // [예제 7] 시나리오 (4륜) : 속도 1 -> 5 -> 20 m/s -> 브레이크 10% -> 100% (정지 -> 위치 고정)
 //  -> 재출발 1 m/s -> 긴급정지 (0x11) -> 해제 (가속 0) -> P
-//  - 속도는 드라이버 최대속도(CANOPEN_DRV_DEF_MAX_SPEED_MPS 13.9 m/s = 50 km/h)에서 제한된다.
+//  - 속도는 드라이버 최대속도(CANOPEN_DRV_DEF_MAX_SPEED_MPS 5.0 m/s)에서 제한된다.
 //  - 확인 : Get_Act_DRV_CH(ch) / Get_Speed_Mps_DRV_CH(ch) / proc_comm.drv_motor[ch].brake_torque_001a_cmd
 uint8_t _STEP_EX_Scenario_CANOPEN_DRV = 0;
 void Example_Scenario_CANOPEN_DRV(void)

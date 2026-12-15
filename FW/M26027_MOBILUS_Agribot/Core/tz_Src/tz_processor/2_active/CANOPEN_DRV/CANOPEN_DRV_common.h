@@ -88,7 +88,7 @@
 #define CANOPEN_DRV_01HZ_PER_WHEEL_RPM	(50.0f)		// 바퀴 1RPM = 정류주파수 5.0Hz (극수 P=20, 감속비 G=5)
 
 // Default 제한값 (부팅 / 통신 재연결 시 Init 에서 송신)
-#define CANOPEN_DRV_DEF_MAX_SPEED_MPS	(13.9f)		// 0x2008 최대 속도 m/s (13.9 m/s = 50 km/h)
+#define CANOPEN_DRV_DEF_MAX_SPEED_MPS	(5.0f)		// 0x2008 최대 속도 m/s = 기본값이자 상한 (261215 무부하 실측 PWM 100 % 에서 5.0 m/s)
 #define CANOPEN_DRV_DEF_ACC_MPS2		(5.0f)		// 0x2006 가속 m/s^2
 #define CANOPEN_DRV_DEF_DEC_MPS2		(5.0f)		// 0x2007 감속 m/s^2
 #define CANOPEN_DRV_DEF_CURRENT_LIMIT	(0U)		// 0x406B 0.01A, 0: PC 설정값(24.50A) 유지 (SDO 미전송)

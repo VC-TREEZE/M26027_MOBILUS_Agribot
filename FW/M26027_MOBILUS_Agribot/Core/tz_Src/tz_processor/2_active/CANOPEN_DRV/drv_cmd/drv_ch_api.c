@@ -157,6 +157,8 @@ static uint8_t Release_Ch_DRV_CH(pst_proc_drv_motor drv, const st_DRV_CH_ARG *ar
 static uint8_t Limit_Ch_DRV_CH(pst_proc_drv_motor drv, const st_DRV_CH_ARG *arg)
 {
 	drv->max_speed_mps_cmd = (arg->max_speed_mps > 0.0f) ? arg->max_speed_mps : 0.0f;
+	// 상한 : 무부하 실측 최고 속도 (PWM 100 %) - 리모컨 / VCU / USER_CMD 모두 여기서 막음
+	if(drv->max_speed_mps_cmd > CANOPEN_DRV_DEF_MAX_SPEED_MPS)	{drv->max_speed_mps_cmd = CANOPEN_DRV_DEF_MAX_SPEED_MPS;}
 	drv->acc_mps2_cmd = (arg->acc_mps2 > 0.0f) ? arg->acc_mps2 : 0.0f;
 	drv->dec_mps2_cmd = (arg->dec_mps2 > 0.0f) ? arg->dec_mps2 : 0.0f;
 	return DRV_CMD_OK;
