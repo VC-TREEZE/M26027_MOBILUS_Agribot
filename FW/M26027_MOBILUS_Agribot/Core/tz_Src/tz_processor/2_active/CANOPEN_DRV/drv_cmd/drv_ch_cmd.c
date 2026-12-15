@@ -50,6 +50,8 @@ uint8_t _STEP_Active_Ch_Cmd_CANOPEN_DRV = 0;
 static uint8_t _stop_cmd_prev_CANOPEN_DRV[DRV_CH_CNT];			// 정상정지 송신 완료
 static uint8_t _emg_cmd_prev_CANOPEN_DRV[DRV_CH_CNT];			// 긴급정지 송신 완료
 static uint8_t _release_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 고정 해제 모드 전환 실패 (가속 0 이 될 때까지 재시도 안 함)
+static uint8_t _acc_on_prev_CANOPEN_DRV[DRV_CH_CNT];			// 가속 신호 > 0 이어지는 중
+static uint32_t _acc_on_tick_CANOPEN_DRV[DRV_CH_CNT];			// 가속 신호 > 0 시작 시각 (고정 해제 유지 시간 계수)
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -203,10 +205,27 @@ static uint8_t Brake_Act_CANOPEN_DRV(pst_proc_drv_motor drv, uint8_t act_cmd_pre
 	return DRV_ACT_BRAKE;
 }
 
-// 위치 고정 해제 요청 : 가속 신호 > 0, 또는 기어 N + 브레이크 0 (N 은 관성으로 풀림)
-static uint8_t Lock_Release_Req_CANOPEN_DRV(pst_proc_drv_motor drv, int16_t drive_cmd, float brake_pct)
+// 가속 신호 유지 : 가속 > 0 이 DRV_LOCK_RELEASE_ACC_MS 동안 끊김 없이 이어지면 true
+//  리모컨 스틱이 중앙에서 튀어 0 / 0 초과를 오가는 신호로 고정이 풀렸다 걸렸다 하지 않게 함 (261215 실측)
+static uint8_t Acc_Hold_CANOPEN_DRV(uint8_t w, int16_t drive_cmd)
 {
-	if(drive_cmd > 0)	{return true;}
+	if(drive_cmd <= 0)
+	{
+		_acc_on_prev_CANOPEN_DRV[w] = false;
+		return false;
+	}
+	if(_acc_on_prev_CANOPEN_DRV[w] != true)
+	{
+		_acc_on_prev_CANOPEN_DRV[w] = true;
+		_acc_on_tick_CANOPEN_DRV[w] = HAL_GetTick();
+	}
+	return (CAL_DIFF_TIMER_TICK(_acc_on_tick_CANOPEN_DRV[w], HAL_GetTick()) >= DRV_LOCK_RELEASE_ACC_MS) ? true : false;
+}
+
+// 위치 고정 해제 요청 : 가속 신호 유지 (acc_hold), 또는 기어 N + 브레이크 0 (N 은 관성으로 풀림)
+static uint8_t Lock_Release_Req_CANOPEN_DRV(pst_proc_drv_motor drv, uint8_t acc_hold, float brake_pct)
+{
+	if(acc_hold == true)	{return true;}
 	if((drv->gear_cmd == DRV_CH_GEAR_N) && (brake_pct <= 0.0f))	{return true;}
 	return false;
 }
@@ -222,6 +241,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	uint8_t release_mode;						// 고정 해제 시 전환할 모드 DRV_MOT_MODE_VELOCITY / TORQUE
 	uint8_t drive_mode;							// 주행 모드 DRV_MOT_MODE_VELOCITY / TORQUE (가속 모드)
 	int16_t ramp_cmd;							// 주행 지령 (토크 모드 = 램프 값, 속도 모드 = drive_cmd)
+	uint8_t acc_hold;							// 가속 신호 DRV_LOCK_RELEASE_ACC_MS 유지 (고정 해제용)
 
 	if(drv->ready_st != true)
 	{
@@ -232,6 +252,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		_stop_cmd_prev_CANOPEN_DRV[w] = false;
 		_emg_cmd_prev_CANOPEN_DRV[w] = false;
 		_release_fail_prev_CANOPEN_DRV[w] = false;
+		_acc_on_prev_CANOPEN_DRV[w] = false;
 		drv->torque_ramp_001a_cmd = 0;
 		return;
 	}
@@ -251,7 +272,8 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	drive_cmd = (drv->mode_cmd == DRV_CH_MODE_TORQUE) ? Cmd_Clamp_CANOPEN_DRV(drv->torque_001a_cmd)
 													  : Cmd_Clamp_CANOPEN_DRV(Drv_Mps_To_01Hz(drv->speed_mps_cmd));
 	if(brake_pct > 0.0f)	{drive_cmd = 0;}
-	if(Lock_Release_Req_CANOPEN_DRV(drv, drive_cmd, brake_pct) != true)	{_release_fail_prev_CANOPEN_DRV[w] = false;}		// 해제 요청이 없어지면 다시 시도 가능
+	acc_hold = Acc_Hold_CANOPEN_DRV(w, drive_cmd);
+	if(Lock_Release_Req_CANOPEN_DRV(drv, acc_hold, brake_pct) != true)	{_release_fail_prev_CANOPEN_DRV[w] = false;}		// 해제 요청이 없어지면 다시 시도 가능
 
 	// 토크 모드 램프 : 주행 중이면 이전 램프 값에서, 아니면 0 에서 시작 (브레이크 > 0 이면 아래 판단에서 제동이 우선)
 	ramp_cmd = drive_cmd;
@@ -309,9 +331,10 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	}
 	else if((act_cmd_prev == DRV_ACT_LOCK) || (act_cmd_prev == DRV_ACT_EMG) || (act_cmd_prev == DRV_ACT_RELEASE))
 	{
-		// 고정 / 긴급정지 후 유지 : 가속 신호 또는 N + 브레이크 0 이면 해제 (긴급정지 후는 가속 신호만, 이 채널 모드 전환 확인 후 주행)
-		if((Lock_Release_Req_CANOPEN_DRV(drv, drive_cmd, brake_pct) == true) &&
-		   ((act_cmd_prev != DRV_ACT_EMG) || (drive_cmd > 0)) && (_release_fail_prev_CANOPEN_DRV[w] != true))
+		// 고정 / 긴급정지 후 유지 : 가속 신호 DRV_LOCK_RELEASE_ACC_MS 유지 또는 N + 브레이크 0 이면 해제
+		//  (긴급정지 후는 가속 신호만, 이 채널 모드 전환 확인 후 주행)
+		if((Lock_Release_Req_CANOPEN_DRV(drv, acc_hold, brake_pct) == true) &&
+		   ((act_cmd_prev != DRV_ACT_EMG) || (acc_hold == true)) && (_release_fail_prev_CANOPEN_DRV[w] != true))
 		{
 			act_cmd = DRV_ACT_RELEASE;
 			if(Mode_Ready_CANOPEN_DRV(ch->proc, release_mode) == true)
