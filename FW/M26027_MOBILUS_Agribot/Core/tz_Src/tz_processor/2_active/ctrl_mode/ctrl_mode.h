@@ -22,6 +22,12 @@
 
 #define STEER_ALIGN_TOL_DEG			(3.0f)		// steer aligned : |angle_st - target| <= 3 deg (4 wheels) before drive
 
+// Debug mode : bench test with only some motors connected (vehicle = 0)
+//  1 = steer align (IS_Steer_Aligned) checks only channels in CTRL_DEBUG_CH_MASK (others not connected)
+//  0 = all 4 wheels must be aligned before drive
+#define CTRL_DEBUG_MODE				(1)
+#define CTRL_DEBUG_CH_MASK			(0x01U)		// connected channel bit : bit0 FL, bit1 FR, bit2 RL, bit3 RR (261215 bench : STR node 1 + DRV node 5 = FL)
+
 // Ctrl mode period (EMS / stop sequence / control owner) : same as drive / steer command period
 #define CTRL_MODE_PERIOD_MS			(10U)
 

@@ -148,6 +148,9 @@ uint8_t IS_Steer_Aligned(pst_proc_steer steer)
 
 	for(ch = 0; ch < PROC_CH_CNT; ch++)
 	{
+#if (CTRL_DEBUG_MODE == 1)
+		if((CTRL_DEBUG_CH_MASK & (1U << ch)) == 0U)	{continue;}		// 디버깅 모드 : 연결 안 된 채널 제외
+#endif
 		if(IS_Angle_Valid_STR_CH(ch) != true)	{return false;}
 
 		diff = Get_Angle_Deg_STR_CH(ch) - steer->whl_deg_target[ch];
