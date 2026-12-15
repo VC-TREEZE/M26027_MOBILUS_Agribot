@@ -351,9 +351,9 @@ PDO 설정 저장(선택, 펌웨어 미사용): `23 10 10 01 73 61 76 65` ("save
 | 1 | `STOP_SEND` | `0x200+N` | `10 00 00 00 00 00 00 00` | - | |
 | 2 | `STOP_WAIT` | - | - | TPDO2 B6 = `10` | 200ms, 1번부터 2회 재시도 → `MODE_SET` 에러 |
 | 3 | `RESET_SEND` | `0x600+N` | `2B CF 40 00 03 00 00 00` | `60 CF 40 00 ..` | 100ms × 3회 → `HOME_SDO` 에러. 성공 시 `IS_HOME_ACTIVE`, 시작 시각 기록 |
-| 4 | `POLL_WAIT` | - | - | - | 100ms (`HOME_POLL_MS`). 시작 후 30s 초과 → 6번 |
-| 5 | `POLL_READ` | `0x600+N` | `40 CF 40 00 00 00 00 00` | `4B CF 40 00 vv vv ..` + TPDO1 | 완료 조건 만족 → 7번, 아니면 4번. 조회 실패 → 6번 |
-| 6 | `CANCEL` | `0x600+N` | `2B CF 40 00 01 00 00 00` | `60 CF 40 00 ..` | `HOME_TIMEOUT` 또는 `HOME_SDO` 에러, `mot_state = ERROR` |
+| 4 | `POLL_WAIT` | - | - | TPDO2 B5 SQ1 | 100ms (`HOME_POLL_MS`). 시작 후 30s 초과 → 6번. SQ1이 안 눌린 것을 본 뒤 SQ1이 눌리면 → 6번 (`HOME_SQ1`) |
+| 5 | `POLL_READ` | `0x600+N` | `40 CF 40 00 00 00 00 00` | `4B CF 40 00 vv vv ..` + TPDO1/2 | 완료 조건 만족 → 7번, 아니면 4번. 조회 실패 → 6번. 500ms 지나도록 `0x40CF`가 0으로만 읽히고 SQ2 안 눌림 → 거부로 보고 1번부터 재시도(3회, `HOME_RETRY`), 초과 → 6번 (`HOME_REJECT`) |
+| 6 | `CANCEL` | `0x600+N` | `2B CF 40 00 01 00 00 00` | `60 CF 40 00 ..` | `HOME_TIMEOUT` / `HOME_SDO` / `HOME_REJECT` / `HOME_SQ1` 에러, `mot_state = ERROR` |
 | 7 | `END` | - | - | - | `IS_HOMED = true`, `mot_state = IDLE` |
 
 **원점 완료 조건** (매뉴얼에 명시 없음 → 실차에서 확인 후 조정)
@@ -363,8 +363,13 @@ PDO 설정 저장(선택, 펌웨어 미사용): `23 10 10 01 73 61 76 65` ("save
 | 시작 후 경과 시간 | ≥ 500ms | `CANOPEN_STR_HOME_MIN_MS` |
 | `0x40CF` 읽기 값 | = 0 | - |
 | TPDO1 회전속도 | = 0 | - |
-| TPDO1 위치 | \|위치\| ≤ 100 count | `CANOPEN_STR_HOME_POS_TOL` |
+| TPDO2 리미트 | SQ2 눌림 (B5 bit1 = 0) | `CANOPEN_STR_LIMIT_SQ2_BIT` |
 | 최대 시간 | 30000ms (1체배 기준 전 행정 약 9.6s) | `CANOPEN_STR_HOME_TIMEOUT_MS` |
+
+- 위치로는 판정하지 않는다. 261215 이전에는 "SQ2 눌림 또는 \|위치\| ≤ 100"이었다.
+  드라이버가 원점 명령을 거부(EMCY `05 10 00 14 22 ..`, `0x40CF` 즉시 0)했을 때 SQ1 끝에서 위치 -20으로 완료 판정되어,
+  중앙 지령이 SQ1에 막혀 고정됐다(`CAN_Log_20261215_190808_조향영점 오류.trc`, NMT 시작 25ms 뒤 원점 명령에서 2회 발생).
+- 드라이버는 SQ2 감지 순간 위치를 0으로 리셋하고 감속 정지하므로 정지 위치가 0을 조금 지나친다(FL 실측 -205).
 
 다른 리셋 명령: `2B CF 40 00 02 ..` SQ1 쪽 리셋, `2B CF 40 00 04 ..` 스트로크 측정.
 전원 투입 시 드라이버가 스스로 SQ2로 이동하는지(`0x00C0`의 "전원 투입 후 시작점 탐색") 첫 시험에서 확인한다.
@@ -504,7 +509,7 @@ RPDO1 (`0x200+N`, DLC 8)
 | 원점 | `CANOPEN_STR_HOME_POLL_MS` | 100 ms | 0x40CF 조회 주기 |
 | 원점 | `CANOPEN_STR_HOME_MIN_MS` | 500 ms | 완료 판정 최소 시간 |
 | 원점 | `CANOPEN_STR_HOME_TIMEOUT_MS` | 30000 ms | 원점 시간 초과 |
-| 원점 | `CANOPEN_STR_HOME_POS_TOL` | 100 count | 원점 완료 위치 허용 오차 |
+| 원점 | `CANOPEN_STR_HOME_RETRY` | 3 | 원점 명령 거부 시 재시도 횟수 |
 | 위치 | `CANOPEN_STR_POS_REQUIRE_HOME` | 1 | 원점 전 위치 명령 거부 |
 | 위치 | `CANOPEN_STR_POS_MARGIN` | 500 count | 소프트 리밋 여유 |
 | 기본값 | `CANOPEN_STR_DEF_MAX_SPEED_RPM` | 1500 RPM | 최대 속도 |
@@ -641,6 +646,8 @@ Windows 프로그램으로 실차 시험 후 "실차 결과"를 채우고, 설�
 | `STR_MOT_ERR_HOME_SDO` | 5 | 원점 SDO 실패 |
 | `STR_MOT_ERR_HOME_TIMEOUT` | 6 | 원점 시간 초과 |
 | `STR_MOT_ERR_LIMIT_SDO` | 7 | 전류 제한 SDO 실패 |
+| `STR_MOT_ERR_HOME_REJECT` | 11 | 원점 명령 거부 (`0x40CF`가 0으로만 읽힘, 3회 재시도 후) |
+| `STR_MOT_ERR_HOME_SQ1` | 12 | 원점(SQ2) 이동 중 반대편 SQ1 눌림 |
 
 ```c
 if(IS_Ready_CANOPEN_STR_XX())                       // 통신 정상 + Init 완료
