@@ -155,6 +155,7 @@ static int16_t Torque_Ramp_CANOPEN_DRV(int16_t ramp, int16_t target)
 //  남은 속도 비율 (최대 속도 - 현재 속도) / 구간 만큼 1 -> 0 으로 줄인다. (최대 속도에서 토크 0 으로 끊겨 가다 멈추다 반복 방지)
 //  구간 아래 = 그대로 (급출력 가능), 최대 속도 이상 = 0. 기어 반대 방향(-) 속도는 줄이지 않음.
 //  드라이버 쪽 과속 보호 (Torque_Overspeed_Guard, 최대 속도 초과 = 0) 는 마지막 안전장치로 그대로 둔다.
+//  줄인 값은 램프 값에도 넣는다 (DRIVE 송신부). 램프만 15A 로 쌓여 있다가 속도가 내려오면 한꺼번에 나가는 것 방지 (261215 실기).
 static int16_t Torque_Speed_Taper_CANOPEN_DRV(pst_proc_drv_motor drv, int16_t torque)
 {
 	float max_mps = (drv->max_speed_mps_cmd > 0.0f) ? drv->max_speed_mps_cmd : CANOPEN_DRV_DEF_MAX_SPEED_MPS;
@@ -440,7 +441,12 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		case DRV_ACT_DRIVE:
 			{
-				if(drv->mode_cmd == DRV_CH_MODE_TORQUE)	{ch->Torque(dir_gear * Torque_Speed_Taper_CANOPEN_DRV(drv, ramp_cmd));}
+				if(drv->mode_cmd == DRV_CH_MODE_TORQUE)
+				{
+					// 최대 속도 근처 토크 줄이기 : 줄인 값을 램프 값에도 넣음 (다음 주기는 줄인 값에서 다시 상승, 15A 로 바로 복귀 방지)
+					ramp_cmd = Torque_Speed_Taper_CANOPEN_DRV(drv, ramp_cmd);
+					ch->Torque(dir_gear * ramp_cmd);
+				}
 				else									{ch->Velocity(dir_gear * drive_cmd);}
 			}
 			break;
