@@ -61,8 +61,8 @@ typedef struct tag_st_proc_drv_motor
 	int8_t brake_dir_st_prev;				// 제동 시작 시 속도 방향 (+1/-1, 0 = 제동 아님) : 0 통과 감지용
 	uint8_t rollback_brk_cmd;				// 1: 가속 0 기어 반대 밀림 자동 제동 중
 	int32_t lock_position_cmd;				// 위치 고정 목표 (드라이버 원시 절대 위치)
-	uint32_t lock_wait_tick;				// 고정 대기 시작 시각 (정지 근사 시작)
-	int32_t lock_wait_position_st_prev;		// 고정 대기 시작 위치 (드라이버 원시) : 대기 중 미끄러짐 감지
+	uint32_t lock_wait_tick;				// 제동 중 위치 정지 감시 기준 시각 (홀 위치가 마지막으로 바뀐 시각)
+	int32_t lock_wait_position_st_prev;		// 제동 중 위치 정지 감시 기준 위치 (드라이버 원시)
 	uint8_t gear_cmd_prev;					// 이전 기어 (기어 변경 시 부호 판단 새로 시작)
 	int16_t torque_ramp_001a_cmd;			// 토크 모드 가속 램프 현재값 0.01A (크기, DRV_TORQUE_RAMP_001A_S)
 	uint8_t cmd_lost_st;					// 1: 명령 API 끊김 (DRV_CMD_TIMEOUT_MS) -> 제동 -> 위치 고정

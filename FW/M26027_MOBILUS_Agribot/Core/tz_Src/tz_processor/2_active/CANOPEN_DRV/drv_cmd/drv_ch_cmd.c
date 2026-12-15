@@ -58,8 +58,9 @@ static uint8_t _release_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 고정 해제 모
 //       drv->speed_01hz_st    : 현재 속도 0.1Hz (기어 진행 방향 = +)
 //  출력 drv->brake_torque_001a_cmd : 송신할 역토크 0.01A (기어 진행 방향 = +, 항상 속도 반대 방향)
 //  반환 DRV_BRK_RUN   : 제동 중
-//       DRV_BRK_STOP  : 정지 근사 |속도| <= DRV_LOCK_STOP_SPD_MPS -> 정지 직전 역토크 그대로 유지 (경사로 대기 중 버팀)
-//       DRV_BRK_CROSS : 속도 부호가 제동 시작 방향(brake_dir_st_prev)과 반대 (역토크로 0을 지나침) -> 역토크 0
+//       DRV_BRK_STOP  : 저속 |속도| <= DRV_BRK_LOCK_SPD_MPS -> 위치 고정으로 넘김
+//       DRV_BRK_CROSS : 속도 부호가 제동 시작 방향(brake_dir_st_prev)과 반대 (역토크로 0을 지나침) -> 역토크 0, 위치 고정으로 넘김
+//  ※ 홀 속도는 정지 근처에서 늦고 튄다 (마지막 홀 신호 기준, 261215 실측). 실제 정지는 Brake_Stall_CANOPEN_DRV (홀 위치)로 같이 판단
 //
 //  역토크 = 상한 DRV_BRK_MAX_001A x 브레이크% x 감쇠
 //   감쇠 : |속도| < DRV_BRK_FADE_SPD_MPS 구간에서 속도에 비례해 줄임 (최소 DRV_BRK_FADE_MIN)
@@ -71,14 +72,14 @@ uint8_t Drv_Brake_Calc(pst_proc_drv_motor drv, float brake_pct)
 	int32_t speed_st = drv->speed_01hz_st;
 	int32_t abs_speed_st = (speed_st < 0) ? -speed_st : speed_st;
 	int8_t dir_st = (speed_st > 0) ? 1 : ((speed_st < 0) ? -1 : 0);
-	int32_t stop_01hz = Drv_Mps_To_01Hz(DRV_LOCK_STOP_SPD_MPS);		// 사용자 입력 m/s -> 0.1Hz
+	int32_t stop_01hz = Drv_Mps_To_01Hz(DRV_BRK_LOCK_SPD_MPS);		// 사용자 입력 m/s -> 0.1Hz
 	int32_t fade_01hz = Drv_Mps_To_01Hz(DRV_BRK_FADE_SPD_MPS);
 	float fade;
 	float torque;
 
 	if(brake_pct > 100.0f)	{brake_pct = 100.0f;}
 
-	// 정지 근사 : 직전 역토크 유지
+	// 저속 : 위치 고정으로 넘김
 	if(abs_speed_st <= stop_01hz)	{return DRV_BRK_STOP;}
 
 	// 제동 시작 방향 기록, 방향이 바뀌면 (0 통과) 즉시 역토크 중단 -> 기어 반대 방향 구동 금지
@@ -162,64 +163,52 @@ static uint8_t Mode_Ready_CANOPEN_DRV(const st_CANOPEN_DRV_PROC *proc, uint8_t m
 	return ((proc->mot_mode_comm == mode) && (proc->mot_mode_run == mode)) ? true : false;
 }
 
-// 고정 대기 시작 : 정지 근사 시작 시각 / 위치 기록
-static void Lock_Wait_Start_CANOPEN_DRV(pst_proc_drv_motor drv)
+// 제동 중 위치 정지 감시 시작 : 기준 시각 / 홀 위치 기록 (lock_wait_* 필드 사용)
+static void Brake_Stall_Start_CANOPEN_DRV(pst_proc_drv_motor drv)
 {
 	drv->lock_wait_tick = HAL_GetTick();
 	drv->lock_wait_position_st_prev = drv->position_raw_st;
 }
 
-// 고정 대기 중 벗어남 : |속도| > 정지 근사 또는 위치 변화 > DRV_LOCK_WAIT_POS_CNT
-static uint8_t Lock_Wait_Out_CANOPEN_DRV(pst_proc_drv_motor drv)
+// 제동 중 위치 정지 : 홀 위치 변화 <= DRV_BRK_STALL_POS_CNT 가 DRV_BRK_STALL_MS 동안 이어짐
+//  위치가 움직이면 기준을 다시 잡는다. (홀 속도는 정지 근처에서 늦으므로 위치로 판단)
+static uint8_t Brake_Stall_CANOPEN_DRV(pst_proc_drv_motor drv)
 {
-	int32_t stop_01hz = Drv_Mps_To_01Hz(DRV_LOCK_STOP_SPD_MPS);
-	int32_t abs_speed_st = (drv->speed_01hz_st < 0) ? -drv->speed_01hz_st : drv->speed_01hz_st;
 	int32_t move = drv->position_raw_st - drv->lock_wait_position_st_prev;
 
 	if(move < 0)	{move = -move;}
-	if(abs_speed_st > stop_01hz)	{return true;}
-	if((DRV_LOCK_WAIT_POS_CNT > 0) && (move > DRV_LOCK_WAIT_POS_CNT))	{return true;}
-	return false;
-}
-
-// 고정 대기 중 유지 역토크가 바퀴를 미는 방향으로 움직이면 (평지에서 반대로 밀어냄) 역토크를 줄인다.
-static void Lock_Wait_Torque_CANOPEN_DRV(pst_proc_drv_motor drv)
-{
-	if(((drv->brake_torque_001a_cmd < 0) && (drv->speed_01hz_st < 0)) ||
-	   ((drv->brake_torque_001a_cmd > 0) && (drv->speed_01hz_st > 0)))
+	if(move > DRV_BRK_STALL_POS_CNT)
 	{
-		drv->brake_torque_001a_cmd = (int16_t)((float)drv->brake_torque_001a_cmd * DRV_LOCK_WAIT_TQ_DECAY);
+		Brake_Stall_Start_CANOPEN_DRV(drv);
+		return false;
 	}
+	return (CAL_DIFF_TIMER_TICK(drv->lock_wait_tick, HAL_GetTick()) >= DRV_BRK_STALL_MS) ? true : false;
 }
 
-// 제동 상태 초기화 (제동 / 고정 대기 외 상태)
+// 제동 상태 초기화 (제동 외 상태)
 static void Brake_Clear_CANOPEN_DRV(pst_proc_drv_motor drv)
 {
 	drv->brake_torque_001a_cmd = 0;
 	drv->brake_dir_st_prev = 0;
 }
 
-// 제동 / 고정 대기 판단 (brake_pct > 0) : 반환 DRV_ACT_BRAKE / LOCK_WAIT / LOCK
+// 제동 판단 (brake_pct > 0) : 반환 DRV_ACT_BRAKE / LOCK
+//  역토크 제동 -> 저속 / 0 통과 / 위치 정지 중 먼저 오는 것에서 바로 위치 고정
 static uint8_t Brake_Act_CANOPEN_DRV(pst_proc_drv_motor drv, uint8_t act_cmd_prev, float brake_pct)
 {
-	// 고정 대기 중 : 정지 근사 유지 시간 계수 (정지 직전 역토크 유지)
-	if(act_cmd_prev == DRV_ACT_LOCK_WAIT)
-	{
-		if(Lock_Wait_Out_CANOPEN_DRV(drv) != true)
-		{
-			Lock_Wait_Torque_CANOPEN_DRV(drv);
-			if(CAL_DIFF_TIMER_TICK(drv->lock_wait_tick, HAL_GetTick()) >= DRV_LOCK_SETTLE_MS)	{return DRV_ACT_LOCK;}
-			return DRV_ACT_LOCK_WAIT;
-		}
-		drv->brake_dir_st_prev = 0;			// 다시 제동 : 제동 방향 새로 기록
-	}
+	if(act_cmd_prev != DRV_ACT_BRAKE)	{Brake_Stall_Start_CANOPEN_DRV(drv);}		// 제동 시작 : 위치 정지 감시 시작
 
-	if(Drv_Brake_Calc(drv, brake_pct) != DRV_BRK_RUN)
-	{
-		Lock_Wait_Start_CANOPEN_DRV(drv);
-		return DRV_ACT_LOCK_WAIT;
-	}
+	if(Drv_Brake_Calc(drv, brake_pct) != DRV_BRK_RUN)	{return DRV_ACT_LOCK;}
+	if(Brake_Stall_CANOPEN_DRV(drv) == true)			{return DRV_ACT_LOCK;}
 	return DRV_ACT_BRAKE;
+}
+
+// 위치 고정 해제 요청 : 가속 신호 > 0, 또는 기어 N + 브레이크 0 (N 은 관성으로 풀림)
+static uint8_t Lock_Release_Req_CANOPEN_DRV(pst_proc_drv_motor drv, int16_t drive_cmd, float brake_pct)
+{
+	if(drive_cmd > 0)	{return true;}
+	if((drv->gear_cmd == DRV_CH_GEAR_N) && (brake_pct <= 0.0f))	{return true;}
+	return false;
 }
 
 // drv : 채널 데이터 (proc_comm.drv_motor[w]), ch : 채널 API, w : 채널 번호
@@ -247,7 +236,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		return;
 	}
 
-	// 명령 끊김 : 상위가 명령 API 를 부르지 않음 -> 가속 0 + 제동 (정지 근사 후 위치 고정)
+	// 명령 끊김 : 상위가 명령 API 를 부르지 않음 -> 가속 0 + 제동 (정지 후 위치 고정)
 	drv->cmd_lost_st = (CAL_DIFF_TIMER_TICK(drv->cmd_tick, HAL_GetTick()) >= DRV_CMD_TIMEOUT_MS) ? true : false;
 	if((drv->cmd_lost_st == true) && (brake_pct < DRV_CMD_TIMEOUT_BRAKE_PCT))	{brake_pct = DRV_CMD_TIMEOUT_BRAKE_PCT;}
 
@@ -262,7 +251,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	drive_cmd = (drv->mode_cmd == DRV_CH_MODE_TORQUE) ? Cmd_Clamp_CANOPEN_DRV(drv->torque_001a_cmd)
 													  : Cmd_Clamp_CANOPEN_DRV(Drv_Mps_To_01Hz(drv->speed_mps_cmd));
 	if(brake_pct > 0.0f)	{drive_cmd = 0;}
-	if(drive_cmd == 0)		{_release_fail_prev_CANOPEN_DRV[w] = false;}
+	if(Lock_Release_Req_CANOPEN_DRV(drv, drive_cmd, brake_pct) != true)	{_release_fail_prev_CANOPEN_DRV[w] = false;}		// 해제 요청이 없어지면 다시 시도 가능
 
 	// 토크 모드 램프 : 주행 중이면 이전 램프 값에서, 아니면 0 에서 시작 (브레이크 > 0 이면 아래 판단에서 제동이 우선)
 	ramp_cmd = drive_cmd;
@@ -274,13 +263,13 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	drive_mode = (drv->mode_cmd == DRV_CH_MODE_TORQUE) ? DRV_MOT_MODE_TORQUE : DRV_MOT_MODE_VELOCITY;
 	release_mode = (drv->gear_cmd == DRV_CH_GEAR_N) ? DRV_MOT_MODE_TORQUE : drive_mode;
 
-	// 기어 변경 : 부호가 바뀌므로 부호 판단(0 통과 / 밀림 / 고정 대기)을 새로 시작. 유지 역토크는 같은 물리 방향 유지
+	// 기어 변경 : 부호가 바뀌므로 부호 판단(0 통과 / 밀림 / 위치 정지)을 새로 시작. 제동 역토크는 같은 물리 방향 유지
 	if(drv->gear_cmd != drv->gear_cmd_prev)
 	{
 		if(dir_gear != Gear_Dir_CANOPEN_DRV(drv->gear_cmd_prev))	{drv->brake_torque_001a_cmd = -drv->brake_torque_001a_cmd;}
 		drv->brake_dir_st_prev = 0;
 		drv->rollback_brk_cmd = false;
-		Lock_Wait_Start_CANOPEN_DRV(drv);
+		Brake_Stall_Start_CANOPEN_DRV(drv);
 		drv->gear_cmd_prev = drv->gear_cmd;
 	}
 
@@ -320,8 +309,9 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	}
 	else if((act_cmd_prev == DRV_ACT_LOCK) || (act_cmd_prev == DRV_ACT_EMG) || (act_cmd_prev == DRV_ACT_RELEASE))
 	{
-		// 고정 / 긴급정지 후 유지 : 기어 R/N/D 변경 무관, 가속 신호 시 해제 (이 채널 모드 전환 확인 후 주행)
-		if((drive_cmd > 0) && (_release_fail_prev_CANOPEN_DRV[w] != true))
+		// 고정 / 긴급정지 후 유지 : 가속 신호 또는 N + 브레이크 0 이면 해제 (긴급정지 후는 가속 신호만, 이 채널 모드 전환 확인 후 주행)
+		if((Lock_Release_Req_CANOPEN_DRV(drv, drive_cmd, brake_pct) == true) &&
+		   ((act_cmd_prev != DRV_ACT_EMG) || (drive_cmd > 0)) && (_release_fail_prev_CANOPEN_DRV[w] != true))
 		{
 			act_cmd = DRV_ACT_RELEASE;
 			if(Mode_Ready_CANOPEN_DRV(ch->proc, release_mode) == true)
@@ -376,7 +366,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	{
 		drv->lock_position_cmd = drv->position_raw_st;
 	}
-	if((act_cmd != DRV_ACT_BRAKE) && (act_cmd != DRV_ACT_LOCK_WAIT))	{Brake_Clear_CANOPEN_DRV(drv);}
+	if(act_cmd != DRV_ACT_BRAKE)	{Brake_Clear_CANOPEN_DRV(drv);}
 	if((act_cmd == DRV_ACT_LOCK) || (act_cmd == DRV_ACT_DRIVE))			{drv->rollback_brk_cmd = false;}
 
 	// 4. 채널 송신 (기어 진행 방향 -> 차량 방향 : x dir_gear)
@@ -402,7 +392,6 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			}
 			break;
 		case DRV_ACT_BRAKE:
-		case DRV_ACT_LOCK_WAIT:
 			{
 				ch->Torque(dir_gear * drv->brake_torque_001a_cmd);
 			}

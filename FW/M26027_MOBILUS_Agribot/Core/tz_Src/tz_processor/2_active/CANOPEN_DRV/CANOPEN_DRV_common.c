@@ -60,19 +60,20 @@
  *        정상정지                        -> 정상정지(0x10) (정지 후 밀면 밀림)
  *        P                               -> 위치 고정 (현재 절대 위치, 가속 무시)
  *        브레이크 > 0 + 움직이는 중      -> 역토크 제동 (토크 모드, Drv_Brake_Calc) - 가속 0 강제
- *        브레이크 > 0 + 정지 근사        -> 고정 대기 (정지 직전 역토크 유지) -> DRV_LOCK_SETTLE_MS 후 위치 고정
- *        제동 중 속도 부호 반전(0 통과)  -> 역토크 0 (기어 반대 방향 구동 금지) -> 고정 대기
- *        위치 고정 중 기어 R/N/D 변경    -> 고정 유지
- *        위치 고정 중 가속 > 0           -> 설정 모드 전환 확인(이 채널) 후 주행 (N 은 토크 0 -> 관성)
+ *        브레이크 > 0 + 저속 / 위치 정지 -> 바로 위치 고정 (DRV_BRK_LOCK_SPD_MPS / DRV_BRK_STALL_MS, 먼저 오는 것)
+ *        제동 중 속도 부호 반전(0 통과)  -> 역토크 0 (기어 반대 방향 구동 금지) -> 위치 고정
+ *        위치 고정 중 기어 R/D 변경      -> 고정 유지
+ *        위치 고정 중 가속 > 0           -> 설정 모드 전환 확인(이 채널) 후 주행
+ *        위치 고정 중 N + 브레이크 0     -> 토크 0 전환 확인 후 관성 (긴급정지 후는 가속 신호로만 해제)
  *        가속 0 + 브레이크 0 + 미정지    -> 관성 (토크 0)
- *        가속 0 + D/R + 기어 반대 밀림   -> 자동 제동 (DRV_ROLLBACK_BRAKE_PCT) -> 고정 대기 -> 위치 고정
+ *        가속 0 + D/R + 기어 반대 밀림   -> 자동 제동 (DRV_ROLLBACK_BRAKE_PCT) -> 위치 고정
  *        고장 / 피드백 끊김              -> 정지하지 않음, 상태(fault_st / fb_lost_st)만 알림
  *
  *  uint8_t Drv_Brake_Calc(pst_proc_drv_motor drv, float brake_pct)
  *        현재 속도(기어 진행 방향 = +)와 브레이크%로 속도가 0이 될 때까지의 역토크 계산
- *        반환 DRV_BRK_RUN (제동 중) / DRV_BRK_STOP (정지 근사) / DRV_BRK_CROSS (0 통과)
+ *        반환 DRV_BRK_RUN (제동 중) / DRV_BRK_STOP (저속) / DRV_BRK_CROSS (0 통과)
  *        튜닝 : DRV_BRK_MAX_001A (100% 역토크) / DRV_BRK_FADE_SPD_MPS / DRV_BRK_FADE_MIN (drv_cmd/drv_ch_cmd.h)
- *        위치 고정 : DRV_LOCK_STOP_SPD_MPS / DRV_LOCK_SETTLE_MS / DRV_LOCK_WAIT_POS_CNT / DRV_LOCK_WAIT_TQ_DECAY
+ *        위치 고정 넘김 : DRV_BRK_LOCK_SPD_MPS / DRV_BRK_STALL_MS / DRV_BRK_STALL_POS_CNT
  *        밀림 자동 제동 : DRV_ROLLBACK_DETECT_SPD_MPS / DRV_ROLLBACK_BRAKE_PCT
  *
  * --------------------------------------------------------------------------------------------
@@ -363,8 +364,8 @@ void Example_Torque_CANOPEN_DRV(uint8_t gear, float accel_pct)
 // [예제 4] 브레이크 : 4륜 brake_pct, 주기 호출 (가속은 그대로 두어도 무시됨)
 //  예) Example_Brake_CANOPEN_DRV(50.0f);
 //  - 움직이는 중 : DRV_ACT_BRAKE (역토크, 속도가 줄수록 감소)
-//  - 정지 근사   : DRV_ACT_LOCK_WAIT (정지 직전 역토크 유지) -> DRV_LOCK_SETTLE_MS 후 DRV_ACT_LOCK (위치 고정)
-//  - 해제         : 브레이크 0 + 가속 > 0 -> 모드 전환 확인 후 주행
+//  - 저속 / 위치 정지 / 0 통과 : 바로 DRV_ACT_LOCK (위치 고정)
+//  - 해제         : 브레이크 0 + 가속 > 0 -> 모드 전환 확인 후 주행 / N + 브레이크 0 -> 관성
 void Example_Brake_CANOPEN_DRV(float brake_pct)
 {
 	Ctrl_Brake_DRV_CH(DRV_CH_ALL, brake_pct);
@@ -699,7 +700,7 @@ void Example_Ch_Command_CANOPEN_DRV(void)
 				_STEP_EX_Ch_Command_CANOPEN_DRV++;
 			}
 			break;
-		case STEP3:		// 제동 30% : 역토크 -> 정지 근사 DRV_LOCK_SETTLE_MS -> 위치 고정
+		case STEP3:		// 제동 30% : 역토크 -> 저속 / 위치 정지 -> 위치 고정
 			{
 				gear = DRV_CH_GEAR_D;	brake = 30.0f;
 				if(IS_Lock_DRV_CH(DRV_CH_FL) != true)	{	break;	}
