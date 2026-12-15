@@ -84,8 +84,8 @@
 //  261215 결정 : 주행 감속 · 긴급정지는 역토크(토크 모드)로 하고 드라이버 자체 제동은 거의 쓰지 않음 -> 최대값의 5 %
 //  드라이버 자체 제동이 쓰이는 곳 : 0x11 비상 제동, 위치 모드 감속, 속도 모드 감속 · 방향 전환 (매뉴얼 1.3.2 ~ 1.3.5)
 #define CANOPEN_DRV_BRAKE_CURRENT_MAX_001A	(1200U)		// 0x406C 최대 설정값 (12.00A)
-#define CANOPEN_DRV_BRAKE_CURRENT_PCT		(5U)		// 최대 제동전류 % (0 ~ 100, 바꾸면 Init 때 적용)
-#define CANOPEN_DRV_BRAKE_CURRENT_001A		((CANOPEN_DRV_BRAKE_CURRENT_MAX_001A * CANOPEN_DRV_BRAKE_CURRENT_PCT) / 100U)	// 5 % = 60 (0.60A)
+#define CANOPEN_DRV_BRAKE_CURRENT_PCT		(1U)		// 최대 제동전류 % (제동 영향 확인 시험값, 이전 5 %) (0 ~ 100, 바꾸면 Init 때 적용)
+#define CANOPEN_DRV_BRAKE_CURRENT_001A		((CANOPEN_DRV_BRAKE_CURRENT_MAX_001A * CANOPEN_DRV_BRAKE_CURRENT_PCT) / 100U)	// 1 % = 12 (0.12A)
 
 // ※ 사용자 입력 속도 매크로는 m/s (가감속 m/s^2). 드라이버 단위(0.1Hz 정류주파수) 변환은
 //    Drv_Mps_To_01Hz / Drv_01Hz_To_Mps / Drv_Mps2_To_01Hz_S / Drv_01Hz_S_To_Mps2 함수로만 한다.
