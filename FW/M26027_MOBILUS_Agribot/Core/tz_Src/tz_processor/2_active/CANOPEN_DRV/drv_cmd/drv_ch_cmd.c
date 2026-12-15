@@ -61,6 +61,7 @@ static uint32_t _tq_acc_tick_CANOPEN_DRV[DRV_CH_CNT][DRV_TQ_LIM_ACC_CNT];	// 그
 static uint8_t _tq_acc_idx_CANOPEN_DRV[DRV_CH_CNT];			// 다음에 쓸 칸
 static uint8_t _tq_acc_cnt_CANOPEN_DRV[DRV_CH_CNT];			// 쌓인 개수 (다 차기 전에는 가속도 0)
 static uint8_t _coast_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 관성 자유 정지(0x12) 전환 실패 -> 토크 0 으로 관성
+static uint8_t _coast_free_prev_CANOPEN_DRV[DRV_CH_CNT];		// D/R 관성 중 저속 자유 정지 (DRV_COAST_FREE / RESUME_SPD_MPS)
 static uint8_t _brk_boost_st_CANOPEN_DRV[DRV_CH_CNT];			// 제동 시작 보강 DRV_BRK_BOOST_* (0 대기 / 1 보강 중 / 2 끝)
 static uint32_t _brk_boost_tick_CANOPEN_DRV[DRV_CH_CNT];		// 제동 시작 보강 시작 시각 (속도 모드 확인 시점)
 static uint32_t _acc_on_tick_CANOPEN_DRV[DRV_CH_CNT];			// 가속 신호 > 0 시작 시각 (고정 해제 유지 시간 계수)
@@ -365,6 +366,29 @@ static uint8_t Brake_Boost_CANOPEN_DRV(uint8_t w, const st_DRV_CH_CMD_FUNC *ch, 
 	return false;
 }
 
+// 관성 방식 (261215 B1) : 반환 true = 속도 모드 관성 (0 지령 + DRV_COAST_DEC_MPS2), false = 자유 정지 0x12
+//  D/R 만 속도 모드. 정지 근처(<= DRV_COAST_FREE_SPD_MPS)는 자유 정지, 다시 > DRV_COAST_RESUME_SPD_MPS 면 속도 모드
+static uint8_t Coast_Velocity_CANOPEN_DRV(uint8_t w, pst_proc_drv_motor drv, uint8_t act_cmd)
+{
+	float v = (drv->speed_mps_st < 0.0f) ? -drv->speed_mps_st : drv->speed_mps_st;
+
+	if((act_cmd != DRV_ACT_COAST) || (DRV_COAST_VEL_ON == 0) ||
+	   ((drv->gear_cmd != DRV_CH_GEAR_D) && (drv->gear_cmd != DRV_CH_GEAR_R)))
+	{
+		_coast_free_prev_CANOPEN_DRV[w] = false;
+		return false;
+	}
+	if(_coast_free_prev_CANOPEN_DRV[w] == true)
+	{
+		if(v > DRV_COAST_RESUME_SPD_MPS)	{_coast_free_prev_CANOPEN_DRV[w] = false;}
+	}
+	else if(v <= DRV_COAST_FREE_SPD_MPS)
+	{
+		_coast_free_prev_CANOPEN_DRV[w] = true;
+	}
+	return (_coast_free_prev_CANOPEN_DRV[w] != true) ? true : false;
+}
+
 // 최대 속도 / 가감속 송신 (m/s, m/s^2 -> 채널에서 0.1Hz 변환, 값이 같으면 송신 생략). 주기마다 1번만 부른다.
 static void Limit_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC *ch, float dec_mps2)
 {
@@ -423,6 +447,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	int16_t tq_out = 0;							// 토크 모드 주행 출력 (크기, Torque_Drive)
 	uint8_t acc_hold;							// 가속 신호 DRV_LOCK_RELEASE_ACC_MS 유지 (고정 해제용)
 	float dec_mps2;								// 이번 주기 감속도 (0x2007)
+	uint8_t coast_vel;							// 속도 모드 관성 (Coast_Velocity_CANOPEN_DRV)
 
 	if(drv->ready_st != true)
 	{
@@ -438,6 +463,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		Torque_Limit_Reset_CANOPEN_DRV(w);
 		Torque_Hold_Reset_CANOPEN_DRV(w);
 		_coast_fail_prev_CANOPEN_DRV[w] = false;
+		_coast_free_prev_CANOPEN_DRV[w] = false;
 		drv->torque_ramp_001a_cmd = 0;
 		return;
 	}
@@ -632,8 +658,11 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	}
 
 	// 4. 채널 송신 (기어 진행 방향 -> 차량 방향 : x dir_gear)
-	//  감속도 : 제동 중만 브레이크 감속도 (시작 보강 중이면 더 큰 값), 그 외 (브레이크 0 / 가속 / 고정) 평소 감속도로 되돌림
-	dec_mps2 = (act_cmd == DRV_ACT_BRAKE) ? Dec_Brake_CANOPEN_DRV(drv, brake_pct) : Dec_Normal_CANOPEN_DRV(drv);
+	//  감속도 : 제동 중 브레이크 감속도 (시작 보강 중이면 더 큰 값), 속도 모드 관성은 관성 감속도, 그 외 (가속 / 고정) 평소 감속도
+	coast_vel = Coast_Velocity_CANOPEN_DRV(w, drv, act_cmd);
+	if(act_cmd == DRV_ACT_BRAKE)	{dec_mps2 = Dec_Brake_CANOPEN_DRV(drv, brake_pct);}
+	else if(coast_vel == true)		{dec_mps2 = DRV_COAST_DEC_MPS2;}
+	else							{dec_mps2 = Dec_Normal_CANOPEN_DRV(drv);}
 	if((Brake_Boost_CANOPEN_DRV(w, ch, act_cmd) == true) && (dec_mps2 < DRV_BRK_BOOST_DEC_MPS2))	{dec_mps2 = DRV_BRK_BOOST_DEC_MPS2;}
 	Limit_CANOPEN_DRV(drv, ch, dec_mps2);
 
@@ -684,6 +713,14 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		default:	// COAST
 			{
+				// D/R 관성 (261215 B1) : 속도 모드 0 지령 + 관성 감속도 (PWM 유지 -> 브레이크 바로 반응)
+				//  속도 모드가 아니면 (토크 주행 / 자유 정지 후) 현재 실제 속도를 먼저 보내고 모드 확인 후 0 (제동과 같은 흐름)
+				if(coast_vel == true)
+				{
+					if(Mode_Ready_CANOPEN_DRV(ch->proc, DRV_MOT_MODE_VELOCITY) == true)	{ch->Velocity(0);}
+					else																{ch->Velocity(Seed_Clamp_CANOPEN_DRV(dir_gear * drv->speed_01hz_st));}
+					break;
+				}
 				// 관성 : 자유 정지 0x12 (출력 차단). 261215 토크 0 은 구르는 중 드라이버가 제동 전류(2~6A)를 흘려 확 멈춤
 				//  진입 시 / 정지 모드 확인 전까지 송신, 전환 실패 시 토크 0 으로 관성
 				if(_coast_fail_prev_CANOPEN_DRV[w] == true)
