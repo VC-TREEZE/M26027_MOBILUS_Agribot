@@ -61,6 +61,8 @@ static uint32_t _tq_acc_tick_CANOPEN_DRV[DRV_CH_CNT][DRV_TQ_LIM_ACC_CNT];	// 그
 static uint8_t _tq_acc_idx_CANOPEN_DRV[DRV_CH_CNT];			// 다음에 쓸 칸
 static uint8_t _tq_acc_cnt_CANOPEN_DRV[DRV_CH_CNT];			// 쌓인 개수 (다 차기 전에는 가속도 0)
 static uint8_t _coast_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 관성 자유 정지(0x12) 전환 실패 -> 토크 0 으로 관성
+static uint8_t _brk_boost_st_CANOPEN_DRV[DRV_CH_CNT];			// 제동 시작 보강 DRV_BRK_BOOST_* (0 대기 / 1 보강 중 / 2 끝)
+static uint32_t _brk_boost_tick_CANOPEN_DRV[DRV_CH_CNT];		// 제동 시작 보강 시작 시각 (속도 모드 확인 시점)
 static uint32_t _acc_on_tick_CANOPEN_DRV[DRV_CH_CNT];			// 가속 신호 > 0 시작 시각 (고정 해제 유지 시간 계수)
 
 
@@ -339,6 +341,30 @@ static float Dec_Brake_CANOPEN_DRV(pst_proc_drv_motor drv, float brake_pct)
 	return (dec > Dec_Normal_CANOPEN_DRV(drv)) ? dec : Dec_Normal_CANOPEN_DRV(drv);
 }
 
+// 제동 시작 보강 (261215) : 제동 감속도가 작으면 드라이버 속도 제어 응답이 느려 0.3~0.4s 동안 제동이 거의 안 걸림 (무부하 실측)
+//  -> 제동 진입부터 속도 모드 확인 후 DRV_BRK_BOOST_MS 까지 DRV_BRK_BOOST_DEC_MPS2 로 시작, 그 뒤 브레이크 % 감속도
+//  제동이 아니면 다음 제동을 위해 초기화. 반환 true = 보강 중
+static uint8_t Brake_Boost_CANOPEN_DRV(uint8_t w, const st_DRV_CH_CMD_FUNC *ch, uint8_t act_cmd)
+{
+	if((act_cmd != DRV_ACT_BRAKE) || (DRV_BRK_BOOST_MS == 0U))
+	{
+		_brk_boost_st_CANOPEN_DRV[w] = 0;
+		return false;
+	}
+	if(_brk_boost_st_CANOPEN_DRV[w] == 0)
+	{
+		if(Mode_Ready_CANOPEN_DRV(ch->proc, DRV_MOT_MODE_VELOCITY) != true)	{return true;}	// 모드 전환 중 (목표 = 현재 속도라 감속 없음)
+		_brk_boost_st_CANOPEN_DRV[w] = 1;
+		_brk_boost_tick_CANOPEN_DRV[w] = HAL_GetTick();
+	}
+	if(_brk_boost_st_CANOPEN_DRV[w] == 1)
+	{
+		if(CAL_DIFF_TIMER_TICK(_brk_boost_tick_CANOPEN_DRV[w], HAL_GetTick()) < DRV_BRK_BOOST_MS)	{return true;}
+		_brk_boost_st_CANOPEN_DRV[w] = 2;
+	}
+	return false;
+}
+
 // 최대 속도 / 가감속 송신 (m/s, m/s^2 -> 채널에서 0.1Hz 변환, 값이 같으면 송신 생략). 주기마다 1번만 부른다.
 static void Limit_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC *ch, float dec_mps2)
 {
@@ -396,6 +422,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	uint8_t drive_mode;							// 주행 모드 DRV_MOT_MODE_VELOCITY / TORQUE (가속 모드)
 	int16_t tq_out = 0;							// 토크 모드 주행 출력 (크기, Torque_Drive)
 	uint8_t acc_hold;							// 가속 신호 DRV_LOCK_RELEASE_ACC_MS 유지 (고정 해제용)
+	float dec_mps2;								// 이번 주기 감속도 (0x2007)
 
 	if(drv->ready_st != true)
 	{
@@ -407,6 +434,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		_emg_cmd_prev_CANOPEN_DRV[w] = false;
 		_release_fail_prev_CANOPEN_DRV[w] = false;
 		_acc_on_prev_CANOPEN_DRV[w] = false;
+		_brk_boost_st_CANOPEN_DRV[w] = 0;
 		Torque_Limit_Reset_CANOPEN_DRV(w);
 		Torque_Hold_Reset_CANOPEN_DRV(w);
 		_coast_fail_prev_CANOPEN_DRV[w] = false;
@@ -453,6 +481,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		}
 		_stop_cmd_prev_CANOPEN_DRV[w] = false;
 		drv->rollback_brk_cmd = false;
+		_brk_boost_st_CANOPEN_DRV[w] = 0;
 		Brake_Clear_CANOPEN_DRV(drv);
 		Limit_CANOPEN_DRV(drv, ch, Dec_Normal_CANOPEN_DRV(drv));
 		drv->act_cmd = DRV_ACT_EMG;
@@ -465,6 +494,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	{
 		_stop_cmd_prev_CANOPEN_DRV[w] = false;
 		drv->rollback_brk_cmd = false;
+		_brk_boost_st_CANOPEN_DRV[w] = 0;
 		Torque_Limit_Reset_CANOPEN_DRV(w);
 		drv->torque_ramp_001a_cmd = 0;
 
@@ -506,6 +536,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			if(ch->Stop(DRV_HW_MODE_STOP) == true)	{_stop_cmd_prev_CANOPEN_DRV[w] = true;}
 		}
 		drv->rollback_brk_cmd = false;
+		_brk_boost_st_CANOPEN_DRV[w] = 0;
 		Brake_Clear_CANOPEN_DRV(drv);
 		Limit_CANOPEN_DRV(drv, ch, Dec_Normal_CANOPEN_DRV(drv));
 		drv->act_cmd = DRV_ACT_STOP;
@@ -601,8 +632,10 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	}
 
 	// 4. 채널 송신 (기어 진행 방향 -> 차량 방향 : x dir_gear)
-	//  감속도 : 제동 중만 브레이크 감속도, 그 외 (브레이크 0 / 가속 / 고정) 평소 감속도로 되돌림
-	Limit_CANOPEN_DRV(drv, ch, (act_cmd == DRV_ACT_BRAKE) ? Dec_Brake_CANOPEN_DRV(drv, brake_pct) : Dec_Normal_CANOPEN_DRV(drv));
+	//  감속도 : 제동 중만 브레이크 감속도 (시작 보강 중이면 더 큰 값), 그 외 (브레이크 0 / 가속 / 고정) 평소 감속도로 되돌림
+	dec_mps2 = (act_cmd == DRV_ACT_BRAKE) ? Dec_Brake_CANOPEN_DRV(drv, brake_pct) : Dec_Normal_CANOPEN_DRV(drv);
+	if((Brake_Boost_CANOPEN_DRV(w, ch, act_cmd) == true) && (dec_mps2 < DRV_BRK_BOOST_DEC_MPS2))	{dec_mps2 = DRV_BRK_BOOST_DEC_MPS2;}
+	Limit_CANOPEN_DRV(drv, ch, dec_mps2);
 
 	switch(act_cmd)
 	{
