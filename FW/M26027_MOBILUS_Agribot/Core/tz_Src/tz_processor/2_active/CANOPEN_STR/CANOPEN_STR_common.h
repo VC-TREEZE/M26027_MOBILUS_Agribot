@@ -128,6 +128,10 @@
 //  드라이버가 재부팅되지 않았으면 위치 카운트가 유지된다. (실차 확인 필요)
 #define CANOPEN_STR_RESUME_POS_TOL		(900)
 
+// 위치 유지 불감대 : 새 목표가 마지막 접수 목표에서 이 값 이하로 바뀌면 마지막 목표 유지 (count, 약 0.03 도)
+//  입력 떨림으로 목표가 수십 count 씩 오가며 조향 모터가 정지 중 계속 미세 위치를 잡는 잔진동 방지 (261215)
+#define CANOPEN_STR_POS_HOLD_DB			(30)
+
 
 // TPDO 송신 주기 (Event timer)
 #define CANOPEN_STR_TPDO1_EVENT_MS		(20U)		// 위치 / 회전속도

@@ -62,6 +62,9 @@
 // 좌 스틱 종(가속 · 브레이크)만 불감대 : 중앙 ±20 은 0, 밖은 800 폭을 0 ~ 100 % 로 (20 + 800 = 820)
 #define RMT_CRSF_ACC_DEADBAND_RAW		(20.0f)		// 가속 · 브레이크 중립 불감대 (원시값)
 #define RMT_CRSF_ACC_SPAN_RAW			(800.0f)	// 불감대 밖 100 % 에 해당하는 원시값 폭
+// 우 스틱 횡(조향) : 중앙 불감대 + 원시값 떨림 무시 (261215 정지 유지 중 조향 잔진동 : 1 원시값 = 대표각 약 0.03 ~ 0.11 도)
+#define RMT_CRSF_STEER_DEADBAND_RAW		(8.0f)		// 중앙 ±8 = 0 % (밖은 820 폭 그대로)
+#define RMT_CRSF_STEER_HYST_RAW			(3.0f)		// 마지막 적용 원시값에서 이 값 이하로 바뀌면 무시
 #define RMT_CRSF_SW_LOW_PCT				(-50.0f)	// 이 값 미만 = PROC_RMT_SW_UP
 #define RMT_CRSF_SW_HIGH_PCT			(50.0f)		// 이 값 초과 = PROC_RMT_SW_DOWN, 그 사이 = PROC_RMT_SW_MID
 

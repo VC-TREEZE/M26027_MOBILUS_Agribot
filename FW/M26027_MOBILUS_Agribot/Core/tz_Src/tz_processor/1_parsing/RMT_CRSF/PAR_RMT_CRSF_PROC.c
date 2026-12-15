@@ -7,6 +7,7 @@
  *   좌 스틱 종 : 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±RMT_CRSF_ACC_DEADBAND_RAW 불감대)
  *   우 스틱 종 : 최대 속도 (아래 끝 0 % ~ 위 끝 100 %, 위치 유지형) -> RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS
  *   우 스틱 횡 : 조향 -100.0 ~ +100.0 % (오른쪽 + : 차량 조향각 부호와 같음)
+ *               중앙 ±RMT_CRSF_STEER_DEADBAND_RAW 불감대, ±RMT_CRSF_STEER_HYST_RAW 이하 떨림 무시
  *               제로턴 방향 +1 오른쪽 / -1 왼쪽 / 0 (±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 안), 회전 속도는 가속 값
  *   스위치 (1) 바깥으로 민 위치 / (2) 가운데 / (3) 당긴 위치
  *    SF (2단) : (1) EMS OFF, (2) EMS ON
@@ -76,6 +77,26 @@ static float Acc_Stick_Pct_RMT_CRSF(uint8_t ch, float dir)
 	if(mag > 100.0f)	{mag = 100.0f;}
 
 	return (diff < 0.0f) ? -mag : mag;
+}
+
+// 조향 스틱 % : 중앙 ±RMT_CRSF_STEER_DEADBAND_RAW = 0, 마지막 적용 원시값에서 ±RMT_CRSF_STEER_HYST_RAW 이하 변화는 무시
+//  스틱을 한 위치에 두어도 원시값이 1 ~ 2 씩 떨려 조향 목표가 바뀌고 조향 모터가 계속 미세 위치를 잡는 문제 (261215)
+static float _steer_raw_RMT_CRSF = RMT_CRSF_RAW_CENTER;		// 마지막 적용 원시값
+static float Steer_Stick_Pct_RMT_CRSF(uint8_t ch, float dir)
+{
+	float raw = (float)CRSF_PAR_DATA.CH_RAW[ch];
+	float diff = raw - _steer_raw_RMT_CRSF;
+	float pct;
+
+	if((diff > RMT_CRSF_STEER_HYST_RAW) || (diff < -RMT_CRSF_STEER_HYST_RAW))	{_steer_raw_RMT_CRSF = raw;}
+
+	diff = _steer_raw_RMT_CRSF - RMT_CRSF_RAW_CENTER;
+	if((diff <= RMT_CRSF_STEER_DEADBAND_RAW) && (diff >= -RMT_CRSF_STEER_DEADBAND_RAW))	{return 0.0f;}
+
+	pct = diff * 100.0f / RMT_CRSF_RAW_SPAN;
+	if(pct > 100.0f)		{pct = 100.0f;}
+	else if(pct < -100.0f)	{pct = -100.0f;}
+	return pct * dir;
 }
 
 // 스위치 위치 : -100 % = 위, 0 % = 가운데, +100 % = 아래
@@ -206,6 +227,7 @@ uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state)
 		rmt->l_stick_y_pct_st = 0.0f;
 		rmt->r_stick_x_pct_st = 0.0f;
 		rmt->r_stick_y_pct_st = 0.0f;
+		_steer_raw_RMT_CRSF = RMT_CRSF_RAW_CENTER;
 		for(i = 0; i < PROC_RMT_SW_CNT; i++)	{rmt->sw_st[i] = PROC_RMT_SW_UNKNOWN;}
 		for(i = 0; i < PROC_RMT_POT_CNT; i++)	{rmt->pot_pct_st[i] = 0.0f;}
 		Reset_Remote_Key_RMT_CRSF(rmt);
@@ -220,7 +242,7 @@ uint8_t Proc_Parsing_Data_RMT_CRSF(uint8_t rcv_state)
 	// 스틱
 	rmt->l_stick_x_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_L_STICK_X, RMT_CRSF_DIR_L_STICK_X);
 	rmt->l_stick_y_pct_st = Acc_Stick_Pct_RMT_CRSF(RMT_CRSF_CH_L_STICK_Y, RMT_CRSF_DIR_L_STICK_Y);
-	rmt->r_stick_x_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_R_STICK_X, RMT_CRSF_DIR_R_STICK_X);
+	rmt->r_stick_x_pct_st = Steer_Stick_Pct_RMT_CRSF(RMT_CRSF_CH_R_STICK_X, RMT_CRSF_DIR_R_STICK_X);
 	rmt->r_stick_y_pct_st = Stick_Pct_RMT_CRSF(RMT_CRSF_CH_R_STICK_Y, RMT_CRSF_DIR_R_STICK_Y);
 
 	// 스위치 · 다이얼

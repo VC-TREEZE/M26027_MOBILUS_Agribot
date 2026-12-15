@@ -125,6 +125,14 @@ static void Proc_Ch_CANOPEN_STR(const st_STR_CH_CMD *ch)
 	speed_rpm_cmd = Str_Rpm_To_U16(Str_Dps_To_Rpm(str->stroke_st, speed_dps));
 	position_cmd = Str_Angle_To_Position(str->stroke_st, ch->center_ofs, ch->angle_dir, str->angle_deg_cmd);
 
+	// 위치 유지 불감대 : 마지막 접수 목표에서 CANOPEN_STR_POS_HOLD_DB 이하 변화는 무시 (정지 유지 잔진동 방지)
+	if((str->act_cmd == STR_ACT_ANGLE) &&
+	   ((position_cmd - str->position_cmd) <= CANOPEN_STR_POS_HOLD_DB) &&
+	   ((str->position_cmd - position_cmd) <= CANOPEN_STR_POS_HOLD_DB))
+	{
+		position_cmd = str->position_cmd;
+	}
+
 	// 3. 각도 : 같은 목표는 채널에서 송신 생략 (REFRESH 100ms)
 	if(ch->Position(position_cmd, speed_rpm_cmd) == true)
 	{
