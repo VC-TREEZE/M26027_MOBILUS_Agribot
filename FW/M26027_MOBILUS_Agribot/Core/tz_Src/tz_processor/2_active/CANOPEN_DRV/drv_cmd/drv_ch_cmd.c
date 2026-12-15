@@ -51,6 +51,8 @@ static uint8_t _stop_cmd_prev_CANOPEN_DRV[DRV_CH_CNT];			// 정상정지 송신 
 static uint8_t _emg_cmd_prev_CANOPEN_DRV[DRV_CH_CNT];			// 긴급정지 송신 완료
 static uint8_t _release_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 고정 해제 모드 전환 실패 (가속 0 이 될 때까지 재시도 안 함)
 static uint8_t _acc_on_prev_CANOPEN_DRV[DRV_CH_CNT];			// 가속 신호 > 0 이어지는 중
+static uint8_t _tq_taper_prev_CANOPEN_DRV[DRV_CH_CNT];			// 최대 속도 근처에서 토크를 줄인 뒤 다시 올리는 중 (복귀 램프)
+static uint8_t _coast_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 관성 자유 정지(0x12) 전환 실패 -> 토크 0 으로 관성
 static uint32_t _acc_on_tick_CANOPEN_DRV[DRV_CH_CNT];			// 가속 신호 > 0 시작 시각 (고정 해제 유지 시간 계수)
 
 
@@ -139,7 +141,8 @@ static int16_t Gear_Dir_CANOPEN_DRV(uint8_t gear)
 	return (gear == DRV_CH_GEAR_R) ? -1 : 1;		// R = -1, D / N / P = +1 (N 은 D 와 같음)
 }
 
-// 토크 램프 : 현재값 ramp 를 target 쪽으로 주기당 DRV_TORQUE_RAMP_001A_S x 주기 만큼 이동 (0.01A, 크기)
+// 토크 복귀 램프 : 현재값 ramp 를 target 쪽으로 주기당 DRV_TORQUE_RAMP_001A_S x 주기 만큼 이동 (0.01A, 크기)
+//  261215 부터 최대 속도 근처에서 줄인 토크를 다시 올릴 때만 쓴다 (Torque_Drive_CANOPEN_DRV).
 static int16_t Torque_Ramp_CANOPEN_DRV(int16_t ramp, int16_t target)
 {
 	int32_t step = ((int32_t)DRV_TORQUE_RAMP_001A_S * (int32_t)DRV_CH_CMD_PERIOD_MS) / 1000;
@@ -155,7 +158,7 @@ static int16_t Torque_Ramp_CANOPEN_DRV(int16_t ramp, int16_t target)
 //  남은 속도 비율 (최대 속도 - 현재 속도) / 구간 만큼 1 -> 0 으로 줄인다. (최대 속도에서 토크 0 으로 끊겨 가다 멈추다 반복 방지)
 //  구간 아래 = 그대로 (급출력 가능), 최대 속도 이상 = 0. 기어 반대 방향(-) 속도는 줄이지 않음.
 //  드라이버 쪽 과속 보호 (Torque_Overspeed_Guard, 최대 속도 초과 = 0) 는 마지막 안전장치로 그대로 둔다.
-//  줄인 값은 램프 값에도 넣는다 (DRIVE 송신부). 램프만 15A 로 쌓여 있다가 속도가 내려오면 한꺼번에 나가는 것 방지 (261215 실기).
+//  줄인 뒤 다시 올릴 때는 복귀 램프로 천천히 올린다 (Torque_Drive_CANOPEN_DRV). 한꺼번에 15A 가 나가 튀는 것 방지 (261215 실기).
 static int16_t Torque_Speed_Taper_CANOPEN_DRV(pst_proc_drv_motor drv, int16_t torque)
 {
 	float max_mps = (drv->max_speed_mps_cmd > 0.0f) ? drv->max_speed_mps_cmd : CANOPEN_DRV_DEF_MAX_SPEED_MPS;
@@ -169,6 +172,22 @@ static int16_t Torque_Speed_Taper_CANOPEN_DRV(pst_proc_drv_motor drv, int16_t to
 
 	ratio = (max_mps - v) / band;
 	return (int16_t)((float)torque * ratio);
+}
+
+// 토크 모드 주행 출력 (크기, 0.01A) : 261215 평소 램프 삭제 -> 가속 지령을 바로 출력 (올림 / 내림 모두 즉시)
+//  최대 속도 근처에서 줄인 뒤에만 직전 출력(torque_ramp_001a_cmd)에서 DRV_TORQUE_RAMP_001A_S 로 다시 올린다.
+//  출력이 가속 지령에 다시 닿거나 (또는 가속 지령이 출력 아래로 내려오면) 복귀 끝.
+static int16_t Torque_Drive_CANOPEN_DRV(uint8_t w, pst_proc_drv_motor drv, int16_t drive_cmd, uint8_t act_cmd_prev)
+{
+	int16_t out = Torque_Speed_Taper_CANOPEN_DRV(drv, drive_cmd);
+
+	if(act_cmd_prev != DRV_ACT_DRIVE)	{_tq_taper_prev_CANOPEN_DRV[w] = false;}		// 주행 시작 : 급출력 그대로
+	if((_tq_taper_prev_CANOPEN_DRV[w] == true) && (out > drv->torque_ramp_001a_cmd))
+	{
+		out = Torque_Ramp_CANOPEN_DRV(drv->torque_ramp_001a_cmd, out);
+	}
+	_tq_taper_prev_CANOPEN_DRV[w] = (out < drive_cmd) ? true : false;
+	return out;
 }
 
 // 속도 모드 전환 첫 지령 (현재 실제 속도, 차량 방향 부호) 범위 제한
@@ -260,7 +279,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	float brake_pct = drv->brake_pct_cmd;
 	uint8_t release_mode;						// 고정 해제 시 전환할 모드 DRV_MOT_MODE_VELOCITY / TORQUE
 	uint8_t drive_mode;							// 주행 모드 DRV_MOT_MODE_VELOCITY / TORQUE (가속 모드)
-	int16_t ramp_cmd;							// 주행 지령 (토크 모드 = 램프 값, 속도 모드 = drive_cmd)
+	int16_t tq_out = 0;							// 토크 모드 주행 출력 (크기, Torque_Drive)
 	uint8_t acc_hold;							// 가속 신호 DRV_LOCK_RELEASE_ACC_MS 유지 (고정 해제용)
 
 	if(drv->ready_st != true)
@@ -273,6 +292,8 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		_emg_cmd_prev_CANOPEN_DRV[w] = false;
 		_release_fail_prev_CANOPEN_DRV[w] = false;
 		_acc_on_prev_CANOPEN_DRV[w] = false;
+		_tq_taper_prev_CANOPEN_DRV[w] = false;
+		_coast_fail_prev_CANOPEN_DRV[w] = false;
 		drv->torque_ramp_001a_cmd = 0;
 		return;
 	}
@@ -294,13 +315,6 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	if(brake_pct > 0.0f)	{drive_cmd = 0;}
 	acc_hold = Acc_Hold_CANOPEN_DRV(w, drive_cmd);
 	if(Lock_Release_Req_CANOPEN_DRV(drv, acc_hold, brake_pct) != true)	{_release_fail_prev_CANOPEN_DRV[w] = false;}		// 해제 요청이 없어지면 다시 시도 가능
-
-	// 토크 모드 램프 : 주행 중이면 이전 램프 값에서, 아니면 0 에서 시작 (브레이크 > 0 이면 아래 판단에서 제동이 우선)
-	ramp_cmd = drive_cmd;
-	if(drv->mode_cmd == DRV_CH_MODE_TORQUE)
-	{
-		ramp_cmd = Torque_Ramp_CANOPEN_DRV((act_cmd_prev == DRV_ACT_DRIVE) ? drv->torque_ramp_001a_cmd : 0, drive_cmd);
-	}
 
 	drive_mode = (drv->mode_cmd == DRV_CH_MODE_TORQUE) ? DRV_MOT_MODE_TORQUE : DRV_MOT_MODE_VELOCITY;
 	release_mode = (drv->gear_cmd == DRV_CH_GEAR_N) ? DRV_MOT_MODE_TORQUE : drive_mode;
@@ -387,7 +401,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		{
 			act_cmd = Brake_Act_CANOPEN_DRV(drv, act_cmd_prev, brake_pct);
 		}
-		else if(((drive_cmd > 0) || (ramp_cmd > 0)) && (drv->gear_cmd != DRV_CH_GEAR_N))
+		else if((drive_cmd > 0) && (drv->gear_cmd != DRV_CH_GEAR_N))
 		{
 			// 가속 모드가 채널 실행 모드와 다르면 (관성/제동/정상정지 후, 속도 <-> 토크) 모드 전환 확인 후 지령 적용
 			act_cmd = (Mode_Ready_CANOPEN_DRV(ch->proc, drive_mode) == true) ? DRV_ACT_DRIVE : DRV_ACT_MODE_CHG;
@@ -411,6 +425,11 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	}
 	if(act_cmd != DRV_ACT_BRAKE)	{Brake_Clear_CANOPEN_DRV(drv);}
 	if((act_cmd == DRV_ACT_LOCK) || (act_cmd == DRV_ACT_DRIVE))			{drv->rollback_brk_cmd = false;}
+	if(act_cmd != DRV_ACT_COAST)	{_coast_fail_prev_CANOPEN_DRV[w] = false;}
+	if((drv->mode_cmd == DRV_CH_MODE_TORQUE) && ((act_cmd == DRV_ACT_DRIVE) || (act_cmd == DRV_ACT_MODE_CHG)))
+	{
+		tq_out = Torque_Drive_CANOPEN_DRV(w, drv, drive_cmd, act_cmd_prev);
+	}
 
 	// 4. 채널 송신 (기어 진행 방향 -> 차량 방향 : x dir_gear)
 	switch(act_cmd)
@@ -429,8 +448,9 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		case DRV_ACT_MODE_CHG:
 			{
-				// 주행 모드 전환 : 속도 = 현재 실제 속도(차량 방향)부터, 토크 = 0 부터 -> 에코 확인 후 DRIVE 에서 목표 지령
-				if(drive_mode == DRV_MOT_MODE_TORQUE)	{ch->Torque(0);}
+				// 주행 모드 전환 : 속도 = 현재 실제 속도(차량 방향)부터, 토크 = 목표 토크 바로 -> 에코 확인 후 DRIVE
+				//  (261215 토크 0 을 먼저 보내면 구르는 중 드라이버가 제동 전류를 흘리고 출력도 늦어짐)
+				if(drive_mode == DRV_MOT_MODE_TORQUE)	{ch->Torque(dir_gear * tq_out);}
 				else									{ch->Velocity(Seed_Clamp_CANOPEN_DRV(dir_gear * drv->speed_01hz_st));}
 			}
 			break;
@@ -441,12 +461,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		case DRV_ACT_DRIVE:
 			{
-				if(drv->mode_cmd == DRV_CH_MODE_TORQUE)
-				{
-					// 최대 속도 근처 토크 줄이기 : 줄인 값을 램프 값에도 넣음 (다음 주기는 줄인 값에서 다시 상승, 15A 로 바로 복귀 방지)
-					ramp_cmd = Torque_Speed_Taper_CANOPEN_DRV(drv, ramp_cmd);
-					ch->Torque(dir_gear * ramp_cmd);
-				}
+				if(drv->mode_cmd == DRV_CH_MODE_TORQUE)	{ch->Torque(dir_gear * tq_out);}
 				else									{ch->Velocity(dir_gear * drive_cmd);}
 			}
 			break;
@@ -457,12 +472,26 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		default:	// COAST
 			{
-				ch->Torque(0);
+				// 관성 : 자유 정지 0x12 (출력 차단). 261215 토크 0 은 구르는 중 드라이버가 제동 전류(2~6A)를 흘려 확 멈춤
+				//  진입 시 / 정지 모드 확인 전까지 송신, 전환 실패 시 토크 0 으로 관성
+				if(_coast_fail_prev_CANOPEN_DRV[w] == true)
+				{
+					ch->Torque(0);
+				}
+				else if((act_cmd_prev != DRV_ACT_COAST) || (Mode_Ready_CANOPEN_DRV(ch->proc, DRV_MOT_MODE_STOP) != true))
+				{
+					ch->Stop(DRV_HW_MODE_FREE_STOP);
+				}
+				else if(ch->proc->mot_state == DRV_MOT_STATE_ERROR)
+				{
+					_coast_fail_prev_CANOPEN_DRV[w] = true;
+					ch->Torque(0);
+				}
 			}
 			break;
 	}
 
-	drv->torque_ramp_001a_cmd = ((act_cmd == DRV_ACT_DRIVE) && (drv->mode_cmd == DRV_CH_MODE_TORQUE)) ? ramp_cmd : 0;
+	drv->torque_ramp_001a_cmd = (((act_cmd == DRV_ACT_DRIVE) || (act_cmd == DRV_ACT_MODE_CHG)) && (drv->mode_cmd == DRV_CH_MODE_TORQUE)) ? tq_out : 0;
 	drv->act_cmd = act_cmd;
 }
 

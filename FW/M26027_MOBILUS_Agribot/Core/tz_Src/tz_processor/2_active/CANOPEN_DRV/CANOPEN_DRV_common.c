@@ -28,7 +28,8 @@
  *  주행 (페달처럼 매 주기 호출, 두 함수 호출 순서 무관)
  *  Ctrl_Drive_Speed_DRV_CH(ch, gear, speed_mps)    속도 모드 : 기어 + 목표 속도 m/s (크기, 방향 = 기어, 최대 속도로 제한)
  *  Ctrl_Drive_Torque_DRV_CH(ch, gear, accel_pct)   토크 모드 : 기어 + 가속 0 ~ 100 % (100 % = DRV_TORQUE_100PCT_001A 15.00A)
- *                                                   토크는 DRV_TORQUE_RAMP_001A_S (10.00A/s) 로 순차 변화
+ *                                                   토크는 바로 출력 (최대 속도 근처에서 줄인 뒤에만 DRV_TORQUE_RAMP_001A_S 로 복귀)
+ *                                                   가속 0 + 브레이크 0 = 관성 (자유 정지 0x12)
  *  Ctrl_Brake_DRV_CH(ch, brake_pct)                브레이크 0 ~ 100 % : > 0 이면 가속 무시 -> 역토크 제동 -> 정지 1초 후 위치 고정
  *      기어 : P = 정지 상태만, N = 항상, D/R = 정지 또는 같은 방향 주행 중
  *             거부 (반대 방향 주행 중 D/R, 주행 중 P) -> 기존 기어 유지 + 가속 0 (관성), DRV_CMD_REJ_GEAR
