@@ -57,23 +57,26 @@
  *  속도 변환  int32_t Drv_Mps_To_01Hz(float m/s) / float Drv_01Hz_To_Mps(int32_t 0.1Hz)
  *        바퀴 외경 CANOPEN_DRV_WHEEL_DIAMETER_M (0.60m, 실측 필요) 기준 1 m/s = 1592 (0.1Hz)
  *
- *  동작  긴급정지                        -> 긴급정지 명령(0x11)만 (최우선)
+ *  동작  긴급정지 (EMS)                  -> 역토크 100 % 후 위치 고정 (최우선, DRV_EMG_HW_STOP 1 이면 0x11)
  *        정상정지                        -> 정상정지(0x10) (정지 후 밀면 밀림)
- *        P                               -> 위치 고정 (현재 절대 위치, 가속 무시)
- *        브레이크 > 0 + 움직이는 중      -> 역토크 제동 (토크 모드, Drv_Brake_Calc) - 가속 0 강제
+ *        P                               -> 브레이크 동작 (DRV_PARK_BRAKE_PCT 이상) -> 위치 고정 (가속 무시)
+ *        브레이크 > 0 + 움직이는 중      -> 속도 모드 0 지령 제동, 감속도 0x2007 = 브레이크 % 비례 (261215) - 가속 0 강제
+ *        브레이크 0 / 가속               -> 원래 모드, 감속도는 평소 값으로 되돌림
  *        브레이크 > 0 + 저속 / 위치 정지 -> 바로 위치 고정 (DRV_BRK_LOCK_SPD_MPS / DRV_BRK_STALL_MS, 먼저 오는 것)
- *        제동 중 속도 부호 반전(0 통과)  -> 역토크 0 (기어 반대 방향 구동 금지) -> 위치 고정
+ *        제동 중 속도 부호 반전(0 통과)  -> 위치 고정
  *        위치 고정 중 기어 R/D 변경      -> 고정 유지
  *        위치 고정 중 가속 > 0           -> 설정 모드 전환 확인(이 채널) 후 주행
  *        위치 고정 중 N + 브레이크 0     -> 토크 0 전환 확인 후 관성 (긴급정지 후는 가속 신호로만 해제)
- *        가속 0 + 브레이크 0 + 미정지    -> 관성 (토크 0)
+ *        가속 0 + 브레이크 0 + 미정지    -> 관성 (자유 정지 0x12)
+ *        명령 끊김                       -> 브레이크 동작 (DRV_CMD_TIMEOUT_BRAKE_PCT) -> 위치 고정
  *        가속 0 + D/R + 기어 반대 밀림   -> 자동 제동 (DRV_ROLLBACK_BRAKE_PCT) -> 위치 고정
  *        고장 / 피드백 끊김              -> 정지하지 않음, 상태(fault_st / fb_lost_st)만 알림
  *
  *  uint8_t Drv_Brake_Calc(pst_proc_drv_motor drv, float brake_pct)
- *        현재 속도(기어 진행 방향 = +)와 브레이크%로 속도가 0이 될 때까지의 역토크 계산
+ *        현재 속도(기어 진행 방향 = +)와 브레이크%로 역토크 계산 (역토크 송신은 긴급정지만), 저속 / 0 통과 판단은 모든 제동에 사용
  *        반환 DRV_BRK_RUN (제동 중) / DRV_BRK_STOP (저속) / DRV_BRK_CROSS (0 통과)
- *        튜닝 : DRV_BRK_MAX_001A (100% 역토크) / DRV_BRK_FADE_SPD_MPS / DRV_BRK_FADE_MIN (drv_cmd/drv_ch_cmd.h)
+ *        튜닝 : 브레이크 감속도 DRV_BRK_DEC_MIN_MPS2 / DRV_BRK_DEC_MAX_MPS2 / DRV_BRK_DEC_STEP_PCT, 파킹 DRV_PARK_BRAKE_PCT
+ *               긴급정지 역토크 DRV_BRK_MAX_001A / DRV_BRK_FADE_SPD_MPS / DRV_BRK_FADE_MIN (drv_cmd/drv_ch_cmd.h)
  *        위치 고정 넘김 : DRV_BRK_LOCK_SPD_MPS / DRV_BRK_STALL_MS / DRV_BRK_STALL_POS_CNT
  *        밀림 자동 제동 : DRV_ROLLBACK_DETECT_SPD_MPS / DRV_ROLLBACK_BRAKE_PCT
  *

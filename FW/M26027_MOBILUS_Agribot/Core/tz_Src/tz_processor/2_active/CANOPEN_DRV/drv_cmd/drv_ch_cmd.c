@@ -319,8 +319,37 @@ static void Brake_Clear_CANOPEN_DRV(pst_proc_drv_motor drv)
 	drv->brake_dir_st_prev = 0;
 }
 
+// 평소 감속도 m/s^2 (Ctrl_Set_Limit 값, 0 = 기본값)
+static float Dec_Normal_CANOPEN_DRV(pst_proc_drv_motor drv)
+{
+	return (drv->dec_mps2_cmd > 0.0f) ? drv->dec_mps2_cmd : CANOPEN_DRV_DEF_DEC_MPS2;
+}
+
+// 브레이크 감속도 m/s^2 (261215 속도 모드 제동) : 브레이크 % 를 DRV_BRK_DEC_STEP_PCT 단위로 올림
+//  -> DRV_BRK_DEC_MIN_MPS2 (0 %) ~ DRV_BRK_DEC_MAX_MPS2 (100 %) 직선, 평소 감속도보다 작으면 평소 감속도
+//  단위로 끊는 이유 : 브레이크 값이 조금씩 흔들릴 때마다 RPDO2 를 보내지 않게
+static float Dec_Brake_CANOPEN_DRV(pst_proc_drv_motor drv, float brake_pct)
+{
+	float n = (float)(uint32_t)((brake_pct + DRV_BRK_DEC_STEP_PCT - 0.01f) / DRV_BRK_DEC_STEP_PCT);
+	float q = n * DRV_BRK_DEC_STEP_PCT;
+	float dec;
+
+	if(q > 100.0f)	{q = 100.0f;}
+	dec = DRV_BRK_DEC_MIN_MPS2 + ((DRV_BRK_DEC_MAX_MPS2 - DRV_BRK_DEC_MIN_MPS2) * q / 100.0f);
+	return (dec > Dec_Normal_CANOPEN_DRV(drv)) ? dec : Dec_Normal_CANOPEN_DRV(drv);
+}
+
+// 최대 속도 / 가감속 송신 (m/s, m/s^2 -> 채널에서 0.1Hz 변환, 값이 같으면 송신 생략). 주기마다 1번만 부른다.
+static void Limit_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC *ch, float dec_mps2)
+{
+	ch->Set_Limit((drv->max_speed_mps_cmd > 0.0f) ? drv->max_speed_mps_cmd : CANOPEN_DRV_DEF_MAX_SPEED_MPS,
+				  (drv->acc_mps2_cmd > 0.0f) ? drv->acc_mps2_cmd : CANOPEN_DRV_DEF_ACC_MPS2,
+				  dec_mps2);
+}
+
 // 제동 판단 (brake_pct > 0) : 반환 DRV_ACT_BRAKE / LOCK
-//  역토크 제동 -> 저속 / 0 통과 / 위치 정지 중 먼저 오는 것에서 바로 위치 고정
+//  제동 -> 저속 / 0 통과 / 위치 정지 중 먼저 오는 것에서 바로 위치 고정
+//  (Drv_Brake_Calc 역토크 값은 긴급정지만 송신, 브레이크 / 파킹 / 밀림 / 명령 끊김은 속도 모드 0 지령)
 static uint8_t Brake_Act_CANOPEN_DRV(pst_proc_drv_motor drv, uint8_t act_cmd_prev, float brake_pct)
 {
 	if(act_cmd_prev != DRV_ACT_BRAKE)	{Brake_Stall_Start_CANOPEN_DRV(drv);}		// 제동 시작 : 위치 정지 감시 시작
@@ -389,11 +418,6 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	drv->cmd_lost_st = (CAL_DIFF_TIMER_TICK(drv->cmd_tick, HAL_GetTick()) >= DRV_CMD_TIMEOUT_MS) ? true : false;
 	if((drv->cmd_lost_st == true) && (brake_pct < DRV_CMD_TIMEOUT_BRAKE_PCT))	{brake_pct = DRV_CMD_TIMEOUT_BRAKE_PCT;}
 
-	// 최대 속도 / 가감속 (m/s, m/s^2 -> 채널에서 0.1Hz 변환, 값이 같으면 송신 생략)
-	ch->Set_Limit((drv->max_speed_mps_cmd > 0.0f) ? drv->max_speed_mps_cmd : CANOPEN_DRV_DEF_MAX_SPEED_MPS,
-				  (drv->acc_mps2_cmd > 0.0f) ? drv->acc_mps2_cmd : CANOPEN_DRV_DEF_ACC_MPS2,
-				  (drv->dec_mps2_cmd > 0.0f) ? drv->dec_mps2_cmd : CANOPEN_DRV_DEF_DEC_MPS2);
-
 	// 가속 지령 크기 (속도 m/s -> 0.1Hz), 브레이크 > 0 이면 가속 0 강제
 	if(brake_pct < 0.0f)	{brake_pct = 0.0f;}
 	if(brake_pct > 100.0f)	{brake_pct = 100.0f;}
@@ -430,6 +454,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		_stop_cmd_prev_CANOPEN_DRV[w] = false;
 		drv->rollback_brk_cmd = false;
 		Brake_Clear_CANOPEN_DRV(drv);
+		Limit_CANOPEN_DRV(drv, ch, Dec_Normal_CANOPEN_DRV(drv));
 		drv->act_cmd = DRV_ACT_EMG;
 		return;
 	}
@@ -466,6 +491,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			Brake_Clear_CANOPEN_DRV(drv);
 			ch->Position_Lock(drv->lock_position_cmd, drv->position_speed_01hz_cmd);
 		}
+		Limit_CANOPEN_DRV(drv, ch, Dec_Normal_CANOPEN_DRV(drv));
 		drv->act_cmd = act_cmd;
 		return;
 	}
@@ -481,6 +507,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		}
 		drv->rollback_brk_cmd = false;
 		Brake_Clear_CANOPEN_DRV(drv);
+		Limit_CANOPEN_DRV(drv, ch, Dec_Normal_CANOPEN_DRV(drv));
 		drv->act_cmd = DRV_ACT_STOP;
 		return;
 	}
@@ -489,7 +516,17 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	// 2. 지령 종류 판단
 	if((drv->gear_cmd != DRV_CH_GEAR_R) && (drv->gear_cmd != DRV_CH_GEAR_N) && (drv->gear_cmd != DRV_CH_GEAR_D))
 	{
-		act_cmd = DRV_ACT_LOCK;										// P (또는 잘못된 값) : 가속 무시
+		// P (또는 잘못된 값) : 가속 무시. 이미 고정이면 고정 유지, 아니면 브레이크 동작 (DRV_PARK_BRAKE_PCT 이상) -> 위치 고정 (261215)
+		drv->rollback_brk_cmd = false;
+		if((act_cmd_prev == DRV_ACT_LOCK) || (act_cmd_prev == DRV_ACT_EMG) || (act_cmd_prev == DRV_ACT_RELEASE))
+		{
+			act_cmd = DRV_ACT_LOCK;
+		}
+		else
+		{
+			if(brake_pct < DRV_PARK_BRAKE_PCT)	{brake_pct = DRV_PARK_BRAKE_PCT;}
+			act_cmd = Brake_Act_CANOPEN_DRV(drv, act_cmd_prev, brake_pct);
+		}
 	}
 	else if((act_cmd_prev == DRV_ACT_LOCK) || (act_cmd_prev == DRV_ACT_EMG) || (act_cmd_prev == DRV_ACT_RELEASE))
 	{
@@ -564,6 +601,9 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	}
 
 	// 4. 채널 송신 (기어 진행 방향 -> 차량 방향 : x dir_gear)
+	//  감속도 : 제동 중만 브레이크 감속도, 그 외 (브레이크 0 / 가속 / 고정) 평소 감속도로 되돌림
+	Limit_CANOPEN_DRV(drv, ch, (act_cmd == DRV_ACT_BRAKE) ? Dec_Brake_CANOPEN_DRV(drv, brake_pct) : Dec_Normal_CANOPEN_DRV(drv));
+
 	switch(act_cmd)
 	{
 		case DRV_ACT_LOCK:
@@ -588,7 +628,11 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		case DRV_ACT_BRAKE:
 			{
-				ch->Torque(dir_gear * drv->brake_torque_001a_cmd);
+				// 속도 모드 제동 (261215) : 목표 0, 드라이버가 브레이크 감속도(0x2007)로 감속
+				//  속도 모드가 아니면 (관성 / 토크 주행 후) 현재 실제 속도를 먼저 보내 드라이버 램프 시작점을 맞춘 뒤, 모드 확인 후 0
+				//  (바로 0 을 보내면 램프가 0 에서 시작해 감도와 관계없이 급정지할 수 있음)
+				if(Mode_Ready_CANOPEN_DRV(ch->proc, DRV_MOT_MODE_VELOCITY) == true)	{ch->Velocity(0);}
+				else																{ch->Velocity(Seed_Clamp_CANOPEN_DRV(dir_gear * drv->speed_01hz_st));}
 			}
 			break;
 		case DRV_ACT_DRIVE:
