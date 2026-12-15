@@ -9,7 +9,7 @@
 
 
 /*
- * Init SDO 테이블 (Pre-Operational 상태에서 실행, 구동모터 시퀀스 문서 4.2절 44건)
+ * Init SDO 테이블 (Pre-Operational 상태에서 실행, 구동모터 시퀀스 문서 4.2절 44건 + 최대 제동전류 0x406C)
  * PDO 설정 순서 : COB-ID 정지(bit31) -> 매핑 해제 -> 매핑 항목 -> 매핑 개수 -> 전송 타입 -> (Event timer) -> COB-ID 시작
  * 실기 미확인 항목은 Abort 시 대체 요청을 1회 자동 송신한다. (Init_Alt_Make)
  *   - TPDO1 0x2102 32비트 매핑 Abort -> 16비트 매핑 (TPDO1 DLC 6, 수신부에서 부호 확장)
@@ -21,6 +21,7 @@ static const un_DRV_SDO INIT_SDO_CANOPEN_DRV_RR[] =
 	{{CANOPEN_DRV_SDO_WRITE_4, 0x1016, 0x01, CANOPEN_DRV_U32_BYTES(0)}},							// 마스터 하트비트 감시 OFF
 	{{CANOPEN_DRV_SDO_WRITE_4, 0x1006, 0x00, CANOPEN_DRV_U32_BYTES(0)}},							// SYNC 감시 OFF
 	{{CANOPEN_DRV_SDO_WRITE_2, DRV_OBJ_REG_COMM_STOP_TIME, 0x00, CANOPEN_DRV_U32_BYTES(CANOPEN_DRV_COMM_STOP_TIME)}},	// 통신 단절 정지 시간
+	{{CANOPEN_DRV_SDO_WRITE_2, DRV_OBJ_REG_BRAKE_CURRENT, 0x00, CANOPEN_DRV_U32_BYTES(CANOPEN_DRV_BRAKE_CURRENT_001A)}},	// 최대 제동전류 (CANOPEN_DRV_BRAKE_CURRENT_PCT)
 	{{CANOPEN_DRV_SDO_WRITE_1, DRV_OBJ_CTRL_MODE, 0x00, CANOPEN_DRV_U32_BYTES(DRV_HW_MODE_STOP)}},	// 제어 모드 = 정상 정지
 
 	// TPDO1 (0x180+N) : 0x2105 위치(32) / 0x2102 정류주파수(32), 10ms

@@ -37,7 +37,7 @@
  *             위치 고정 중이면 고정 해제 -> 모드 전환 확인 -> 주행
  *
  *  정지 (1회 호출)
- *  Ctrl_Emg_Stop_DRV_CH(ch)      긴급정지 0x11 (최우선, 주행 명령은 DRV_CMD_REJ_EMG) : 긴급정지 스위치(토글) ON
+ *  Ctrl_Emg_Stop_DRV_CH(ch)      긴급정지 역토크 100 % -> 위치 고정 (DRV_EMG_HW_STOP 1 이면 0x11) (최우선, 주행 명령은 DRV_CMD_REJ_EMG) : 긴급정지 스위치(토글) ON
  *  Ctrl_Release_DRV_CH(ch)       해제 : 스위치 OFF. 긴급정지 중에는 가속으로 풀리지 않는다
  *                                해제 후 가속 0 을 한 번 받아야 가속 적용 (밟은 채 해제 시 DRV_CMD_REJ_WAIT)
  *  Ctrl_Stop_DRV_CH(ch)          정상정지 0x10 (FailSafe 용, 정지 후 유지력 없음). 해제 = Ctrl_Release_DRV_CH
@@ -126,7 +126,7 @@
  *                 DRV_HW_MODE_EMG_STOP  -> Ctrl_Emg_Stop_CANOPEN_DRV_XX() 로 넘김
  *
  *  Ctrl_Emg_Stop_CANOPEN_DRV_XX(void)
- *      긴급정지 (0x11 비상 제동 : 드라이버 최대 제동전류 0x406C 역토크) - 명령만 송신, 리셋/위치 고정 없음
+ *      긴급정지 : 역토크 100 % -> 위치 고정 (DRV_EMG_HW_STOP 1 이면 0x11 비상 제동, 최대 제동전류 0x406C)
  *
  * --------------------------------------------------------------------------------------------
  *  3. 채널 API : 제한값 (반환 없음, Init 전 설정 가능 / 통신 재초기화 시에도 유지)

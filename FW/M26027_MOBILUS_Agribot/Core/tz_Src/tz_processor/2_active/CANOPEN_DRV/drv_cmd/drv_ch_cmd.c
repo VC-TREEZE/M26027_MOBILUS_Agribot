@@ -418,7 +418,9 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		drv->gear_cmd_prev = drv->gear_cmd;
 	}
 
-	// 0. 긴급정지 : 진입 시 1회 (채널에서 모드 에코 확인), 해제 전까지 0x11 유지
+	// 0. 긴급정지
+#if (DRV_EMG_HW_STOP == 1)
+	//  0x11 : 진입 시 1회 (채널에서 모드 에코 확인), 해제 전까지 0x11 유지
 	if(drv->emg_cmd != 0)
 	{
 		if(_emg_cmd_prev_CANOPEN_DRV[w] != true)
@@ -431,6 +433,43 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		drv->act_cmd = DRV_ACT_EMG;
 		return;
 	}
+#else
+	//  역토크 DRV_EMG_BRAKE_PCT (기어 무관) -> 저속 / 0 통과 / 위치 정지에서 위치 고정 -> 해제 전까지 고정 (DRV_ACT_EMG)
+	//  드라이버 자체 제동(최대 제동전류 0x406C)을 쓰지 않음 (261215)
+	if(drv->emg_cmd != 0)
+	{
+		_stop_cmd_prev_CANOPEN_DRV[w] = false;
+		drv->rollback_brk_cmd = false;
+		Torque_Limit_Reset_CANOPEN_DRV(w);
+		drv->torque_ramp_001a_cmd = 0;
+
+		if((act_cmd_prev == DRV_ACT_EMG) || (act_cmd_prev == DRV_ACT_LOCK))
+		{
+			act_cmd = DRV_ACT_EMG;										// 이미 고정 : 고정점 유지
+		}
+		else
+		{
+			act_cmd = Brake_Act_CANOPEN_DRV(drv, act_cmd_prev, DRV_EMG_BRAKE_PCT);
+			if(act_cmd == DRV_ACT_LOCK)
+			{
+				drv->lock_position_cmd = drv->position_raw_st;			// 고정 진입 위치
+				act_cmd = DRV_ACT_EMG;
+			}
+		}
+
+		if(act_cmd == DRV_ACT_BRAKE)
+		{
+			ch->Torque(dir_gear * drv->brake_torque_001a_cmd);
+		}
+		else
+		{
+			Brake_Clear_CANOPEN_DRV(drv);
+			ch->Position_Lock(drv->lock_position_cmd, drv->position_speed_01hz_cmd);
+		}
+		drv->act_cmd = act_cmd;
+		return;
+	}
+#endif
 	_emg_cmd_prev_CANOPEN_DRV[w] = false;
 
 	// 1. 정상정지 : 진입 시 1회 (구동 중인 모터 정지만, 정지 후 유지력 없음)
@@ -472,7 +511,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		}
 		else
 		{
-			act_cmd = (act_cmd_prev == DRV_ACT_EMG) ? DRV_ACT_EMG : DRV_ACT_LOCK;		// 긴급정지 후에는 0x11 유지
+			act_cmd = (act_cmd_prev == DRV_ACT_EMG) ? DRV_ACT_EMG : DRV_ACT_LOCK;		// 긴급정지 후에는 긴급정지 고정 유지
 		}
 	}
 	else
@@ -560,7 +599,10 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		case DRV_ACT_EMG:
 			{
-				// 긴급정지 해제 후 가속 전 : 0x11 유지 (송신 없음)
+				// 긴급정지 해제 후 가속 전 : 0x11 유지 (송신 없음) / 역토크 방식은 위치 고정 유지
+#if (DRV_EMG_HW_STOP == 0)
+				ch->Position_Lock(drv->lock_position_cmd, drv->position_speed_01hz_cmd);
+#endif
 			}
 			break;
 		default:	// COAST

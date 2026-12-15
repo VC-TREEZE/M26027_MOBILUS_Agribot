@@ -71,7 +71,7 @@
 #define DRV_ACT_LOCK_WAIT				5		// 고정 대기 : 261215 부터 쓰지 않음 (제동 -> 바로 위치 고정), 번호 유지
 #define DRV_ACT_RELEASE					6		// 고정 해제 : 설정 모드 전환 확인 중 (지령 0)
 #define DRV_ACT_STOP					7		// 정상정지 (0x10)
-#define DRV_ACT_EMG						8		// 긴급정지 (0x11)
+#define DRV_ACT_EMG						8		// 긴급정지 고정 (DRV_EMG_HW_STOP 0 : 역토크 후 위치 고정, 1 : 0x11)
 #define DRV_ACT_MODE_CHG				9		// 주행 모드 전환 확인 중 (속도 = 현재 속도 / 토크 = 0 지령 -> 에코 확인 후 DRIVE)
 
 // Drv_Brake_Calc 반환
@@ -92,6 +92,11 @@
 #define DRV_BRK_LOCK_SPD_MPS			(0.10f)		// 이 속도 이하면 위치 고정 m/s (바퀴 약 3RPM) ※ 실기 결정
 #define DRV_BRK_STALL_MS				(50U)		// 홀 위치 변화 없음 지속 시간 -> 위치 고정 ※ 실기 결정
 #define DRV_BRK_STALL_POS_CNT			(0)			// 위치 정지로 보는 홀 카운트 변화 (1 카운트 약 6.3mm)
+
+// 긴급정지 방식 (261215) : 0 = 역토크 제동 DRV_EMG_BRAKE_PCT -> 위치 고정 (해제 전까지 고정 유지)
+//                         1 = 드라이버 0x11 비상 제동 (최대 제동전류 0x406C 로 제동, 정지 후 유지력 없음)
+#define DRV_EMG_HW_STOP					(0)
+#define DRV_EMG_BRAKE_PCT				(100.0f)	// 긴급정지 역토크 % (DRV_BRK_MAX_001A 기준)
 
 // 위치 고정 해제 : 가속 신호가 이 시간 동안 끊김 없이 이어져야 해제 (리모컨 스틱 중앙 튐 방지)
 #define DRV_LOCK_RELEASE_ACC_MS			(100U)

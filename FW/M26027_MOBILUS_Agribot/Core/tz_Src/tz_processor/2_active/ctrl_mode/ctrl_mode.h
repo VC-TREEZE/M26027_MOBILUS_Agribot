@@ -33,7 +33,7 @@
 
 // EMS sequence step (Proc_Emergency_Ctrl_Mode)
 #define CTRL_EMS_STEP_IDLE			STEP0		// no EMS
-#define CTRL_EMS_STEP_STOP_WAIT		STEP1		// drive emergency stop (0x11) -> wait 4 wheels stopped
+#define CTRL_EMS_STEP_STOP_WAIT		STEP1		// drive emergency stop (reverse torque -> position lock, DRV_EMG_HW_STOP) -> wait 4 wheels stopped
 #define CTRL_EMS_STEP_PARKING		STEP2		// self parking (X) + emergency stop hold
 
 // Stop sequence (brake = reverse torque decel) : brake += STEP every PERIOD, use max(sequence, remote brake)
