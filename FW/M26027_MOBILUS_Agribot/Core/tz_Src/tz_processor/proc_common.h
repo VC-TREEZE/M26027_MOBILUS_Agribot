@@ -64,7 +64,7 @@ typedef struct tag_st_proc_drv_motor
 	uint32_t lock_wait_tick;				// 제동 중 위치 정지 감시 기준 시각 (홀 위치가 마지막으로 바뀐 시각)
 	int32_t lock_wait_position_st_prev;		// 제동 중 위치 정지 감시 기준 위치 (드라이버 원시)
 	uint8_t gear_cmd_prev;					// 이전 기어 (기어 변경 시 부호 판단 새로 시작)
-	int16_t torque_ramp_001a_cmd;			// 토크 모드 직전 주행 출력 0.01A (크기, 최대 속도 근처 복귀 램프 기준)
+	int16_t torque_ramp_001a_cmd;			// 토크 모드 주행 출력 0.01A (크기, 최대 속도 제한 PI 적용 후, 모니터링용)
 	uint8_t cmd_lost_st;					// 1: 명령 API 끊김 (DRV_CMD_TIMEOUT_MS) -> 제동 -> 위치 고정
 
 	// 구동 모터에서 읽은 값 (파싱 PAR_CANOPEN_DRV_PROC.c 에서 가공/갱신)

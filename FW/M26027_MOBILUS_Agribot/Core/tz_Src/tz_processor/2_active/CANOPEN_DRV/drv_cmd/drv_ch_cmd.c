@@ -51,7 +51,9 @@ static uint8_t _stop_cmd_prev_CANOPEN_DRV[DRV_CH_CNT];			// 정상정지 송신 
 static uint8_t _emg_cmd_prev_CANOPEN_DRV[DRV_CH_CNT];			// 긴급정지 송신 완료
 static uint8_t _release_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 고정 해제 모드 전환 실패 (가속 0 이 될 때까지 재시도 안 함)
 static uint8_t _acc_on_prev_CANOPEN_DRV[DRV_CH_CNT];			// 가속 신호 > 0 이어지는 중
-static uint8_t _tq_taper_prev_CANOPEN_DRV[DRV_CH_CNT];			// 최대 속도 근처에서 토크를 줄인 뒤 다시 올리는 중 (복귀 램프)
+static uint8_t _tq_lim_on_prev_CANOPEN_DRV[DRV_CH_CNT];			// 토크 모드 최대 속도 제한 켜짐 (Torque_Drive_CANOPEN_DRV)
+static float _tq_lim_i_001a_CANOPEN_DRV[DRV_CH_CNT];			// 최대 속도 제한 적분값 0.01A (0 ~ 가속 지령)
+static uint32_t _tq_lim_tick_CANOPEN_DRV[DRV_CH_CNT];			// 최대 속도 제한 마지막 계산 시각 (적분 시간)
 static uint8_t _coast_fail_prev_CANOPEN_DRV[DRV_CH_CNT];		// 관성 자유 정지(0x12) 전환 실패 -> 토크 0 으로 관성
 static uint32_t _acc_on_tick_CANOPEN_DRV[DRV_CH_CNT];			// 가속 신호 > 0 시작 시각 (고정 해제 유지 시간 계수)
 
@@ -141,53 +143,68 @@ static int16_t Gear_Dir_CANOPEN_DRV(uint8_t gear)
 	return (gear == DRV_CH_GEAR_R) ? -1 : 1;		// R = -1, D / N / P = +1 (N 은 D 와 같음)
 }
 
-// 토크 복귀 램프 : 현재값 ramp 를 target 쪽으로 주기당 DRV_TORQUE_RAMP_001A_S x 주기 만큼 이동 (0.01A, 크기)
-//  261215 부터 최대 속도 근처에서 줄인 토크를 다시 올릴 때만 쓴다 (Torque_Drive_CANOPEN_DRV).
-static int16_t Torque_Ramp_CANOPEN_DRV(int16_t ramp, int16_t target)
+// 토크 모드 최대 속도 제한 초기화 : 제한 끔 + 적분 0 (제한을 다시 켤 때는 Torque_Drive_CANOPEN_DRV 에서 0 부터 시작)
+//  부르는 곳 : 준비 안 됨 / 기어 변경 / 이번 주기가 토크 주행(DRIVE, MODE_CHG) 아님. 이 세 곳 말고는 초기화하지 않는다.
+static void Torque_Limit_Reset_CANOPEN_DRV(uint8_t w)
 {
-	int32_t step = ((int32_t)DRV_TORQUE_RAMP_001A_S * (int32_t)DRV_CH_CMD_PERIOD_MS) / 1000;
-
-	if(DRV_TORQUE_RAMP_001A_S <= 0)		{return target;}
-	if(step < 1)						{step = 1;}
-	if(target > (ramp + step))			{return (int16_t)(ramp + step);}
-	if(target < (ramp - step))			{return (int16_t)(ramp - step);}
-	return target;
+	_tq_lim_on_prev_CANOPEN_DRV[w] = false;
+	_tq_lim_i_001a_CANOPEN_DRV[w] = 0.0f;
+	_tq_lim_tick_CANOPEN_DRV[w] = HAL_GetTick();
 }
 
-// 토크 모드 최대 속도 근처 토크 줄이기 : 주는 토크는 그대로 두고, 최대 속도 아래 DRV_TQ_TAPER_BAND_MPS 구간에서
-//  남은 속도 비율 (최대 속도 - 현재 속도) / 구간 만큼 1 -> 0 으로 줄인다. (최대 속도에서 토크 0 으로 끊겨 가다 멈추다 반복 방지)
-//  구간 아래 = 그대로 (급출력 가능), 최대 속도 이상 = 0. 기어 반대 방향(-) 속도는 줄이지 않음.
-//  드라이버 쪽 과속 보호 (Torque_Overspeed_Guard, 최대 속도 초과 = 0) 는 마지막 안전장치로 그대로 둔다.
-//  줄인 뒤 다시 올릴 때는 복귀 램프로 천천히 올린다 (Torque_Drive_CANOPEN_DRV). 한꺼번에 15A 가 나가 튀는 것 방지 (261215 실기).
-static int16_t Torque_Speed_Taper_CANOPEN_DRV(pst_proc_drv_motor drv, int16_t torque)
+// 토크 모드 주행 출력 (크기, 0.01A) : 가속 지령을 바로 출력 + 최대 속도 근처에서만 속도 제한 PI 로 상한을 둠 (261215)
+//  261215 실기 : 비율로 줄이기는 스틱이 클수록 이득이 커져 (15A 면 0.1 m/s 에 5A) 홀 지연(150~200ms) 과
+//  가벼운 바퀴에서 0.4초 주기로 출력 0 <-> 1~3A 를 반복 (저속 튕김) -> 스틱과 무관한 고정 이득 PI 로 바꿈.
+//
+//  상한 = 적분 + DRV_TQ_LIM_KP x (최대 속도 - 속도),  출력 = min(가속 지령, 상한), 상한 / 적분 모두 0 ~ 가속 지령
+//   켜기 : 꺼진 상태에서 속도 >= 최대 속도 - DRV_TQ_LIM_ON_MPS. 켜는 주기에 적분 = 0, 시각 기록, 적분 안 함.
+//          (적분을 지금 출력에서 시작하면 고정 이득으로 내려오는 데 오래 걸려 크게 넘침 - 시뮬레이션 확인)
+//   적분 : 켜진 다음 주기부터, 실제 지난 시간(ms, DRV_TQ_LIM_DT_MAX_MS 로 제한)으로 계산.
+//          가속 지령보다 크면 그 주기에 바로 가속 지령으로 내림 (스틱을 줄이면 쌓인 값이 남지 않음).
+//          피드백 끊김 중에는 적분 멈춤 (속도가 묵은 값), 시각만 갱신.
+//   끄기 : 속도 < 최대 속도 - DRV_TQ_LIM_OFF_MPS 이고 상한 >= 가속 지령 (제한이 이미 풀림) -> 초기화.
+//   급출력 : 최대 속도에서 먼 구간은 제한이 꺼져 있으므로 가속 지령 그대로.
+//  기어 반대 방향(-) 속도는 오차가 커져 상한이 올라가므로 줄지 않음. 드라이버 과속 보호(Torque_Overspeed_Guard) 는 그대로 둔다.
+static int16_t Torque_Drive_CANOPEN_DRV(uint8_t w, pst_proc_drv_motor drv, int16_t drive_cmd)
 {
 	float max_mps = (drv->max_speed_mps_cmd > 0.0f) ? drv->max_speed_mps_cmd : CANOPEN_DRV_DEF_MAX_SPEED_MPS;
-	float band = DRV_TQ_TAPER_BAND_MPS;
 	float v = Drv_01Hz_To_Mps(drv->speed_01hz_st);		// 기어 진행 방향 = +
-	float ratio;
+	float err = max_mps - v;
+	float cmd = (float)drive_cmd;
+	float lim;
+	uint32_t now = HAL_GetTick();
+	uint32_t dt_ms;
 
-	if(band > max_mps)	{band = max_mps;}
-	if((band <= 0.0f) || (v <= (max_mps - band)))	{return torque;}
-	if(v >= max_mps)	{return 0;}
+	if(drive_cmd <= 0)	{Torque_Limit_Reset_CANOPEN_DRV(w); return 0;}
 
-	ratio = (max_mps - v) / band;
-	return (int16_t)((float)torque * ratio);
-}
-
-// 토크 모드 주행 출력 (크기, 0.01A) : 261215 평소 램프 삭제 -> 가속 지령을 바로 출력 (올림 / 내림 모두 즉시)
-//  최대 속도 근처에서 줄인 뒤에만 직전 출력(torque_ramp_001a_cmd)에서 DRV_TORQUE_RAMP_001A_S 로 다시 올린다.
-//  출력이 가속 지령에 다시 닿거나 (또는 가속 지령이 출력 아래로 내려오면) 복귀 끝.
-static int16_t Torque_Drive_CANOPEN_DRV(uint8_t w, pst_proc_drv_motor drv, int16_t drive_cmd, uint8_t act_cmd_prev)
-{
-	int16_t out = Torque_Speed_Taper_CANOPEN_DRV(drv, drive_cmd);
-
-	if(act_cmd_prev != DRV_ACT_DRIVE)	{_tq_taper_prev_CANOPEN_DRV[w] = false;}		// 주행 시작 : 급출력 그대로
-	if((_tq_taper_prev_CANOPEN_DRV[w] == true) && (out > drv->torque_ramp_001a_cmd))
+	if(_tq_lim_on_prev_CANOPEN_DRV[w] != true)
 	{
-		out = Torque_Ramp_CANOPEN_DRV(drv->torque_ramp_001a_cmd, out);
+		if(err > DRV_TQ_LIM_ON_MPS)	{return drive_cmd;}			// 제한 꺼짐 : 가속 지령 그대로
+		_tq_lim_on_prev_CANOPEN_DRV[w] = true;					// 켜기 : 적분 0, 이번 주기는 적분 안 함
+		_tq_lim_i_001a_CANOPEN_DRV[w] = 0.0f;
+		_tq_lim_tick_CANOPEN_DRV[w] = now;
 	}
-	_tq_taper_prev_CANOPEN_DRV[w] = (out < drive_cmd) ? true : false;
-	return out;
+	else
+	{
+		dt_ms = CAL_DIFF_TIMER_TICK(_tq_lim_tick_CANOPEN_DRV[w], now);
+		_tq_lim_tick_CANOPEN_DRV[w] = now;
+		if(dt_ms > DRV_TQ_LIM_DT_MAX_MS)	{dt_ms = DRV_TQ_LIM_DT_MAX_MS;}
+		if(drv->fb_lost_st != true)
+		{
+			_tq_lim_i_001a_CANOPEN_DRV[w] += DRV_TQ_LIM_KI * err * (float)dt_ms * 0.001f;
+		}
+	}
+	if(_tq_lim_i_001a_CANOPEN_DRV[w] > cmd)		{_tq_lim_i_001a_CANOPEN_DRV[w] = cmd;}
+	if(_tq_lim_i_001a_CANOPEN_DRV[w] < 0.0f)	{_tq_lim_i_001a_CANOPEN_DRV[w] = 0.0f;}
+
+	lim = _tq_lim_i_001a_CANOPEN_DRV[w] + (DRV_TQ_LIM_KP * err);
+	if(lim >= cmd)
+	{
+		if(err > DRV_TQ_LIM_OFF_MPS)	{Torque_Limit_Reset_CANOPEN_DRV(w);}		// 끄기 : 제한 풀림 + 충분히 느림
+		return drive_cmd;
+	}
+	if(lim <= 0.0f)	{return 0;}
+	return (int16_t)lim;
 }
 
 // 속도 모드 전환 첫 지령 (현재 실제 속도, 차량 방향 부호) 범위 제한
@@ -292,7 +309,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		_emg_cmd_prev_CANOPEN_DRV[w] = false;
 		_release_fail_prev_CANOPEN_DRV[w] = false;
 		_acc_on_prev_CANOPEN_DRV[w] = false;
-		_tq_taper_prev_CANOPEN_DRV[w] = false;
+		Torque_Limit_Reset_CANOPEN_DRV(w);
 		_coast_fail_prev_CANOPEN_DRV[w] = false;
 		drv->torque_ramp_001a_cmd = 0;
 		return;
@@ -326,6 +343,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		drv->brake_dir_st_prev = 0;
 		drv->rollback_brk_cmd = false;
 		Brake_Stall_Start_CANOPEN_DRV(drv);
+		Torque_Limit_Reset_CANOPEN_DRV(w);							// 속도 부호 기준이 바뀜
 		drv->gear_cmd_prev = drv->gear_cmd;
 	}
 
@@ -428,7 +446,11 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	if(act_cmd != DRV_ACT_COAST)	{_coast_fail_prev_CANOPEN_DRV[w] = false;}
 	if((drv->mode_cmd == DRV_CH_MODE_TORQUE) && ((act_cmd == DRV_ACT_DRIVE) || (act_cmd == DRV_ACT_MODE_CHG)))
 	{
-		tq_out = Torque_Drive_CANOPEN_DRV(w, drv, drive_cmd, act_cmd_prev);
+		tq_out = Torque_Drive_CANOPEN_DRV(w, drv, drive_cmd);		// MODE_CHG -> DRIVE 로 넘어갈 때도 제한 상태 이어감
+	}
+	else
+	{
+		Torque_Limit_Reset_CANOPEN_DRV(w);
 	}
 
 	// 4. 채널 송신 (기어 진행 방향 -> 차량 방향 : x dir_gear)
