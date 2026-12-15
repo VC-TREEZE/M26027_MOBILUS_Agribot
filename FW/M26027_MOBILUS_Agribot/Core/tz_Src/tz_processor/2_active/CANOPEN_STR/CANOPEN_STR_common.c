@@ -78,6 +78,9 @@
  *
  *  Ctrl_Home_CANOPEN_STR_XX(void)
  *      원점 (SQ2 리셋, 원점 = SQ2 끝 = 위치 0) -> 완료 시 IS_HOMED = true
+ *      완료 : 0x40CF = 0 + 속도 0 + SQ2 눌림
+ *      실패 : err_code = STR_MOT_ERR_HOME_REJECT (명령 거부, CANOPEN_STR_HOME_RETRY 회 재시도 후)
+ *             / STR_MOT_ERR_HOME_SQ1 (이동 중 SQ1 눌림) / HOME_TIMEOUT / HOME_SDO
  *
  *  Ctrl_Stroke_CANOPEN_STR_XX(void)
  *      스트로크 측정 (모드 STR_MOT_MODE_STROKE, 좌/우 리미트 왕복)

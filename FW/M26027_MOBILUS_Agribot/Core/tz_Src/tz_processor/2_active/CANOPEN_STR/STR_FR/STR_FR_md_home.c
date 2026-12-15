@@ -3,11 +3,17 @@
 
 static uint32_t _home_start_tick_CANOPEN_STR_FR = 0;
 static uint8_t _home_cancel_err_CANOPEN_STR_FR = STR_MOT_ERR_NONE;		// 리셋 취소 사유
+static uint8_t _home_retry_CANOPEN_STR_FR = 0;		// 원점 명령 거부 후 재시도 횟수
+static uint8_t _home_started_CANOPEN_STR_FR = false;	// 0x40CF 가 0 이 아닌 값으로 읽힘 (드라이버가 원점 동작 시작)
+static uint8_t _home_sq1_armed_CANOPEN_STR_FR = false;	// SQ1 안 눌림을 확인함 (이후 SQ1 눌림 = 원점 실패)
 
 void Reset_Home_State_CANOPEN_STR_FR(void)
 {
 	_home_start_tick_CANOPEN_STR_FR = 0;
 	_home_cancel_err_CANOPEN_STR_FR = STR_MOT_ERR_NONE;
+	_home_retry_CANOPEN_STR_FR = 0;
+	_home_started_CANOPEN_STR_FR = false;
+	_home_sq1_armed_CANOPEN_STR_FR = false;
 }
 
 
@@ -24,23 +30,25 @@ static void Home_Fail_CANOPEN_STR_FR(uint8_t err, const un_STR_SDO *req, uint8_t
 	}
 	p->sdo_owner = STR_SDO_OWNER_NONE;
 	p->IS_HOME_ACTIVE = false;
+	_home_retry_CANOPEN_STR_FR = 0;
 	p->mot_state = STR_MOT_STATE_ERROR;
 	p->IS_SET_COMM = false;
 	p->test_step = STR_HM_STEP_STOP_SEND;
 }
 
-// 원점 완료 판정 (매뉴얼 미명시, docx 5.1 후보 조건 - 실차 확인 후 조정)
-//  0x40CF 읽기 = 0 + 회전속도 0 + (SQ2 눌림 또는 |위치| <= CANOPEN_STR_HOME_POS_TOL)
-//  SQ2 감지 순간 위치 0 리셋 후 감속 정지 -> 정지 위치가 0을 지나침 (FL 실측 -205)
+// SQ2 / SQ1 눌림 (TPDO2 limit, Low = 눌림)
+static uint8_t IS_SQ2_On_CANOPEN_STR_FR(void)	{return ((CANOPEN_STR_FR_PARSING_DATA.tpdo2.CMD.limit & CANOPEN_STR_LIMIT_SQ2_BIT) == 0U) ? true : false;}
+static uint8_t IS_SQ1_On_CANOPEN_STR_FR(void)	{return ((CANOPEN_STR_FR_PARSING_DATA.tpdo2.CMD.limit & CANOPEN_STR_LIMIT_SQ1_BIT) == 0U) ? true : false;}
+
+// 원점 완료 판정 : 0x40CF 읽기 = 0 + 회전속도 0 + SQ2 눌림
+//  SQ2 감지 순간 위치 0 리셋 후 감속 정지 -> 정지 위치가 0을 지나침 (FL 실측 -205) -> 위치로는 판정하지 않음
+//  261215 : |위치| <= 100 도 완료로 보던 조건 삭제. 드라이버가 원점 명령을 거부(EMCY 0x1005, 0x40CF 즉시 0)했을 때
+//           SQ1 끝에서 위치 -20 으로 완료 판정되어 중앙 지령이 SQ1 에 막혀 고정됨 (CAN_Log_20261215_190808)
 static uint8_t IS_Home_Done_CANOPEN_STR_FR(uint16_t reset_reg)
 {
-	int32_t pos = CANOPEN_STR_FR_PARSING_DATA.tpdo1.CMD.position;
-
 	if(reset_reg != 0)									{return false;}
 	if(CANOPEN_STR_FR_PARSING_DATA.tpdo1.CMD.speed_rpm != 0)			{return false;}
-	if((CANOPEN_STR_FR_PARSING_DATA.tpdo2.CMD.limit & CANOPEN_STR_LIMIT_SQ2_BIT) == 0U)	{return true;}		// SQ2 눌림 (Low)
-	if((pos > CANOPEN_STR_HOME_POS_TOL) || (pos < -CANOPEN_STR_HOME_POS_TOL))	{return false;}
-	return true;
+	return IS_SQ2_On_CANOPEN_STR_FR();
 }
 
 void Proc_Home_CANOPEN_STR_FR(void)
@@ -50,6 +58,7 @@ void Proc_Home_CANOPEN_STR_FR(void)
 	un_STR_RPDO1 pdo;
 	un_STR_SDO req;
 	uint8_t result;
+	uint16_t reset_reg;
 
 	switch(*step)
 	{
@@ -100,6 +109,8 @@ void Proc_Home_CANOPEN_STR_FR(void)
 				p->IS_HOMED = false;
 				p->IS_HOME_ACTIVE = true;
 				p->mot_state = STR_MOT_STATE_OPERATION;
+				_home_started_CANOPEN_STR_FR = false;
+				_home_sq1_armed_CANOPEN_STR_FR = (IS_SQ1_On_CANOPEN_STR_FR() == true) ? false : true;	// SQ1 끝에서 시작하면 벗어난 뒤부터 감시
 				_home_start_tick_CANOPEN_STR_FR = HAL_GetTick();
 				Set_Wait_Time_Active_CANOPEN_STR_FR(CANOPEN_STR_HOME_POLL_MS);
 				*step = STR_HM_STEP_POLL_WAIT;
@@ -110,6 +121,14 @@ void Proc_Home_CANOPEN_STR_FR(void)
 				if(CAL_DIFF_TIMER_TICK(_home_start_tick_CANOPEN_STR_FR, HAL_GetTick()) > CANOPEN_STR_HOME_TIMEOUT_MS)
 				{
 					_home_cancel_err_CANOPEN_STR_FR = STR_MOT_ERR_HOME_TIMEOUT;
+					*step = STR_HM_STEP_CANCEL;
+					break;
+				}
+				// 원점(SQ2) 방향 이동 중 반대편 SQ1 눌림 -> 방향 / 원점 이상, 리셋 취소
+				if(IS_SQ1_On_CANOPEN_STR_FR() != true)	{_home_sq1_armed_CANOPEN_STR_FR = true;}
+				else if(_home_sq1_armed_CANOPEN_STR_FR == true)
+				{
+					_home_cancel_err_CANOPEN_STR_FR = STR_MOT_ERR_HOME_SQ1;
 					*step = STR_HM_STEP_CANCEL;
 					break;
 				}
@@ -134,11 +153,31 @@ void Proc_Home_CANOPEN_STR_FR(void)
 					break;
 				}
 
-				if((CAL_DIFF_TIMER_TICK(_home_start_tick_CANOPEN_STR_FR, HAL_GetTick()) >= CANOPEN_STR_HOME_MIN_MS) &&
-				   (IS_Home_Done_CANOPEN_STR_FR((uint16_t)CANOPEN_STR_SDO_Get_Value(&p->sdo.resp)) == true))
+				reset_reg = (uint16_t)CANOPEN_STR_SDO_Get_Value(&p->sdo.resp);
+				if(reset_reg != 0)	{_home_started_CANOPEN_STR_FR = true;}
+
+				if(CAL_DIFF_TIMER_TICK(_home_start_tick_CANOPEN_STR_FR, HAL_GetTick()) >= CANOPEN_STR_HOME_MIN_MS)
 				{
-					*step = STR_HM_STEP_END;
-					break;
+					if(IS_Home_Done_CANOPEN_STR_FR(reset_reg) == true)
+					{
+						*step = STR_HM_STEP_END;
+						break;
+					}
+					// 원점 명령 거부 : 0x40CF 가 한 번도 0 이 아닌 값으로 읽히지 않았고 SQ2 도 안 눌림
+					//  -> 정지부터 다시 (재시도 간격 = MIN_MS + 정지 확인), 횟수 초과 시 실패
+					if((_home_started_CANOPEN_STR_FR != true) && (reset_reg == 0))
+					{
+						if(_home_retry_CANOPEN_STR_FR < CANOPEN_STR_HOME_RETRY)
+						{
+							_home_retry_CANOPEN_STR_FR++;
+							p->sdo_owner = STR_SDO_OWNER_NONE;
+							*step = STR_HM_STEP_STOP_SEND;
+							break;
+						}
+						_home_cancel_err_CANOPEN_STR_FR = STR_MOT_ERR_HOME_REJECT;
+						*step = STR_HM_STEP_CANCEL;
+						break;
+					}
 				}
 				Set_Wait_Time_Active_CANOPEN_STR_FR(CANOPEN_STR_HOME_POLL_MS);
 				*step = STR_HM_STEP_POLL_WAIT;
@@ -159,6 +198,7 @@ void Proc_Home_CANOPEN_STR_FR(void)
 			{
 				p->IS_HOMED = true;
 				p->IS_HOME_ACTIVE = false;
+				_home_retry_CANOPEN_STR_FR = 0;
 				p->sdo_owner = STR_SDO_OWNER_NONE;
 				p->mot_state = STR_MOT_STATE_IDLE;
 				p->IS_SET_COMM = false;

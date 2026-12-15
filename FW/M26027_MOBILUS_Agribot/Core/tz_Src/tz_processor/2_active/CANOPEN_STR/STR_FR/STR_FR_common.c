@@ -436,6 +436,7 @@ uint8_t Ctrl_Home_CANOPEN_STR_FR(void)
 {
 	if(Cmd_Accept_CANOPEN_STR_FR(STR_MOT_MODE_HOME) != true)	{return false;}
 
+	Reset_Home_State_CANOPEN_STR_FR();		// 원점 거부 재시도 횟수 등 초기화
 	CANOPEN_STR_FR_PROC_DATA.test_step = STEP0;
 	CANOPEN_STR_FR_PROC_DATA.retry = 0;
 	Cmd_Start_CANOPEN_STR_FR(STR_MOT_MODE_HOME);

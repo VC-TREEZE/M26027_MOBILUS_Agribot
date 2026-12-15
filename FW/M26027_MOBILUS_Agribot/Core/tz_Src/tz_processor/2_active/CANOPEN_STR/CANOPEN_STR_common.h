@@ -39,6 +39,8 @@
 #define STR_MOT_ERR_STROKE_SDO			8		// 스트로크 측정 SDO 실패 (0x40CF / 0x40C2)
 #define STR_MOT_ERR_STROKE_TIMEOUT		9		// 스트로크 측정 시간 초과
 #define STR_MOT_ERR_STROKE_INVALID		10		// 측정 후 0x40C2 = 0
+#define STR_MOT_ERR_HOME_REJECT			11		// 원점 명령 거부 (0x40CF 가 0 으로만 읽히고 SQ2 안 눌림, CANOPEN_STR_HOME_RETRY 회 재시도 후)
+#define STR_MOT_ERR_HOME_SQ1			12		// 원점(SQ2) 이동 중 반대편 SQ1 눌림
 
 // SDO 사용 주체 (채널당 SDO 1건만 진행)
 #define STR_SDO_OWNER_NONE				0
@@ -64,6 +66,7 @@
 #define CANOPEN_STR_HOME_POLL_MS		(100U)		// 원점 상태 조회 주기
 #define CANOPEN_STR_HOME_MIN_MS			(500U)		// 원점 시작 후 완료 판정 최소 시간
 #define CANOPEN_STR_HOME_TIMEOUT_MS		(30000U)	// 원점 시간 초과 (1체배 기준 전 행정 약 9.6s)
+#define CANOPEN_STR_HOME_RETRY			(3U)		// 원점 명령 거부 시 재시도 횟수 (261215 NMT 시작 직후 거부 EMCY 0x1005 실측)
 #define CANOPEN_STR_STROKE_TIMEOUT_MS	(90000U)	// 스트로크 측정 시간 초과 (원점 속도 전 행정 약 16.4s FL 실측, 왕복 + 여유)
 
 // ※ 사용자 입력 속도 매크로는 조향 각속도 deg/s, 각가감속도 deg/s^2.
@@ -94,10 +97,12 @@
 #define CANOPEN_STR_POS_MARGIN			(500)		// 소프트 리밋 [MARGIN, STROKE-MARGIN] count (약 0.56도)
 
 // 원점 완료 판정 (매뉴얼 미명시 - 실차 확인 후 조정)
-//  0x40CF 읽기 = 0 + 회전속도 0 + (SQ2 눌림 또는 |위치| <= TOL)
+//  0x40CF 읽기 = 0 + 회전속도 0 + SQ2 눌림 (위치로는 판정하지 않음)
 //  드라이버는 SQ2 감지 순간 위치를 0으로 리셋하고 감속 정지하므로 정지 위치가 0을 지나친다.
-//  (FL 실측 : 정지 위치 -205, TPDO2 limit 0x03 -> 0x01) -> SQ2 눌림으로 판정, TOL은 보조 조건
-#define CANOPEN_STR_HOME_POS_TOL		(100)
+//  (FL 실측 : 정지 위치 -205, TPDO2 limit 0x03 -> 0x01)
+//  261215 : |위치| <= 100 보조 조건 삭제 - 원점 명령 거부 시 SQ1 끝(위치 -20)에서 완료로 잘못 판정됨
+//  원점 실패 : 0x40CF 가 0 으로만 읽힘(거부) -> 재시도 후 STR_MOT_ERR_HOME_REJECT, 이동 중 SQ1 눌림 -> STR_MOT_ERR_HOME_SQ1
+#define CANOPEN_STR_LIMIT_SQ1_BIT		(0x01U)		// TPDO2 limit bit0 = SQ1 레벨 (Low = 눌림)
 #define CANOPEN_STR_LIMIT_SQ2_BIT		(0x02U)		// TPDO2 limit bit1 = SQ2 레벨 (Low = 눌림)
 
 // Init 완료 후 기본값 지령 (부팅 / 통신 단절 후 재연결 공통)
