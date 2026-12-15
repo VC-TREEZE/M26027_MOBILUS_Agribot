@@ -110,7 +110,8 @@
  *  Ctrl_Torque_Mode_CANOPEN_DRV_XX(int16_t current_001A)
  *      토크 제어 (모드 0x02) : 목표 상전류 0.01A (차량 전진 방향 = +, 주행 반대 방향 = 역토크 제동)
  *      - 상한 CANOPEN_DRV_TORQUE_CMD_MAX (24.50A)
- *      - 과속 보호 : |속도| > 최대속도(0x2008) 이면 그 방향 구동 토크 0 (제동 방향은 허용)
+ *      - 과속 보호 : |속도| > 최대속도(0x2008) 이면 그 방향 구동 토크를 최소 구동 토크(CANOPEN_DRV_TORQUE_MIN_DRIVE)로 줄임
+ *                    (0 은 드라이버가 제동 전류를 흘려 확 멈춤 - 261215 실측, 제동 방향은 허용)
  *      - 속도 -> 토크 전환 : 변화율(CurrentRate) 설정 시 현재 상전류 x 회전 방향에서 램프 시작
  *
  *  Ctrl_Position_Lock_CANOPEN_DRV_XX(int32_t lock_position, uint16_t speed_01hz)

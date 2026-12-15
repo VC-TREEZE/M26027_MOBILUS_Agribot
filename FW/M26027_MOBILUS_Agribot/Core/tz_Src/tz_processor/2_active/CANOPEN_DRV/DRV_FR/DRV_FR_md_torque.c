@@ -39,16 +39,20 @@ static void Torque_Ramp_Update_CANOPEN_DRV_FR(void)
 	t->PT_Current_Ramp = (int16_t)((int32_t)t->PT_Current_Ramp + diff);
 }
 
-// 과속 보호 : 무부하/슬립 시 토크 제어 폭주 방지 - 최대 속도(0x2008) 초과 방향의 구동 토크는 0
-//  (역방향 토크 = 제동은 허용)
+// 과속 보호 : 무부하/슬립 시 토크 제어 폭주 방지 - 최대 속도(0x2008) 초과 방향의 구동 토크는 최소 구동 토크까지만
+//  (역방향 토크 = 제동은 허용). 261215 : 0 을 보내면 드라이버가 제동 전류(5~7A)를 흘려 바퀴가 확 멈춤 -> 최소 구동 토크로 바꿈
 static int16_t Torque_Overspeed_Guard_CANOPEN_DRV_FR(int16_t current)
 {
 	int32_t act = Get_Speed_01Hz_CANOPEN_DRV_FR();
 	int32_t max_speed = (int32_t)CANOPEN_DRV_FR_PROC_DATA.set_limit.MaxSpeed;
 
-	if(((act > max_speed) && (current > 0)) || ((act < -max_speed) && (current < 0)))
+	if((act > max_speed) && (current > CANOPEN_DRV_TORQUE_MIN_DRIVE))
 	{
-		return 0;
+		return CANOPEN_DRV_TORQUE_MIN_DRIVE;
+	}
+	if((act < -max_speed) && (current < -CANOPEN_DRV_TORQUE_MIN_DRIVE))
+	{
+		return -CANOPEN_DRV_TORQUE_MIN_DRIVE;
 	}
 	return current;
 }

@@ -98,7 +98,7 @@
 
 // 토크 모드 최대 속도 제한 (261215 2차, 속도 제한 PI 대체) : 최대 속도 도달 -> 바닥 토크 / 기억한 유지 토크로 내림 -> 서서히 올림
 //  무부하 바퀴 모델(261215 로그로 맞춤, 지연 60~90ms) / 실차 추정 모델 시뮬레이션으로 정한 시작값 ※ 실기 결정
-#define DRV_TQ_LIM_FLOOR_001A			(100.0f)	// 바닥 토크 0.01A (1.00A) : 최대 속도에서도 이 아래로는 안 내림
+#define DRV_TQ_LIM_FLOOR_001A			((float)CANOPEN_DRV_TORQUE_MIN_DRIVE)	// 바닥 토크 0.01A (최소 구동 토크 0.20A) : 최대 속도에서도 이 아래로는 안 내림
 #define DRV_TQ_LIM_KP					(50.0f)		// 0.01A / (m/s) : 0.50A per 1 m/s (예측 오차)
 #define DRV_TQ_LIM_KI					(1000.0f)	// 0.01A / s / (m/s) : 10.00A/s per 1 m/s (서서히 올림 / 내림)
 #define DRV_TQ_LIM_LEAD_S				(0.1f)		// 예측 속도 = 속도 + 가속도 x 이 시간 (홀 속도 지연 보상)
