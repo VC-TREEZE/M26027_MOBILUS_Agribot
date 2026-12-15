@@ -151,6 +151,25 @@ static int16_t Torque_Ramp_CANOPEN_DRV(int16_t ramp, int16_t target)
 	return target;
 }
 
+// 토크 모드 최대 속도 근처 토크 줄이기 : 주는 토크는 그대로 두고, 최대 속도 아래 DRV_TQ_TAPER_BAND_MPS 구간에서
+//  남은 속도 비율 (최대 속도 - 현재 속도) / 구간 만큼 1 -> 0 으로 줄인다. (최대 속도에서 토크 0 으로 끊겨 가다 멈추다 반복 방지)
+//  구간 아래 = 그대로 (급출력 가능), 최대 속도 이상 = 0. 기어 반대 방향(-) 속도는 줄이지 않음.
+//  드라이버 쪽 과속 보호 (Torque_Overspeed_Guard, 최대 속도 초과 = 0) 는 마지막 안전장치로 그대로 둔다.
+static int16_t Torque_Speed_Taper_CANOPEN_DRV(pst_proc_drv_motor drv, int16_t torque)
+{
+	float max_mps = (drv->max_speed_mps_cmd > 0.0f) ? drv->max_speed_mps_cmd : CANOPEN_DRV_DEF_MAX_SPEED_MPS;
+	float band = DRV_TQ_TAPER_BAND_MPS;
+	float v = Drv_01Hz_To_Mps(drv->speed_01hz_st);		// 기어 진행 방향 = +
+	float ratio;
+
+	if(band > max_mps)	{band = max_mps;}
+	if((band <= 0.0f) || (v <= (max_mps - band)))	{return torque;}
+	if(v >= max_mps)	{return 0;}
+
+	ratio = (max_mps - v) / band;
+	return (int16_t)((float)torque * ratio);
+}
+
 // 속도 모드 전환 첫 지령 (현재 실제 속도, 차량 방향 부호) 범위 제한
 static int16_t Seed_Clamp_CANOPEN_DRV(int32_t value)
 {
@@ -421,7 +440,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 			break;
 		case DRV_ACT_DRIVE:
 			{
-				if(drv->mode_cmd == DRV_CH_MODE_TORQUE)	{ch->Torque(dir_gear * ramp_cmd);}
+				if(drv->mode_cmd == DRV_CH_MODE_TORQUE)	{ch->Torque(dir_gear * Torque_Speed_Taper_CANOPEN_DRV(drv, ramp_cmd));}
 				else									{ch->Velocity(dir_gear * drive_cmd);}
 			}
 			break;
