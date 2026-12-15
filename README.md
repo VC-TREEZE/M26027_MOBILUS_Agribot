@@ -28,6 +28,7 @@
 
 최근 20건. 전체 이력은 `git log`로 본다.
 
+- 261215 [수정] 위치 고정 해제는 가속 신호 100 ms 유지 시에만 (리모컨 스틱 중앙 튐) (Claude, 실기 미검증)
 - 261215 [수정] 브레이크 앞뒤 흔들림 : 역토크 → 저속 · 위치 정지 시 바로 위치 고정, N 해제 추가 (Claude, 실기 미검증)
 - 261215 [수정] 조향 1 개 · 구동 1 개 벤치 검사용 디버깅 모드 (조향 정렬 확인 채널 마스크, 구동 안 되던 문제) (Claude)
 - 261214 [수정] MOBILUS_MON 송신 스케줄 20ms / 50·100ms 두 그룹으로 분리 (Claude, 실기 미검증)
@@ -47,5 +48,4 @@
 - 261210 [수정] MON EMS_VCU 삭제, 제어 모드(Bulk ↔ Individual) 바뀔 때 이전 모드 송신 값 초기화 (Claude)
 - 261209 [수정] MON VCU_BAT_ST LV_BAT_VOL 삭제 (DBC 자리 공백) (Claude)
 - 261209 [개발] 명령 제어 부저(VCU_SYS_CMD Buzzer) 추가, MOBILUS_MON 송신 값 채움 (Bulk / Individual 구분) (Claude, 실기 미검증)
-- 261209 [수정] 조향 + = 오른쪽 CMD · MON · DBC 통일, MON 조향 신호 채움, 최대 속도 10 m/s 고정 · 끊김 1000 ms DBC 반영 (Claude)
 <!-- recent-updates:end -->
