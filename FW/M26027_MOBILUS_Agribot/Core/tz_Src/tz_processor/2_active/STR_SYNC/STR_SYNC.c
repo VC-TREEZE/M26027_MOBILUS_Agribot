@@ -107,7 +107,7 @@ void Calc_Ackermann_Deg_STR_SYNC(float deg, uint8_t is_4ws, float *inner, float 
 }
 
 // 조향 모드별 대표각 최대 deg (조향 입력 100 % 에 해당) : 입력 제한. 바퀴 각은 이 대표각의 아커만 (안쪽 바퀴는 더 큼, 바퀴 제한 ±90)
-//  전륜 · 후륜 · 역위상 = STEER_ACKERMANN_MAX_DEG 30, 크랩 = STEER_CRAB_MAX_DEG 45
+//  전륜 · 후륜 · 역위상 = STEER_ACKERMANN_MAX_DEG 30, 크랩 = STEER_CRAB_MAX_DEG 90
 float Get_Max_Deg_STR_SYNC(uint8_t steer_mode)
 {
 	switch(steer_mode)

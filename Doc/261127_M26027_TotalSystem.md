@@ -233,7 +233,7 @@ sequenceDiagram
 |---|---|
 | 최대 · 최소 조향각 | 기구 ±90° (`STEER_ANGLE_MAX_DEG`, 명령 각 제한), 차속 감응 최대각 없음 |
 | 전륜 · 후륜 · 역위상 | 대표각 입력 제한 ±30° (`STEER_ACKERMANN_MAX_DEG`). 바퀴 각 = 대표각의 아커만 (안쪽 바퀴는 더 큼 : 전륜 약 41.5°, 역위상 약 62°), 바퀴 제한 ±90° |
-| 크랩 | 입력 제한 ±45° (`STEER_CRAB_MAX_DEG`, 4륜 같은 각), R 에서 뒤집음 |
+| 크랩 | 입력 제한 ±90° (`STEER_CRAB_MAX_DEG`, 4륜 같은 각), R 에서 뒤집음 |
 | 각도 부호 | 직진 0, 오른쪽 + |
 | 제로턴 | FL +z, FR −z, RL −z, RR +z, z = atan(L/T) ≈ 39.8° (L 1000, T 1200, `Get_Zero_Turn_Deg_STR_SYNC`) |
 | 셀프 파킹 (X) | FL −p, FR +p, RL +p, RR −p, p = atan(T/L) ≈ 50.2° (`Get_Self_Parking_Deg_STR_SYNC`), 구동 불가 |

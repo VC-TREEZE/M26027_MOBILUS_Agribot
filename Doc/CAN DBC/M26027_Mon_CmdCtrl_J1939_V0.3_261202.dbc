@@ -278,7 +278,7 @@ CM_ SG_ 2365535872 Steer_State "Steering state";
 CM_ SG_ 2365535872 Str_AngVel_En "Applied steer limit setting";
 CM_ SG_ 2365535872 Steering_Applied "Steering input actually applied (same scale as Steering_Cmd, + = right)";
 CM_ SG_ 2365535872 Steer_Deg "Representative steering angle, + = right";
-CM_ SG_ 2365535872 Steer_Max_Deg "Max angle of current steering mode (absolute, no offset). Front/Rear/4Wheel_Counter = 30, Crab = 45 (representative angle at 100 % input, Steer_Deg range). ZeroTurn/SelfParking = fixed wheel angle (Steer_Deg = 0)";
+CM_ SG_ 2365535872 Steer_Max_Deg "Max angle of current steering mode (absolute, no offset). Front/Rear/4Wheel_Counter = 30, Crab = 90 (representative angle at 100 % input, Steer_Deg range). ZeroTurn/SelfParking = fixed wheel angle (Steer_Deg = 0)";
 CM_ BO_ 2566863488 "PGN 0xFF3A, Prio 6, SA 0x80, 50ms. [Drive motor] Torque(current) command. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566863744 "PGN 0xFF3B, Prio 6, SA 0x80, 50ms. [Drive motor] RPM. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566864000 "PGN 0xFF3C, Prio 6, SA 0x80, 50ms. [Drive motor] Wheel speed. Index 1~4 = FL/FR/RL/RR";

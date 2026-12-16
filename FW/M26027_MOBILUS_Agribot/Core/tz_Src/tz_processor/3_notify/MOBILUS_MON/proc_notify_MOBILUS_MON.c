@@ -277,7 +277,7 @@ void Notify_VCU_BULK_DRV_ST_0x0CFF3580(void)
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BULK_DRV_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BULK_DRV_ST_0x0CFF3580.b8);
 }
 // 현재 조향 모드 최대각 deg (절대값, Steer_Max_Deg, 오프셋 없음)
-//  전륜 · 후륜 · 역위상 30 · 크랩 45 : 조향 입력 100 % 대표각 (Steer_Deg 범위 ±값)
+//  전륜 · 후륜 · 역위상 30 · 크랩 90 : 조향 입력 100 % 대표각 (Steer_Deg 범위 ±값)
 //  제로턴 · 셀프 파킹 : 고정 바퀴 각 (Steer_Deg = 0, 바퀴 각 StrMotn_Deg 는 이 크기로 정렬)
 static float Steer_Max_Deg_MOBILUS_MON(uint8_t steer_mode)
 {
