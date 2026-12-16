@@ -149,7 +149,7 @@ BO_ 2365535872 VCU_BULK_STR_ST: 8 VCU
  SG_ Str_AngVel_En : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ Steering_Applied : 16|16@1+ (0.01,-320) [-100|100] "%" CMD_CTRL
  SG_ Steer_Deg : 32|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
- SG_ Steer_Max_Deg : 48|16@1+ (0.01,0) [0|642.55] "deg" CMD_CTRL
+ SG_ Steer_Max_Deg : 48|16@1+ (0.01,0) [0|90] "deg" CMD_CTRL
 
 BO_ 2566863488 VCU_DRV_MOT_ST: 8 VCU
  SG_ DrvMot1_Torque_Cmd : 0|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
