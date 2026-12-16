@@ -278,12 +278,28 @@ void Notify_VCU_BULK_DRV_ST_0x0CFF3580(void)
 }
 // 현재 조향 모드 최대각 deg (절대값, Steer_Max_Deg, 오프셋 없음)
 //  전륜 · 후륜 · 역위상 30 · 크랩 90 : 조향 입력 100 % 대표각 (Steer_Deg 범위 ±값)
-//  제로턴 · 셀프 파킹 : 고정 바퀴 각 (Steer_Deg = 0, 바퀴 각 StrMotn_Deg 는 이 크기로 정렬)
+//  제로턴 · 셀프 파킹 : 고정 바퀴 각 (Steer_Deg = 4 바퀴 명령 각 절대값 평균, 정렬되면 이 값)
 static float Steer_Max_Deg_MOBILUS_MON(uint8_t steer_mode)
 {
 	if(steer_mode == STEER_MD_ZERO_TURN)		{return Get_Zero_Turn_Deg_STR_SYNC();}
 	if(steer_mode == STEER_MD_SELF_PARKING)	{return Get_Self_Parking_Deg_STR_SYNC();}
 	return Get_Max_Deg_STR_SYNC(steer_mode);
+}
+
+// Steer_Deg : 전륜 · 후륜 · 역위상 · 크랩 = 대표각 명령 (steer.deg_cmd, 오른쪽 +)
+//  제로턴 · 셀프 파킹 = 4 바퀴 명령 각 (steer.whl_deg_cmd) 절대값 합의 평균 (대표각 없음, 0 -> 고정 각으로 올라감)
+static float Steer_Deg_MOBILUS_MON(uint8_t steer_mode)
+{
+	float sum = 0.0f;
+	uint8_t ch;
+
+	if((steer_mode != STEER_MD_ZERO_TURN) && (steer_mode != STEER_MD_SELF_PARKING))	{return proc_comm.steer.deg_cmd;}
+
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		sum += (proc_comm.steer.whl_deg_cmd[ch] >= 0.0f) ? proc_comm.steer.whl_deg_cmd[ch] : -proc_comm.steer.whl_deg_cmd[ch];
+	}
+	return sum / (float)PROC_CH_CNT;
 }
 
 // 0x0CFF3680 (20ms)
@@ -299,7 +315,7 @@ void Notify_VCU_BULK_STR_ST_0x0CFF3680(void)
 		str_st->Steer_State = Steer_State_MOBILUS_MON();
 		str_st->Str_AngVel_En = MON_BIT2((is_cmd_bulk == 1U) && (proc_comm.cmd.str_angvel_en_cmd == 1U));	// 제한 해제는 명령 제어 Bulk 에서만
 		str_st->Steering_Applied = Raw_U16_MOBILUS_MON(proc_comm.steer.pct_target, 0.01f, -320.0f);
-		str_st->Steer_Deg = Raw_U16_MOBILUS_MON(proc_comm.steer.deg_cmd, 0.01f, -320.0f);
+		str_st->Steer_Deg = Raw_U16_MOBILUS_MON(Steer_Deg_MOBILUS_MON(proc_comm.vcu_steer_mode), 0.01f, -320.0f);
 		str_st->Steer_Max_Deg = Raw_U16_MOBILUS_MON(Steer_Max_Deg_MOBILUS_MON(proc_comm.vcu_steer_mode), 0.01f, 0.0f);
 	}
 	else
