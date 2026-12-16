@@ -211,7 +211,7 @@ static void Init_Bulk_ST_MOBILUS_MON(void)
 	str_st->Str_AngVel_En = 3U;										// Not_Available
 	str_st->Steering_Applied = Raw_U16_MOBILUS_MON(0.0f, 0.01f, -320.0f);
 	str_st->Steer_Deg = Raw_U16_MOBILUS_MON(0.0f, 0.01f, -320.0f);
-	str_st->Steer_Max_Deg = Raw_U16_MOBILUS_MON(0.0f, 0.01f, -320.0f);
+	str_st->Steer_Max_Deg = Raw_U16_MOBILUS_MON(0.0f, 0.01f, 0.0f);
 }
 
 // Individual 송신 값 초기화 : Individual -> Bulk 로 바뀔 때, 부팅 시 (Individual 전용 메시지가 없어 비어 있음, 생기면 여기서 초기화)
@@ -276,8 +276,8 @@ void Notify_VCU_BULK_DRV_ST_0x0CFF3580(void)
 
 	TXCAN_MOBILUS_MON(MOBILUS_MON_ID_VCU_BULK_DRV_ST, FDCAN_DLC_BYTES_8, MOBILUS_MON_SEND.VCU_BULK_DRV_ST_0x0CFF3580.b8);
 }
-// 현재 조향 모드 최대각 deg (크기, Steer_Max_Deg)
-//  전륜 · 후륜 · 역위상 · 크랩 : 조향 입력 100 % 대표각 (Steer_Deg 범위)
+// 현재 조향 모드 최대각 deg (절대값, Steer_Max_Deg, 오프셋 없음)
+//  전륜 · 후륜 · 역위상 30 · 크랩 45 : 조향 입력 100 % 대표각 (Steer_Deg 범위 ±값)
 //  제로턴 · 셀프 파킹 : 고정 바퀴 각 (Steer_Deg = 0, 바퀴 각 StrMotn_Deg 는 이 크기로 정렬)
 static float Steer_Max_Deg_MOBILUS_MON(uint8_t steer_mode)
 {
@@ -300,7 +300,7 @@ void Notify_VCU_BULK_STR_ST_0x0CFF3680(void)
 		str_st->Str_AngVel_En = MON_BIT2((is_cmd_bulk == 1U) && (proc_comm.cmd.str_angvel_en_cmd == 1U));	// 제한 해제는 명령 제어 Bulk 에서만
 		str_st->Steering_Applied = Raw_U16_MOBILUS_MON(proc_comm.steer.pct_target, 0.01f, -320.0f);
 		str_st->Steer_Deg = Raw_U16_MOBILUS_MON(proc_comm.steer.deg_cmd, 0.01f, -320.0f);
-		str_st->Steer_Max_Deg = Raw_U16_MOBILUS_MON(Steer_Max_Deg_MOBILUS_MON(proc_comm.vcu_steer_mode), 0.01f, -320.0f);
+		str_st->Steer_Max_Deg = Raw_U16_MOBILUS_MON(Steer_Max_Deg_MOBILUS_MON(proc_comm.vcu_steer_mode), 0.01f, 0.0f);
 	}
 	else
 	{

@@ -49,9 +49,6 @@ static float _mv_pos_STR_SYNC = 0.0f;
 static float _mv_dps_STR_SYNC = 0.0f;
 static uint8_t _mv_done_STR_SYNC = false;
 
-// 대표각 최대 (아커만 안쪽 바퀴 = STEER_ACKERMANN_MAX_DEG), Initialize 에서 계산
-static float _max_deg_2ws_STR_SYNC = 0.0f;
-static float _max_deg_4ws_STR_SYNC = 0.0f;
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -109,31 +106,15 @@ void Calc_Ackermann_Deg_STR_SYNC(float deg, uint8_t is_4ws, float *inner, float 
 	*outer = atanf((lx + (arm * s)) * t / den) * STR_SYNC_RAD2DEG;
 }
 
-// 대표각 최대 : 안쪽 바퀴가 STEER_ACKERMANN_MAX_DEG 가 되는 대표각 (이분법)
-static float Calc_Max_Deg_STR_SYNC(uint8_t is_4ws)
-{
-	float lo = 0.0f, hi = STEER_ACKERMANN_MAX_DEG, mid = 0.0f;
-	float inner, outer;
-	uint8_t i;
-
-	for(i = 0; i < 30; i++)
-	{
-		mid = (lo + hi) * 0.5f;
-		Calc_Ackermann_Deg_STR_SYNC(mid, is_4ws, &inner, &outer);
-		if(inner > STEER_ACKERMANN_MAX_DEG)	{hi = mid;}
-		else								{lo = mid;}
-	}
-	return lo;
-}
-
-// 조향 모드별 대표각 최대 deg (조향 입력 100 % 에 해당)
+// 조향 모드별 대표각 최대 deg (조향 입력 100 % 에 해당) : 입력 제한. 바퀴 각은 이 대표각의 아커만 (안쪽 바퀴는 더 큼, 바퀴 제한 ±90)
+//  전륜 · 후륜 · 역위상 = STEER_ACKERMANN_MAX_DEG 30, 크랩 = STEER_CRAB_MAX_DEG 45
 float Get_Max_Deg_STR_SYNC(uint8_t steer_mode)
 {
 	switch(steer_mode)
 	{
 		case STEER_MD_FRONT:
-		case STEER_MD_REAR:		return _max_deg_2ws_STR_SYNC;
-		case STEER_MD_OPPOSITE:	return _max_deg_4ws_STR_SYNC;
+		case STEER_MD_REAR:
+		case STEER_MD_OPPOSITE:	return STEER_ACKERMANN_MAX_DEG;
 		case STEER_MD_CRAB:		return STEER_CRAB_MAX_DEG;
 		default:				return 0.0f;
 	}
@@ -511,9 +492,6 @@ static void Proc_STR_SYNC(void)
 void Initialize_STR_SYNC(void)
 {
 	uint8_t ch;
-
-	_max_deg_2ws_STR_SYNC = Calc_Max_Deg_STR_SYNC(false);
-	_max_deg_4ws_STR_SYNC = Calc_Max_Deg_STR_SYNC(true);
 
 	_is_cmd_STR_SYNC = false;
 	_cmd_mode_STR_SYNC = STEER_MD_FRONT;

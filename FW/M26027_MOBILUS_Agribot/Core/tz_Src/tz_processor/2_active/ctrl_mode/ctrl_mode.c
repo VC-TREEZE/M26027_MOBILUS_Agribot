@@ -86,8 +86,8 @@ void Calc_4wheel_Steer_Ackermann_Deg(float _deg, float* inner, float *outer)
 /*
  * 조향 각 목표(_target) -> 명령(_cmd)  (proc_comm.steer)
  *  1. Calc_Steer_Target_Deg : 조향 입력 % -> 차량 대표 각 (차속 감응 없음) -> 조향 모드별 바퀴 목표 각 (아커만 반영)
- *     최대 각 : 전륜 · 후륜 · 역위상 = 안쪽 바퀴가 STEER_ACKERMANN_MAX_DEG 30 이 되는 대표각 (Get_Max_Deg_STR_SYNC)
- *               크랩 = STEER_CRAB_MAX_DEG
+ *     최대 각 (대표각 입력 제한, Get_Max_Deg_STR_SYNC) : 전륜 · 후륜 · 역위상 = STEER_ACKERMANN_MAX_DEG 30
+ *               크랩 = STEER_CRAB_MAX_DEG 45. 바퀴 각 = 대표각의 아커만 (안쪽 바퀴는 더 큼, 바퀴 제한 ±90)
  *  2. Ctrl_Steer_STR_SYNC(steer_mode, deg_target) : 조향 동기화 (2_active/STR_SYNC) 가 전송 주기마다
  *     대표각 다음 위치 -> 아커만 바퀴 각 -> 바퀴별 비율 각속도 · 각가감속도 -> Ctrl_Set_Limit_STR_CH / Ctrl_Steer_STR_CH
  *     (proc_comm.steer._cmd, 구동 바퀴 속도 비율 whl_spd_ratio 도 STR_SYNC 가 기록)

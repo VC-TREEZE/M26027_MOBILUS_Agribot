@@ -149,7 +149,7 @@ BO_ 2365535872 VCU_BULK_STR_ST: 8 VCU
  SG_ Str_AngVel_En : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ Steering_Applied : 16|16@1+ (0.01,-320) [-100|100] "%" CMD_CTRL
  SG_ Steer_Deg : 32|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
- SG_ Steer_Max_Deg : 48|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
+ SG_ Steer_Max_Deg : 48|16@1+ (0.01,0) [0|642.55] "deg" CMD_CTRL
 
 BO_ 2566863488 VCU_DRV_MOT_ST: 8 VCU
  SG_ DrvMot1_Torque_Cmd : 0|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
@@ -278,7 +278,7 @@ CM_ SG_ 2365535872 Steer_State "Steering state";
 CM_ SG_ 2365535872 Str_AngVel_En "Applied steer limit setting";
 CM_ SG_ 2365535872 Steering_Applied "Steering input actually applied (same scale as Steering_Cmd, + = right)";
 CM_ SG_ 2365535872 Steer_Deg "Representative steering angle, + = right";
-CM_ SG_ 2365535872 Steer_Max_Deg "Max angle of current steering mode (magnitude). Front/Rear/4Wheel_Counter/Crab = representative angle at 100 % input. ZeroTurn/SelfParking = fixed wheel angle (Steer_Deg = 0)";
+CM_ SG_ 2365535872 Steer_Max_Deg "Max angle of current steering mode (absolute, no offset). Front/Rear/4Wheel_Counter = 30, Crab = 45 (representative angle at 100 % input, Steer_Deg range). ZeroTurn/SelfParking = fixed wheel angle (Steer_Deg = 0)";
 CM_ BO_ 2566863488 "PGN 0xFF3A, Prio 6, SA 0x80, 50ms. [Drive motor] Torque(current) command. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566863744 "PGN 0xFF3B, Prio 6, SA 0x80, 50ms. [Drive motor] RPM. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566864000 "PGN 0xFF3C, Prio 6, SA 0x80, 50ms. [Drive motor] Wheel speed. Index 1~4 = FL/FR/RL/RR";

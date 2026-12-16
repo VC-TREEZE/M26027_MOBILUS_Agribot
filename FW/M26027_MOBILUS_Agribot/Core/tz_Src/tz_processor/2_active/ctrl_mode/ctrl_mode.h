@@ -15,8 +15,8 @@
 // Steer angle (deg, straight = 0, right = +)
 //  M26027 : no speed-dependent max angle (VCU DAS_RMT_STR_MD_4W_* not used)
 #define STEER_ANGLE_MAX_DEG			(90.0f)		// mechanical max / min steer angle +-90 deg (cmd clamp)
-#define STEER_ACKERMANN_MAX_DEG		(30.0f)		// front / rear / opposite(4WS) : max wheel(inner) angle 30 deg (rep angle max = Get_Max_Deg_STR_SYNC)
-#define STEER_CRAB_MAX_DEG			STEER_ANGLE_MAX_DEG		// crab : no Ackermann, mechanical max
+#define STEER_ACKERMANN_MAX_DEG		(30.0f)		// front / rear / opposite(4WS) : representative angle input limit +-30 deg (wheels = Ackermann of it, wheel limit +-90)
+#define STEER_CRAB_MAX_DEG			(45.0f)		// crab : input limit +-45 deg (all wheels same angle)
 // zero turn wheel angle = atan(L / T) (Get_Zero_Turn_Deg_STR_SYNC, 39.8 deg at L 1000 / T 1200) : FL +, FR -, RL -, RR +
 // self parking X wheel angle = atan(T / L) (Get_Self_Parking_Deg_STR_SYNC, 50.2 deg at L 1000 / T 1200) : FL -, FR +, RL +, RR - (no drive)
 
