@@ -34,6 +34,8 @@
  *        (DRV_BRK_DEC_MIN_MPS2 ~ MAX, DRV_BRK_DEC_STEP_PCT 단위). 브레이크 0 / 가속이면 평소 감속도로 되돌림
  *        제동 시작 보강 : 속도 모드 확인 후 DRV_BRK_BOOST_MS 동안 DRV_BRK_BOOST_DEC_MPS2 (261215 효과 없음 확인 -> 0 = 끔, 아래 7 참고)
  *        속도 모드가 아니면 현재 속도를 먼저 보내 램프 시작점을 맞춘 뒤 모드 확인 후 0 (명령 끊김 / 밀림 / 파킹도 같은 흐름)
+ *        브레이크 >= DRV_BRK_FULL_PCT : 긴급정지와 같은 역토크 DRV_EMG_BRAKE_PCT (261216 내리막 등 속도 모드 제동 부족 대비)
+ *          정지 후 위치 고정 · 해제는 일반 브레이크와 같음 (긴급정지 고정 유지 아님)
  *        아래 중 먼저 오는 것에서 바로 위치 고정 (그 순간의 절대 위치, 261215 고정 대기 1초 삭제)
  *          |속도| <= DRV_BRK_LOCK_SPD_MPS / 0 통과 / 홀 위치 변화 없음 DRV_BRK_STALL_MS
  *   5. 가속 0 + 브레이크 0 + D/R + 기어 반대 방향 밀림 -> 자동 제동 (DRV_ROLLBACK_BRAKE_PCT) -> 4와 같은 흐름
@@ -102,6 +104,7 @@
 #define DRV_COAST_DEC_MPS2				(1.5f)		// 관성 감속도 m/s^2 (무부하 바퀴 자연 감속 약 1.8) ※ 실기 결정 (땅에서 자연 감속과 맞춤)
 #define DRV_COAST_FREE_SPD_MPS			(0.10f)		// 이 속도 이하면 자유 정지 m/s (정지 근처 속도 0 유지 전류 방지)
 #define DRV_COAST_RESUME_SPD_MPS		(0.30f)		// 자유 정지 후 이 속도를 넘으면 다시 속도 모드 관성 m/s
+#define DRV_BRK_FULL_PCT				(99.0f)		// 이 브레이크 % 이상이면 긴급정지 역토크 (DRV_EMG_BRAKE_PCT) 로 제동 (261216)
 #define DRV_PARK_BRAKE_PCT				(50.0f)		// 기어 P 제동 세기 % (브레이크가 더 크면 브레이크 값) ※ 실기 결정
 
 // 브레이크 (역토크) 튜닝값 - 261215 부터 긴급정지만 사용

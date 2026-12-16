@@ -582,6 +582,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		else
 		{
 			if(brake_pct < DRV_PARK_BRAKE_PCT)	{brake_pct = DRV_PARK_BRAKE_PCT;}
+			if(brake_pct >= DRV_BRK_FULL_PCT)	{brake_pct = DRV_EMG_BRAKE_PCT;}		// 브레이크 최대 : 긴급정지 역토크 (261216)
 			act_cmd = Brake_Act_CANOPEN_DRV(drv, act_cmd_prev, brake_pct);
 		}
 	}
@@ -619,6 +620,7 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 		if((drive_cmd > 0) || (brake_pct > 0.0f) || (drv->gear_cmd == DRV_CH_GEAR_N))	{drv->rollback_brk_cmd = false;}
 		if((drv->rollback_brk_cmd == true) && (brake_pct <= 0.0f))	{brake_pct = DRV_ROLLBACK_BRAKE_PCT;}
 
+		if(brake_pct >= DRV_BRK_FULL_PCT)	{brake_pct = DRV_EMG_BRAKE_PCT;}		// 브레이크 최대 : 긴급정지 역토크와 같은 세기 (261216)
 		if(brake_pct > 0.0f)
 		{
 			act_cmd = Brake_Act_CANOPEN_DRV(drv, act_cmd_prev, brake_pct);
@@ -693,7 +695,9 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 				// 속도 모드 제동 (261215) : 목표 0, 드라이버가 브레이크 감속도(0x2007)로 감속
 				//  속도 모드가 아니면 (관성 / 토크 주행 후) 현재 실제 속도를 먼저 보내 드라이버 램프 시작점을 맞춘 뒤, 모드 확인 후 0
 				//  (바로 0 을 보내면 램프가 0 에서 시작해 감도와 관계없이 급정지할 수 있음)
-				if(Mode_Ready_CANOPEN_DRV(ch->proc, DRV_MOT_MODE_VELOCITY) == true)	{ch->Velocity(0);}
+				//  브레이크 >= DRV_BRK_FULL_PCT : 긴급정지와 같은 역토크 (토크 모드 바로, 속도 모드 PWM 상승 지연 없음) (261216)
+				if(brake_pct >= DRV_BRK_FULL_PCT)									{ch->Torque(dir_gear * drv->brake_torque_001a_cmd);}
+				else if(Mode_Ready_CANOPEN_DRV(ch->proc, DRV_MOT_MODE_VELOCITY) == true)	{ch->Velocity(0);}
 				else																{ch->Velocity(Seed_Clamp_CANOPEN_DRV(dir_gear * drv->speed_01hz_st));}
 			}
 			break;
