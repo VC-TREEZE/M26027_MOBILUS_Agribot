@@ -149,6 +149,7 @@ BO_ 2365535872 VCU_BULK_STR_ST: 8 VCU
  SG_ Str_AngVel_En : 8|2@1+ (1,0) [0|3] "" CMD_CTRL
  SG_ Steering_Applied : 16|16@1+ (0.01,-320) [-100|100] "%" CMD_CTRL
  SG_ Steer_Deg : 32|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
+ SG_ Steer_Max_Deg : 48|16@1+ (0.01,-320) [-320|322.55] "deg" CMD_CTRL
 
 BO_ 2566863488 VCU_DRV_MOT_ST: 8 VCU
  SG_ DrvMot1_Torque_Cmd : 0|16@1+ (0.01,-320) [-320|322.55] "A" CMD_CTRL
@@ -271,12 +272,13 @@ CM_ SG_ 2365535616 Vehicle_Gear "Gear actually applied";
 CM_ SG_ 2365535616 Throttle_Applied "Throttle actually applied (raw 0~1000)";
 CM_ SG_ 2365535616 Brake_Applied "Reverse-torque brake actually applied (raw 0~1000)";
 CM_ SG_ 2365535616 Vehicle_Speed "Vehicle speed, + forward / - backward (0 = raw 32000)";
-CM_ BO_ 2365535872 "PGN 0xFF36 (Prop B), Prio 3, SA 0x80, 20ms. [Bulk] Vehicle steering state. Bytes 6..7 reserved";
+CM_ BO_ 2365535872 "PGN 0xFF36 (Prop B), Prio 3, SA 0x80, 20ms. [Bulk] Vehicle steering state";
 CM_ SG_ 2365535872 StrCtrl_Mode "Steering mode actually applied (5 in P)";
 CM_ SG_ 2365535872 Steer_State "Steering state";
 CM_ SG_ 2365535872 Str_AngVel_En "Applied steer limit setting";
 CM_ SG_ 2365535872 Steering_Applied "Steering input actually applied (same scale as Steering_Cmd, + = right)";
 CM_ SG_ 2365535872 Steer_Deg "Representative steering angle, + = right";
+CM_ SG_ 2365535872 Steer_Max_Deg "Max angle of current steering mode (magnitude). Front/Rear/4Wheel_Counter/Crab = representative angle at 100 % input. ZeroTurn/SelfParking = fixed wheel angle (Steer_Deg = 0)";
 CM_ BO_ 2566863488 "PGN 0xFF3A, Prio 6, SA 0x80, 50ms. [Drive motor] Torque(current) command. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566863744 "PGN 0xFF3B, Prio 6, SA 0x80, 50ms. [Drive motor] RPM. Index 1~4 = FL/FR/RL/RR";
 CM_ BO_ 2566864000 "PGN 0xFF3C, Prio 6, SA 0x80, 50ms. [Drive motor] Wheel speed. Index 1~4 = FL/FR/RL/RR";
@@ -462,6 +464,7 @@ BA_ "SPN" SG_ 2365535872 Steer_State 520294;
 BA_ "SPN" SG_ 2365535872 Str_AngVel_En 520295;
 BA_ "SPN" SG_ 2365535872 Steering_Applied 520296;
 BA_ "SPN" SG_ 2365535872 Steer_Deg 520297;
+BA_ "SPN" SG_ 2365535872 Steer_Max_Deg 520344;
 BA_ "SPN" SG_ 2566863488 DrvMot1_Torque_Cmd 520298;
 BA_ "SPN" SG_ 2566863488 DrvMot2_Torque_Cmd 520299;
 BA_ "SPN" SG_ 2566863488 DrvMot3_Torque_Cmd 520300;

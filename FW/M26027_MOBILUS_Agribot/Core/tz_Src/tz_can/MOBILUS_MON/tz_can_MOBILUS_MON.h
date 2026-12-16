@@ -83,7 +83,7 @@ typedef struct tag_st_VCU_BULK_STR_ST_0x0CFF3680
 	uint8_t Known1 : 6;
 	uint16_t Steering_Applied : 16;    // F(0.01), O(-320), Unit(%)
 	uint16_t Steer_Deg : 16;    // F(0.01), O(-320), Unit(deg)
-	uint16_t Known2 : 16;
+	uint16_t Steer_Max_Deg : 16;    // F(0.01), O(-320), Unit(deg) : 현재 조향 모드 최대 대표각 (제로턴 · 셀프 파킹 = 고정 바퀴 각)
 }st_VCU_BULK_STR_ST_0x0CFF3680, *pst_VCU_BULK_STR_ST_0x0CFF3680;
 
 typedef union tag_un_VCU_BULK_STR_ST_0x0CFF3680
