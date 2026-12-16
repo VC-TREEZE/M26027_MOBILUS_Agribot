@@ -156,7 +156,7 @@ typedef struct tag_st_proc_rmt
 	float brk_pct_cmd;						// 브레이크 0 ~ 100.0 % (좌 스틱 종 아래)
 	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡, 오른쪽 + = 차량 조향각 부호)
 	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 오른쪽, -1 왼쪽, 0 없음 (우 스틱 횡 ±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 불감대)
-	float max_spd_pct_cmd;					// 최대 속도 설정 0 ~ 100.0 % (우 스틱 종, 아래 끝 = 0)
+	float max_spd_pct_cmd;					// 최대 속도 설정 0 ~ 100.0 % (S1 다이얼, 아래 끝 = 0, 중앙 = 50)
 	float max_spd_mps_cmd;					// 최대 속도 m/s (RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS)
 	uint8_t ems_cmd;						// 0:EMS OFF, 1:EMS ON (SF)
 	uint8_t ctrl_cmd;						// 0:제어권 OFF, 1:ON (SE)

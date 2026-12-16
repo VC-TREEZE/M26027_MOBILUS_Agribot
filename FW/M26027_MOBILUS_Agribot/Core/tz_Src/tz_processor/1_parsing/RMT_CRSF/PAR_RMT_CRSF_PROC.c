@@ -5,7 +5,7 @@
  *  CRSF_PAR_DATA 채널 원시값을 proc_comm.rmt 에 넣는다. (스틱 % / 스위치 위치 / 다이얼 %)
  *  리모컨 키 -> 차량 명령 값(proc_comm.rmt.*_cmd) 매칭 (Proc_Remote_Key_RMT_CRSF)
  *   좌 스틱 종 : 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±RMT_CRSF_ACC_DEADBAND_RAW 불감대)
- *   우 스틱 종 : 최대 속도 (아래 끝 0 % ~ 위 끝 100 %, 위치 유지형) -> RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS
+ *   다이얼 S1 : 최대 속도 (끝 RMT_CRSF_MAX_SPD_MIN_MPS 1 / 중앙 _MID_MPS 3 / 끝 _MAX_MPS 5 m/s) 261216
  *   우 스틱 횡 : 조향 -100.0 ~ +100.0 % (오른쪽 + : 차량 조향각 부호와 같음)
  *               중앙 ±RMT_CRSF_STEER_DEADBAND_RAW 불감대, ±RMT_CRSF_STEER_HYST_RAW 이하 떨림 무시
  *               제로턴 방향 +1 오른쪽 / -1 왼쪽 / 0 (±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 안), 회전 속도는 가속 값
@@ -48,10 +48,17 @@ static const uint8_t _pot_ch_RMT_CRSF[PROC_RMT_POT_CNT] =
 };
 
 
+// 중앙 ~ 끝 원시값 폭 (diff = 원시값 - 중앙, 부호로 위 / 아래 선택, 끝 여유 뺌)
+static float Raw_Span_RMT_CRSF(float diff)
+{
+	return ((diff >= 0.0f) ? (RMT_CRSF_RAW_MAX - RMT_CRSF_RAW_CENTER) : (RMT_CRSF_RAW_CENTER - RMT_CRSF_RAW_MIN)) - RMT_CRSF_RAW_END_MARGIN;
+}
+
 // 11bit 원시값 -> -100 ~ +100 %
 static float Raw_To_Pct_RMT_CRSF(uint16_t raw)
 {
-	float pct = ((float)raw - RMT_CRSF_RAW_CENTER) * 100.0f / RMT_CRSF_RAW_SPAN;
+	float diff = (float)raw - RMT_CRSF_RAW_CENTER;
+	float pct = diff * 100.0f / Raw_Span_RMT_CRSF(diff);
 
 	if(pct > 100.0f)		{pct = 100.0f;}
 	else if(pct < -100.0f)	{pct = -100.0f;}
@@ -59,21 +66,22 @@ static float Raw_To_Pct_RMT_CRSF(uint16_t raw)
 	return pct;
 }
 
-// 스틱 % : 방향 적용 (불감대 없음, 원시값 ±RMT_CRSF_RAW_SPAN = ±100 %)
+// 스틱 % : 방향 적용 (불감대 없음, 중앙 ~ 끝 = 0 ~ ±100 %)
 static float Stick_Pct_RMT_CRSF(uint8_t ch, float dir)
 {
 	return Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[ch]) * dir;
 }
 
-// 가속 · 브레이크 스틱 % : 중앙 ±RMT_CRSF_ACC_DEADBAND_RAW = 0, 밖은 RMT_CRSF_ACC_SPAN_RAW 폭을 0 ~ 100 % 로
+// 가속 · 브레이크 스틱 % : 중앙 ±RMT_CRSF_ACC_DEADBAND_RAW = 0, 불감대 밖 ~ 끝을 0 ~ 100 % 로
 static float Acc_Stick_Pct_RMT_CRSF(uint8_t ch, float dir)
 {
-	float diff = ((float)CRSF_PAR_DATA.CH_RAW[ch] - RMT_CRSF_RAW_CENTER) * dir;
+	float raw_diff = (float)CRSF_PAR_DATA.CH_RAW[ch] - RMT_CRSF_RAW_CENTER;
+	float diff = raw_diff * dir;
 	float mag = (diff < 0.0f) ? -diff : diff;
 
 	if(mag <= RMT_CRSF_ACC_DEADBAND_RAW)	{return 0.0f;}
 
-	mag = (mag - RMT_CRSF_ACC_DEADBAND_RAW) * 100.0f / RMT_CRSF_ACC_SPAN_RAW;
+	mag = (mag - RMT_CRSF_ACC_DEADBAND_RAW) * 100.0f / (Raw_Span_RMT_CRSF(raw_diff) - RMT_CRSF_ACC_DEADBAND_RAW);
 	if(mag > 100.0f)	{mag = 100.0f;}
 
 	return (diff < 0.0f) ? -mag : mag;
@@ -93,7 +101,7 @@ static float Steer_Stick_Pct_RMT_CRSF(uint8_t ch, float dir)
 	diff = _steer_raw_RMT_CRSF - RMT_CRSF_RAW_CENTER;
 	if((diff <= RMT_CRSF_STEER_DEADBAND_RAW) && (diff >= -RMT_CRSF_STEER_DEADBAND_RAW))	{return 0.0f;}
 
-	pct = diff * 100.0f / RMT_CRSF_RAW_SPAN;
+	pct = diff * 100.0f / Raw_Span_RMT_CRSF(diff);
 	if(pct > 100.0f)		{pct = 100.0f;}
 	else if(pct < -100.0f)	{pct = -100.0f;}
 	return pct * dir;
@@ -135,14 +143,18 @@ static void Reset_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 // 리모컨 키 -> 차량 명령 값 (proc_comm.rmt.*_cmd)
 static void Proc_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 {
+	float spd_pct;								// 최대 속도 다이얼 -100 ~ +100 %
+
 	// 좌 스틱 종방향 : 위 = 가속, 아래 = 브레이크 (0 ~ 100.0 %)
 	rmt->acc_pct_cmd = (rmt->l_stick_y_pct_st > 0.0f) ? rmt->l_stick_y_pct_st : 0.0f;
 	rmt->brk_pct_cmd = (rmt->l_stick_y_pct_st < 0.0f) ? -rmt->l_stick_y_pct_st : 0.0f;
 
-	// 우 스틱 종방향 : 최대 속도 (아래 끝 0 % ~ 위 끝 100 %, 불감대 없음)
-	rmt->max_spd_pct_cmd = (Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[RMT_CRSF_CH_R_STICK_Y]) * RMT_CRSF_DIR_R_STICK_Y + 100.0f) * 0.5f;
-	rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MIN_MPS
-			+ (rmt->max_spd_pct_cmd * (RMT_CRSF_MAX_SPD_MAX_MPS - RMT_CRSF_MAX_SPD_MIN_MPS) / 100.0f);
+	// 다이얼 S1 : 최대 속도 (261216) 아래 끝 MIN 1 / 중앙 MID 3 / 위 끝 MAX 5 m/s, 중앙 기준 양쪽 직선 (불감대 없음)
+	//  max_spd_pct_cmd : 표시용 0 (아래 끝) ~ 50 (중앙) ~ 100 % (위 끝)
+	spd_pct = Raw_To_Pct_RMT_CRSF(CRSF_PAR_DATA.CH_RAW[RMT_CRSF_CH_MAX_SPD]) * RMT_CRSF_DIR_MAX_SPD;
+	rmt->max_spd_pct_cmd = (spd_pct + 100.0f) * 0.5f;
+	if(spd_pct >= 0.0f)	{rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MID_MPS + (spd_pct * (RMT_CRSF_MAX_SPD_MAX_MPS - RMT_CRSF_MAX_SPD_MID_MPS) / 100.0f);}
+	else				{rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MID_MPS + (spd_pct * (RMT_CRSF_MAX_SPD_MID_MPS - RMT_CRSF_MAX_SPD_MIN_MPS) / 100.0f);}
 
 	// 우 스틱 횡방향 : 조향 -100.0 ~ +100.0 % (오른쪽 +)
 	rmt->steer_pct_cmd = rmt->r_stick_x_pct_st;

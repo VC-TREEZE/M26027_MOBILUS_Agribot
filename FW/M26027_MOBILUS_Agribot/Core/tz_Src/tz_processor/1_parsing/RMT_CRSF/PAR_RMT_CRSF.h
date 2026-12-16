@@ -23,7 +23,8 @@
  *   - ELRS AUX1(CH5) 은 2단(1bit)만 전달 -> 2단 스위치 SF 배정
  *   - ELRS Switch Mode 는 16ch Rate/2 (Packet Rate 100Hz Full) : 8ch 이면 CH9 이후 전달 안 됨
  *   - 스틱 방향이 반대면 RMT_CRSF_DIR_xx 를 -1 로 바꾼다
- *   - 스틱 복귀 : 좌 스틱 상하 · 좌우, 우 스틱 좌우 = 중립 복귀 / 우 스틱 상하 = 위치 유지 (최대 속도 설정)
+ *   - 스틱 복귀 : 좌 스틱 상하 · 좌우, 우 스틱 좌우 = 중립 복귀 / 우 스틱 상하 = 위치 유지 (261216 부터 쓰지 않음)
+ *   - 최대 속도 : 다이얼 S1 (CH11, CH_RAW[10]) 261216
  *   - 스틱 부호 (EdgeTX 기본, 출력 반전 없음) : 위 = + (원시값 1811), 오른쪽 = + (원시값 1811)
  *     조향(steer_pct_cmd)은 우 스틱 횡 값 그대로 (오른쪽 = +, 차량 조향각 부호와 같음)
  *
@@ -37,7 +38,7 @@
 // 채널 번호 (CRSF_PAR_DATA.CH_RAW[] 인덱스 = CHn - 1)
 #define RMT_CRSF_CH_R_STICK_X			0			// CH1  Aileron
 #define RMT_CRSF_CH_L_STICK_Y			1			// CH2  Ele : 좌 스틱 상하 (가속 · 브레이크, 중립 복귀)
-#define RMT_CRSF_CH_R_STICK_Y			2			// CH3  Thr : 우 스틱 상하 (최대 속도, 위치 유지)
+#define RMT_CRSF_CH_R_STICK_Y			2			// CH3  Thr : 우 스틱 상하 (위치 유지, 261216 최대 속도는 S1 으로 옮김)
 #define RMT_CRSF_CH_L_STICK_X			3			// CH4  Rudder
 #define RMT_CRSF_CH_SW_F				4			// CH5  SF (ELRS AUX1, 2단)
 #define RMT_CRSF_CH_SW_A				5			// CH6
@@ -45,7 +46,7 @@
 #define RMT_CRSF_CH_SW_C				7			// CH8
 #define RMT_CRSF_CH_SW_D				8			// CH9
 #define RMT_CRSF_CH_SW_E				9			// CH10
-#define RMT_CRSF_CH_POT_S1				10			// CH11
+#define RMT_CRSF_CH_POT_S1				10			// CH11 : 다이얼 S1 (최대 속도)
 #define RMT_CRSF_CH_POT_S2				11			// CH12
 #define RMT_CRSF_CH_SW_G				12			// CH13
 #define RMT_CRSF_CH_SW_H				13			// CH14
@@ -56,14 +57,17 @@
 #define RMT_CRSF_DIR_L_STICK_Y			(1.0f)
 #define RMT_CRSF_DIR_L_STICK_X			(1.0f)
 
-// 원시값 -> % : CRSF 11bit 172 ~ 992 ~ 1811 = EdgeTX -100 ~ 0 ~ +100 %
+// 원시값 -> % : 중앙 ~ 끝을 0 ~ 100 % (위 · 아래 폭을 따로 계산, 끝 RMT_CRSF_RAW_END_MARGIN 안은 100 %)
+//  261216 실측 (ST-LINK CRSF_PAR_DATA.CH_RAW) : 최소 172 / 최대 1810 / 중앙 992 (스틱 중립 988 ~ 994) -> 위 818, 아래 820
+//  (이전 : 양쪽 820 으로 계산해 위 끝 1810 이 99.8 % - 가속 99, 조향 · 최대 속도 한쪽 100 안 됨)
 #define RMT_CRSF_RAW_CENTER				(992.0f)
-#define RMT_CRSF_RAW_SPAN				(820.0f)	// 100 % 에 해당하는 원시값 폭
-// 좌 스틱 종(가속 · 브레이크)만 불감대 : 중앙 ±20 은 0, 밖은 800 폭을 0 ~ 100 % 로 (20 + 800 = 820)
+#define RMT_CRSF_RAW_MIN				(172.0f)	// 아래 끝 (-100 %)
+#define RMT_CRSF_RAW_MAX				(1810.0f)	// 위 끝 (+100 %)
+#define RMT_CRSF_RAW_END_MARGIN			(3.0f)		// 끝에서 이 원시값 안쪽이면 100 % (리모컨마다 끝 값 1 ~ 2 차이)
+// 좌 스틱 종(가속 · 브레이크)만 불감대 : 중앙 ±20 은 0, 밖 ~ 끝을 0 ~ 100 %
 #define RMT_CRSF_ACC_DEADBAND_RAW		(20.0f)		// 가속 · 브레이크 중립 불감대 (원시값)
-#define RMT_CRSF_ACC_SPAN_RAW			(800.0f)	// 불감대 밖 100 % 에 해당하는 원시값 폭
 // 우 스틱 횡(조향) : 중앙 불감대 + 원시값 떨림 무시 (261215 정지 유지 중 조향 잔진동 : 1 원시값 = 대표각 약 0.03 ~ 0.11 도)
-#define RMT_CRSF_STEER_DEADBAND_RAW		(8.0f)		// 중앙 ±8 = 0 % (밖은 820 폭 그대로)
+#define RMT_CRSF_STEER_DEADBAND_RAW		(8.0f)		// 중앙 ±8 = 0 % (밖은 중앙 ~ 끝 폭 그대로)
 #define RMT_CRSF_STEER_HYST_RAW			(3.0f)		// 마지막 적용 원시값에서 이 값 이하로 바뀌면 무시
 #define RMT_CRSF_SW_LOW_PCT				(-50.0f)	// 이 값 미만 = PROC_RMT_SW_UP
 #define RMT_CRSF_SW_HIGH_PCT			(50.0f)		// 이 값 초과 = PROC_RMT_SW_DOWN, 그 사이 = PROC_RMT_SW_MID
@@ -78,8 +82,11 @@
 // 제로턴 방향 (우 스틱 횡 : 방향만, |조향 %| 이 이 값 이하 = 방향 없음)
 #define RMT_CRSF_ZERO_TURN_DEADBAND_PCT	(10.0f)
 
-// 최대 속도 (우 스틱 종방향 : 아래 끝 0 % = MIN, 위 끝 100 % = MAX)
+// 최대 속도 (다이얼 S1, 261216) : 아래 끝 = MIN, 중앙 = MID, 위 끝 = MAX (중앙 기준 양쪽 직선)
+#define RMT_CRSF_CH_MAX_SPD				RMT_CRSF_CH_POT_S1
+#define RMT_CRSF_DIR_MAX_SPD			(1.0f)		// 원시값이 클수록 빠름 (반대면 -1)
 #define RMT_CRSF_MAX_SPD_MIN_MPS		(1.0f)		// 최대 속도 설정 최소 m/s
+#define RMT_CRSF_MAX_SPD_MID_MPS		(3.0f)		// 다이얼 중앙 최대 속도 m/s
 #define RMT_CRSF_MAX_SPD_MAX_MPS		(5.0f)		// 최대 속도 설정 최대 m/s (구동 상한 CANOPEN_DRV_DEF_MAX_SPEED_MPS 와 같게)
 
 

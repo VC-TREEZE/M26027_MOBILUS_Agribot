@@ -176,7 +176,7 @@ sequenceDiagram
 |---|---|---|---|---|---|
 | 1 | 우 스틱 좌우 (Ail) | `r_stick_x_pct_st` | 9 | SD (3단) | `sw_st[PROC_RMT_SW_D]` |
 | 2 | 좌 스틱 상하 (Ele, 중립 복귀) | `l_stick_y_pct_st` | 10 | SE (3단) | `sw_st[PROC_RMT_SW_E]` |
-| 3 | 우 스틱 상하 (Thr, 위치 유지) | `r_stick_y_pct_st` | 11 | S1 다이얼 | `pot_pct_st[PROC_RMT_POT_S1]` |
+| 3 | 우 스틱 상하 (Thr, 위치 유지) | `r_stick_y_pct_st` | 11 | S1 다이얼 (최대 속도, 261216) | `pot_pct_st[PROC_RMT_POT_S1]` |
 | 4 | 좌 스틱 좌우 (Rud) | `l_stick_x_pct_st` | 12 | S2 다이얼 | `pot_pct_st[PROC_RMT_POT_S2]` |
 | 5 | SF (2단, ELRS AUX1) | `sw_st[PROC_RMT_SW_F]` | 13 | SG (3단) | `sw_st[PROC_RMT_SW_G]` |
 | 6 | SA (3단) | `sw_st[PROC_RMT_SW_A]` | 14 | SH (2단 복귀형) | `sw_st[PROC_RMT_SW_H]` |
@@ -209,7 +209,7 @@ sequenceDiagram
 | 입력 | 기능 | `proc_comm.rmt` |
 |---|---|---|
 | 좌 스틱 종 | 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±20 불감대, 밖 800 폭 = 100 %) | `acc_pct_cmd`, `brk_pct_cmd` |
-| 우 스틱 종 | 최대 속도 : 아래 끝 0 % ~ 위 끝 100 % → 1 ~ 10 m/s (`RMT_CRSF_MAX_SPD_MIN/MAX_MPS`) | `max_spd_pct_cmd`, `max_spd_mps_cmd` |
+| S1 다이얼 (CH11) | 최대 속도 : 끝 1 m/s · 중앙 3 m/s · 끝 5 m/s (`RMT_CRSF_MAX_SPD_MIN/MID/MAX_MPS`, 261216 우 스틱 종에서 옮김) | `max_spd_pct_cmd`, `max_spd_mps_cmd` |
 | 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (오른쪽 +, 불감대 없음). 제로턴은 방향만 (±10 % 불감대) | `steer_pct_cmd`, `zero_turn_dir_cmd` (+1 오른쪽, −1 왼쪽) |
 | SF (2단) | (1) EMS OFF, (2) EMS ON | `ems_cmd` |
 | SE | (1) 제어권 OFF, (2) 제어권 ON · 속도 제어, (3) 제어권 ON · 토크 제어 | `ctrl_cmd`, `drv_md_cmd` (+ `remote_key_ctrl_mode_cmd`) |
