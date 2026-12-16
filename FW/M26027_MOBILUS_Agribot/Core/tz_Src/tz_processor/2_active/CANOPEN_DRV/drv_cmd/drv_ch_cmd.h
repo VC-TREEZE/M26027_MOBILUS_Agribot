@@ -34,6 +34,8 @@
  *        (DRV_BRK_DEC_MIN_MPS2 ~ MAX, DRV_BRK_DEC_STEP_PCT 단위). 브레이크 0 / 가속이면 평소 감속도로 되돌림
  *        제동 시작 보강 : 속도 모드 확인 후 DRV_BRK_BOOST_MS 동안 DRV_BRK_BOOST_DEC_MPS2 (261215 효과 없음 확인 -> 0 = 끔, 아래 7 참고)
  *        속도 모드가 아니면 현재 속도를 먼저 보내 램프 시작점을 맞춘 뒤 모드 확인 후 0 (명령 끊김 / 밀림 / 파킹도 같은 흐름)
+ *        저속 감속 줄이기 (261216) : |속도| DRV_BRK_TAPER_HI_MPS 이상 그대로, LO 까지 직선으로 DRV_BRK_TAPER_RATIO 배, LO 이하 그 배율
+ *          (최소 DRV_BRK_TAPER_MIN_MPS2, 원래 값보다 크게 하지 않음). 브레이크 최대 / 명령 끊김 / 밀림 제동은 줄이지 않음
  *        브레이크 >= DRV_BRK_FULL_PCT : 긴급정지와 같은 역토크 DRV_EMG_BRAKE_PCT (261216 내리막 등 속도 모드 제동 부족 대비)
  *          정지 후 위치 고정 · 해제는 일반 브레이크와 같음 (긴급정지 고정 유지 아님)
  *        아래 중 먼저 오는 것에서 바로 위치 고정 (그 순간의 절대 위치, 261215 고정 대기 1초 삭제)
@@ -96,6 +98,13 @@
 #define DRV_BRK_DEC_MIN_MPS2			(5.0f)		// 브레이크 0 % 쪽 감속도 m/s^2 (평소 기본 감속도와 같음) ※ 실기 결정
 #define DRV_BRK_DEC_MAX_MPS2			(16.0f)		// 브레이크 100 % 감속도 m/s^2 (261215 무부하 바퀴 0x406C 6A 최대 감속 약 26,000 = 16.3) ※ 실기 결정
 #define DRV_BRK_DEC_STEP_PCT			(5.0f)		// 감속도 바꾸는 브레이크 % 단위 (올림)
+// 저속 제동 감속 줄이기 (261216) : 멈추기 직전 감속을 줄여 부드럽게 서고 위치 고정 충격을 줄임 ※ 실기 결정 (땅 시험)
+#define DRV_BRK_TAPER_ON				(1)			// 1 = 사용, 0 = 끔 (모든 속도에서 브레이크 % 비례 감속도)
+#define DRV_BRK_TAPER_HI_MPS			(1.0f)		// 이 속도 이상은 그대로 m/s
+#define DRV_BRK_TAPER_LO_MPS			(0.3f)		// 이 속도 이하는 DRV_BRK_TAPER_RATIO 배 m/s (HI ~ LO 직선)
+#define DRV_BRK_TAPER_RATIO				(0.5f)		// 저속 감속 배율 (브레이크 감속도 대비)
+#define DRV_BRK_TAPER_MIN_MPS2			(3.0f)		// 줄인 감속도 최소 m/s^2 (브레이크 감각 유지)
+#define DRV_BRK_TAPER_STEP_MPS			(0.1f)		// 판단 속도 단위 m/s (올림 : 홀 속도 지연 보수, RPDO2 재송신 줄임)
 #define DRV_BRK_BOOST_DEC_MPS2			(16.0f)		// 제동 시작 보강 감속도 m/s^2 (브레이크 감속도가 이보다 작을 때만) ※ 실기 결정
 #define DRV_BRK_BOOST_MS				(0U)		// 제동 시작 보강 시간 ms (속도 모드 확인 후부터, 0 = 보강 안 함). 261215 제동검사5 : 지연 원인은 자유 정지 후 PWM 상승 -> 끔
 

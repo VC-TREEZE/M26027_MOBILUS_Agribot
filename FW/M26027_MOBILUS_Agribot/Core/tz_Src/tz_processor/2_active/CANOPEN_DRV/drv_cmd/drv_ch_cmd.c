@@ -342,6 +342,25 @@ static float Dec_Brake_CANOPEN_DRV(pst_proc_drv_motor drv, float brake_pct)
 	return (dec > Dec_Normal_CANOPEN_DRV(drv)) ? dec : Dec_Normal_CANOPEN_DRV(drv);
 }
 
+// 저속 제동 감속 줄이기 (261216) : |속도| (DRV_BRK_TAPER_STEP_MPS 단위 올림) 가 DRV_BRK_TAPER_HI_MPS 미만이면
+//  LO 까지 직선으로 DRV_BRK_TAPER_RATIO 배까지 줄임. 최소 DRV_BRK_TAPER_MIN_MPS2, 원래 값보다 크게 하지 않음
+static float Dec_Taper_CANOPEN_DRV(pst_proc_drv_motor drv, float dec)
+{
+	float v = (drv->speed_mps_st < 0.0f) ? -drv->speed_mps_st : drv->speed_mps_st;
+	float r;
+	float out;
+
+	if(DRV_BRK_TAPER_ON == 0)	{return dec;}
+	v = (float)(uint32_t)((v + DRV_BRK_TAPER_STEP_MPS - 0.001f) / DRV_BRK_TAPER_STEP_MPS) * DRV_BRK_TAPER_STEP_MPS;
+	if(v >= DRV_BRK_TAPER_HI_MPS)	{return dec;}
+	if(v <= DRV_BRK_TAPER_LO_MPS)	{r = DRV_BRK_TAPER_RATIO;}
+	else	{r = DRV_BRK_TAPER_RATIO + ((1.0f - DRV_BRK_TAPER_RATIO) * (v - DRV_BRK_TAPER_LO_MPS) / (DRV_BRK_TAPER_HI_MPS - DRV_BRK_TAPER_LO_MPS));}
+
+	out = dec * r;
+	if(out < DRV_BRK_TAPER_MIN_MPS2)	{out = DRV_BRK_TAPER_MIN_MPS2;}
+	return (out < dec) ? out : dec;
+}
+
 // 제동 시작 보강 (261215) : 제동 감속도가 작으면 드라이버 속도 제어 응답이 느려 0.3~0.4s 동안 제동이 거의 안 걸림 (무부하 실측)
 //  -> 제동 진입부터 속도 모드 확인 후 DRV_BRK_BOOST_MS 까지 DRV_BRK_BOOST_DEC_MPS2 로 시작, 그 뒤 브레이크 % 감속도
 //  제동이 아니면 다음 제동을 위해 초기화. 반환 true = 보강 중
@@ -662,7 +681,12 @@ static void Proc_Ch_CANOPEN_DRV(pst_proc_drv_motor drv, const st_DRV_CH_CMD_FUNC
 	// 4. 채널 송신 (기어 진행 방향 -> 차량 방향 : x dir_gear)
 	//  감속도 : 제동 중 브레이크 감속도 (시작 보강 중이면 더 큰 값), 속도 모드 관성은 관성 감속도, 그 외 (가속 / 고정) 평소 감속도
 	coast_vel = Coast_Velocity_CANOPEN_DRV(w, drv, act_cmd);
-	if(act_cmd == DRV_ACT_BRAKE)	{dec_mps2 = Dec_Brake_CANOPEN_DRV(drv, brake_pct);}
+	if(act_cmd == DRV_ACT_BRAKE)
+	{
+		dec_mps2 = Dec_Brake_CANOPEN_DRV(drv, brake_pct);
+		// 저속 감속 줄이기 : 브레이크 최대(역토크) / 명령 끊김 / 밀림 제동은 제외 (안전)
+		if((brake_pct < DRV_BRK_FULL_PCT) && (drv->cmd_lost_st != true) && (drv->rollback_brk_cmd != true))	{dec_mps2 = Dec_Taper_CANOPEN_DRV(drv, dec_mps2);}
+	}
 	else if(coast_vel == true)		{dec_mps2 = DRV_COAST_DEC_MPS2;}
 	else							{dec_mps2 = Dec_Normal_CANOPEN_DRV(drv);}
 	if((Brake_Boost_CANOPEN_DRV(w, ch, act_cmd) == true) && (dec_mps2 < DRV_BRK_BOOST_DEC_MPS2))	{dec_mps2 = DRV_BRK_BOOST_DEC_MPS2;}
