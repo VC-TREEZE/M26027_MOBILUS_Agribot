@@ -164,14 +164,41 @@ void Check_Buzzer(void)
 
 
 
-// 제어 권한 (VCU 와 같은 순서) : 리모컨 SE 요청 > 명령 제어 J1939 요청 (proc_comm.cmd.ctrl_req_cmd) > 없음
+// 충전 중 구동 차단 판단 : CHARGE_DRIVE_BLOCK_ENABLE = 1 이고 BMS 수신 중 충전 중 비트 = 1
+//  판단 규칙(충전기 연결 비트 포함 여부, 해제 조건 등)이 정해지면 이 함수만 고친다
+static uint8_t Check_Charge_Drive_Block(void)
+{
+#if (CHARGE_DRIVE_BLOCK_ENABLE == 1)
+    return ((proc_comm.bat.ready_st == true) && (proc_comm.bat.charging_st != 0U)) ? true : false;
+#else
+    return false;
+#endif
+}
+
+// 제어 권한 (VCU 와 같은 순서) : 충전 중 구동 차단 > 리모컨 SE 요청 > 명령 제어 J1939 요청 (proc_comm.cmd.ctrl_req_cmd) > 없음
 //  권한이 바뀌어 None 이 되면 stop_cmd = 1 (정지 시퀀스), 권한을 얻으면 stop_cmd = 0
+//  충전 중 구동 차단 : 리모컨 · 명령 제어 요청을 무시하고 None, 차단 시작 때 stop_cmd = 1 (이미 None 이어도 위치 고정까지)
 //  M26016 VCU 의 조향 잠금(steer_locking_*_cmd, DO00~03)은 M26027 에 없음 (J1939 설계 : Locking 삭제)
 void Check_Prioritize_Control_Mode(void)
 {
     pst_proc_cmd cmd = &proc_comm.cmd;
+    uint8_t charge_block = Check_Charge_Drive_Block();
 
-    if(proc_comm.remote_key_ctrl_mode_cmd == 1)
+    if((charge_block == true) && (proc_comm.charge_block_st != true))
+    {
+        proc_comm.stop_cmd = 1;
+    }
+    proc_comm.charge_block_st = charge_block;
+
+    if(charge_block == true)
+    {
+        if(proc_comm.vcu_ctrl_priority != 0)
+        {
+            proc_comm.vcu_ctrl_priority = 0;      //None (충전 중)
+            proc_comm.stop_cmd = 1;
+        }
+    }
+    else if(proc_comm.remote_key_ctrl_mode_cmd == 1)
     {
         if(proc_comm.vcu_ctrl_priority != 1)
         {

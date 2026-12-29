@@ -285,6 +285,7 @@ typedef struct tag_st_proc_common_set
 	uint8_t bat_ign_cmd;					// 0 or 1
 	uint16_t sys_err_code;					// 0 or 1
 
+	uint8_t charge_block_st;				// 1: 충전 중 구동 차단 중 (CHARGE_DRIVE_BLOCK_ENABLE, sys_control.c) -> 제어권 None 고정, USER_CMD 무시
 	uint8_t vcu_ctrl_priority;				// 0:None, 1:Remote, 2:CmdCtrl
 	uint8_t vcu_ctrl_mode;					// 0:bulk, 1:individual
 	uint8_t vcu_drive_mode;					// 0:RPM, 1:Torque
