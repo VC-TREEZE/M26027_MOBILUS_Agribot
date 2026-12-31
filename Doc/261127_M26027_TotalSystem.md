@@ -204,13 +204,13 @@ sequenceDiagram
 
 스위치 위치 : (1) 바깥으로 민 위치(기본, 채널 −100 %) / (2) 가운데 / (3) 당긴 위치(+100 %). 2단 스위치는 (1) / (2)=당긴 위치.
 
-스틱 : 좌 스틱 종 · 횡, 우 스틱 횡 = 중립 복귀, 우 스틱 종 = 위치 유지. 부호(EdgeTX 기본) 위 = +, 오른쪽 = + → 조향은 그대로 오른쪽 = + (차량 조향각 부호).
+스틱 : 좌 스틱 종 · 횡, 우 스틱 횡 = 중립 복귀, 우 스틱 종 = 위치 유지. 부호(EdgeTX 기본) 위 = +, 오른쪽 = + → VCU 조향 % 는 반전해 왼쪽 = + (차량 조향각 부호, 261231 ISO 8855).
 
 | 입력 | 기능 | `proc_comm.rmt` |
 |---|---|---|
 | 좌 스틱 종 | 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±20 불감대, 밖 800 폭 = 100 %) | `acc_pct_cmd`, `brk_pct_cmd` |
 | S1 다이얼 (CH11) | 최대 속도 : 끝 1 m/s · 중앙 3 m/s · 끝 5 m/s (`RMT_CRSF_MAX_SPD_MIN/MID/MAX_MPS`, 261216 우 스틱 종에서 옮김) | `max_spd_pct_cmd`, `max_spd_mps_cmd` |
-| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (오른쪽 +, 불감대 없음). 제로턴은 방향만 (±10 % 불감대) | `steer_pct_cmd`, `zero_turn_dir_cmd` (+1 오른쪽, −1 왼쪽) |
+| 우 스틱 횡 | 조향 −100.0 ~ +100.0 % (스틱 오른쪽 + → VCU 왼쪽 + 로 반전, 261231). 제로턴은 방향만 (±10 % 불감대) | `steer_pct_cmd`, `zero_turn_dir_cmd` (+1 오른쪽, −1 왼쪽) |
 | SF (2단) | (1) EMS OFF, (2) EMS ON | `ems_cmd` |
 | SE | (1) 제어권 OFF, (2) 제어권 ON · 속도 제어, (3) 제어권 ON · 토크 제어 | `ctrl_cmd`, `drv_md_cmd` (+ `remote_key_ctrl_mode_cmd`) |
 | SA | (1) D, (2) N, (3) R | `gear_cmd` (0:P, 1:R, 2:N, 3:D) |
@@ -234,7 +234,7 @@ sequenceDiagram
 | 최대 · 최소 조향각 | 기구 ±90° (`STEER_ANGLE_MAX_DEG`, 명령 각 제한), 차속 감응 최대각 없음 |
 | 전륜 · 후륜 · 역위상 | 대표각 입력 제한 ±30° (`STEER_ACKERMANN_MAX_DEG`). 바퀴 각 = 대표각의 아커만 (안쪽 바퀴는 더 큼 : 전륜 약 41.5°, 역위상 약 62°), 바퀴 제한 ±90° |
 | 크랩 | 입력 제한 ±90° (`STEER_CRAB_MAX_DEG`, 4륜 같은 각), R 에서 뒤집음 |
-| 각도 부호 | 직진 0, 오른쪽 + |
+| 각도 부호 | 직진 0, 왼쪽 + (261231 ISO 8855, 이전 오른쪽 +) |
 | 제로턴 | FL +z, FR −z, RL −z, RR +z, z = atan(L/T) ≈ 39.8° (L 1000, T 1200, `Get_Zero_Turn_Deg_STR_SYNC`) |
 | 셀프 파킹 (X) | FL −p, FR +p, RL +p, RR −p, p = atan(T/L) ≈ 50.2° (`Get_Self_Parking_Deg_STR_SYNC`), 구동 불가 |
 | 목표 / 명령 | `Calc_Steer_Target_Deg` → `whl_deg_target[]`, `Calc_Steer_Cmd` (전륜 · 후륜 `_Ackermann_2WS`, 역위상 `_Ackermann_4WS`) → `whl_deg_cmd[]` · `whl_dps_cmd[]` · `whl_acc/dec_dps2_cmd[]` |
