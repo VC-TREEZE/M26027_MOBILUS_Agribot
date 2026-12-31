@@ -425,8 +425,8 @@ static const uint8_t HOME_GRP_MASK_Ctrl_Mode[2] = {
 	(uint8_t)((1U << PROC_CH_RL) | (1U << PROC_CH_RR)),		// B
 };
 
-// 원점 준비 : 조향 Init + (구동 Init + 위치 고정)
-static uint8_t IS_Home_Ready_Ctrl_Mode(uint8_t ch)
+// 정상 준비 : 조향 Init + 구동 Init + 구동 위치 고정 (묶음 순서 판단)
+static uint8_t IS_Home_Full_Ready_Ctrl_Mode(uint8_t ch)
 {
 	if(proc_comm.str_motor[ch].ready_st != true)	{return false;}
 #if (STR_HOME_NEED_DRV_LOCK == 1)
@@ -435,13 +435,31 @@ static uint8_t IS_Home_Ready_Ctrl_Mode(uint8_t ch)
 	return true;
 }
 
-static uint8_t Get_Home_Ready_Mask_Ctrl_Mode(void)
+// 구동 이상 : 조향은 Init 됐는데 같은 바퀴 구동이 Init 안 됨 (대기 시간 뒤에 판단)
+//  되는 조향은 써야 하므로 원점은 한다 (구동은 Fail Safe 제한 속도로 사용 예정)
+static uint8_t IS_Home_Drv_Fault_Ctrl_Mode(uint8_t ch)
+{
+#if (STR_HOME_NEED_DRV_LOCK == 1)
+	return ((proc_comm.str_motor[ch].ready_st == true) && (proc_comm.drv_motor[ch].ready_st != true)) ? true : false;
+#else
+	(void)ch;
+	return false;
+#endif
+}
+
+// 원점 허가 가능 : 정상 준비 또는 구동 이상 (구동이 Init 됐으면 위치 고정까지 기다림)
+static uint8_t IS_Home_Ready_Ctrl_Mode(uint8_t ch)
+{
+	return ((IS_Home_Full_Ready_Ctrl_Mode(ch) == true) || (IS_Home_Drv_Fault_Ctrl_Mode(ch) == true)) ? true : false;
+}
+
+static uint8_t Get_Home_Mask_Ctrl_Mode(uint8_t (*is_func)(uint8_t))
 {
 	uint8_t ch, mask = 0;
 
 	for(ch = 0; ch < PROC_CH_CNT; ch++)
 	{
-		if(IS_Home_Ready_Ctrl_Mode(ch) == true)	{mask |= (uint8_t)(1U << ch);}
+		if(is_func(ch) == true)	{mask |= (uint8_t)(1U << ch);}
 	}
 	return mask;
 }
@@ -466,7 +484,8 @@ static uint8_t Permit_Home_Ctrl_Mode(uint8_t mask, uint32_t get_tick)
 static void Proc_Home_Order_Ctrl_Mode(void)
 {
 	uint32_t get_tick = HAL_GetTick();
-	uint8_t ready = Get_Home_Ready_Mask_Ctrl_Mode();
+	uint8_t ready = Get_Home_Mask_Ctrl_Mode(IS_Home_Full_Ready_Ctrl_Mode);		// 정상 준비 (묶음 순서 판단)
+	uint8_t usable = Get_Home_Mask_Ctrl_Mode(IS_Home_Ready_Ctrl_Mode);			// 허가 가능 (정상 + 구동 이상)
 	uint8_t g, ch, first, wait_mask;
 
 	if(_is_home_boot_set_Ctrl_Mode != true)
@@ -500,7 +519,13 @@ static void Proc_Home_Order_Ctrl_Mode(void)
 				uint8_t ok_a = ((ready & HOME_GRP_MASK_Ctrl_Mode[0]) == HOME_GRP_MASK_Ctrl_Mode[0]) ? true : false;
 				uint8_t ok_b = ((ready & HOME_GRP_MASK_Ctrl_Mode[1]) == HOME_GRP_MASK_Ctrl_Mode[1]) ? true : false;
 
-				if((ok_a == true) && (ok_b == true))
+				if(Get_Home_Mask_Ctrl_Mode(IS_Home_Drv_Fault_Ctrl_Mode) != 0U)
+				{
+					// 0. 구동 Init 안 된 바퀴 있음 : 두 묶음 모두 미완으로 보고 순서 없이 되는 조향 모두 함께 (261231)
+					(void)Permit_Home_Ctrl_Mode(usable, get_tick);
+					_STEP_home_Ctrl_Mode = CTRL_HOME_STEP_RUN;
+				}
+				else if((ok_a == true) && (ok_b == true))
 				{
 					// 1. 두 묶음 정상 : 먼저 준비된 묶음 -> 3 초 뒤 다른 묶음
 					first = (CAL_DIFF_TIMER_TICK(_home_grp_tick_Ctrl_Mode[0], _home_grp_tick_Ctrl_Mode[1]) < 0x80000000U) ? 0U : 1U;
@@ -536,11 +561,11 @@ static void Proc_Home_Order_Ctrl_Mode(void)
 			break;
 		case CTRL_HOME_STEP_RUN:
 			{
-				// 늦게 준비된 채널 · 재연결 채널 : 마지막 허가 3 초 뒤 함께
+				// 늦게 준비된 채널 · 재연결 채널 (구동 이상 바퀴 포함) : 마지막 허가 3 초 뒤 함께
 				wait_mask = 0U;
 				for(ch = 0; ch < PROC_CH_CNT; ch++)
 				{
-					if((proc_comm.str_motor[ch].home_permit_cmd != true) && ((ready & (1U << ch)) != 0U))	{wait_mask |= (uint8_t)(1U << ch);}
+					if((proc_comm.str_motor[ch].home_permit_cmd != true) && ((usable & (1U << ch)) != 0U))	{wait_mask |= (uint8_t)(1U << ch);}
 				}
 				if(wait_mask == 0U)	{break;}
 				if(CAL_DIFF_TIMER_TICK(_home_last_tick_Ctrl_Mode, get_tick) < STR_HOME_GROUP_GAP_MS)	{break;}
