@@ -93,7 +93,7 @@ void Calc_4wheel_Steer_Ackermann_Deg(float _deg, float* inner, float *outer)
  *     (proc_comm.steer._cmd, 구동 바퀴 속도 비율 whl_spd_ratio 도 STR_SYNC 가 기록)
  */
 
-// 조향 입력 % (-100 ~ +100, 오른쪽 +) -> 대표각 + 바퀴별 목표 각 (Node 1 FL, 2 FR, 3 RL, 4 RR)
+// 조향 입력 % (-100 ~ +100, 왼쪽 +, ISO 8855 261231) -> 대표각 + 바퀴별 목표 각 (Node 1 FL, 2 FR, 3 RL, 4 RR)
 //  전륜 : 1 · 2 = 아커만, 3 · 4 = 0 / 후륜 : 1 · 2 = 0, 3 · 4 = -아커만 / 크랩 : 4 바퀴 = 각 (R 에서 뒤집음)
 //  역위상 : 1 · 2 = 아커만 4륜, 3 · 4 = 앞의 반대 / 제로턴 : FL +, FR -, RL -, RR + (atan(L/T)) / 셀프 파킹 : FL -, FR +, RL +, RR - (구동 불가)
 //  바퀴 각 계산은 Calc_Wheel_Deg_STR_SYNC (STR_SYNC 와 같은 식 -> IS_Steer_Aligned 비교 기준이 명령과 같음)
@@ -165,7 +165,7 @@ uint8_t IS_Steer_Aligned(pst_proc_steer steer)
  * @brief  조향 모드와 각도에 따라 4개 바퀴의 개별 목표 속도 제한을 계산합니다.
  * @param  steer_mode: 현재 조향 모드 (0:전륜, 1:후륜, 2:크랩, 3:역위상)
  * @param  center_speed_mps: 차량 중심의 목표 주행 속도 (m/s)
- * @param  steer_angle_deg: 전륜 기준 대표 조향각 (deg, +:우회전, -:좌회전)
+ * @param  steer_angle_deg: 전륜 기준 대표 조향각 (deg, +:우회전, -:좌회전)  ※ M26016 참고 함수 (호출 안 함), VCU 부호(+ = 좌)와 다름
  * @param  spd_fl, spd_fr, spd_rl, spd_rr: 계산된 각 바퀴의 목표 속도 (m/s)가 저장될 포인터
  */
 void Calc_Wheel_Speed_Limits(uint8_t steer_mode, double center_speed_mps, double steer_angle_deg, double* spd_fl, double* spd_fr, double* spd_rl, double* spd_rr)

@@ -13,7 +13,7 @@
  *
  *  조향 (바퀴별)
  *   - 조향 동기화(STR_SYNC)는 멈춤 (Ctrl_Release_STR_SYNC) : 아커만 · 동시 도착 없이 받은 바퀴 각 그대로
- *   - 목표 각 : StrMotX_Target_Deg (오른쪽 +, ±STEER_ANGLE_MAX_DEG 로 자름). 메시지 끊김 · Error / N/A = 마지막 각 유지
+ *   - 목표 각 : StrMotX_Target_Deg (왼쪽 +, ±STEER_ANGLE_MAX_DEG 로 자름). 메시지 끊김 · Error / N/A = 마지막 각 유지
  *   - 각속도 · 각가속도 : AngVel_En 1 = StrMotX_AngVel (최대 STR_SYNC_WHL_MAX_DPS) · StrMotX_AngAcc (가속 = 감속), 0 · 2 · 3 = 기본값
  *   - 원점 : Home_Req 0 -> 1 바뀐 순간, 4륜 정지 중일 때만 Ctrl_Home_STR_CH (1회)
  *  구동 (바퀴별, VCU 와 같이 바퀴마다 기어 · 모드)

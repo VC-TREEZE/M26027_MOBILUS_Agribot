@@ -6,7 +6,7 @@
  *  - 신호 값은 확정된 신호부터 작성
  *  - 제어 모드별 (M26016 VCU monitoring 과 같음) : Bulk(리모컨 · 명령 제어 Bulk, vcu_ctrl_mode = 0) 일 때 BULK_DRV_ST · BULK_STR_ST 를 채움
  *    Individual(vcu_ctrl_mode = 1) 전용 메시지는 없음 : 바퀴별 값은 모드와 관계없는 모터 공통 메시지 (DRV_MOT_ST ~ ST4 · STEER_MOT_ST)
- *  - 부호 : 조향 오른쪽 +, 차속 · 바퀴 속도 · RPM 전진 + (기어 R = -), 모터 공통 메시지는 제어 모드와 관계없이 채움
+ *  - 부호 : 조향 왼쪽 + (ISO 8855, 261231), 차속 · 바퀴 속도 · RPM 전진 + (기어 R = -), 모터 공통 메시지는 제어 모드와 관계없이 채움
  */
 
 /*
@@ -286,7 +286,7 @@ static float Steer_Max_Deg_MOBILUS_MON(uint8_t steer_mode)
 	return Get_Max_Deg_STR_SYNC(steer_mode);
 }
 
-// Steer_Deg : 전륜 · 후륜 · 역위상 · 크랩 = 대표각 명령 (steer.deg_cmd, 오른쪽 +)
+// Steer_Deg : 전륜 · 후륜 · 역위상 · 크랩 = 대표각 명령 (steer.deg_cmd, 왼쪽 +)
 //  제로턴 · 셀프 파킹 = 4 바퀴 명령 각 (steer.whl_deg_cmd) 절대값 합의 평균 (대표각 없음, 0 -> 고정 각으로 올라감)
 static float Steer_Deg_MOBILUS_MON(uint8_t steer_mode)
 {
@@ -310,7 +310,7 @@ void Notify_VCU_BULK_STR_ST_0x0CFF3680(void)
 
 	if(proc_comm.vcu_ctrl_mode == 0U)
 	{
-		// Bulk (리모컨 · 명령 제어 Bulk) : 조향 부호 오른쪽 + (차량 조향각, MOBILUS_CMD Steering_Cmd 와 같음)
+		// Bulk (리모컨 · 명령 제어 Bulk) : 조향 부호 왼쪽 + (차량 조향각, MOBILUS_CMD Steering_Cmd 와 같음)
 		str_st->StrCtrl_Mode = proc_comm.vcu_steer_mode;
 		str_st->Steer_State = Steer_State_MOBILUS_MON();
 		str_st->Str_AngVel_En = MON_BIT2((is_cmd_bulk == 1U) && (proc_comm.cmd.str_angvel_en_cmd == 1U));	// 제한 해제는 명령 제어 Bulk 에서만
@@ -407,7 +407,7 @@ void Notify_VCU_STEER_MOT_ST_0x18FF4080(void)
 {
 	pst_VCU_STEER_MOT_ST_0x18FF4080 mot_st = &MOBILUS_MON_SEND.VCU_STEER_MOT_ST_0x18FF4080.CMD;
 
-	// 바퀴 각 피드백 deg (오른쪽 +)
+	// 바퀴 각 피드백 deg (왼쪽 +)
 	mot_st->StrMot1_Deg = Raw_U16_MOBILUS_MON(proc_comm.str_motor[PROC_CH_FL].angle_deg_st, 0.01f, -320.0f);
 	mot_st->StrMot2_Deg = Raw_U16_MOBILUS_MON(proc_comm.str_motor[PROC_CH_FR].angle_deg_st, 0.01f, -320.0f);
 	mot_st->StrMot3_Deg = Raw_U16_MOBILUS_MON(proc_comm.str_motor[PROC_CH_RL].angle_deg_st, 0.01f, -320.0f);

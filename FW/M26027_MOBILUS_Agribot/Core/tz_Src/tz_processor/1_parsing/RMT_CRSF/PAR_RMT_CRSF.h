@@ -26,7 +26,8 @@
  *   - 스틱 복귀 : 좌 스틱 상하 · 좌우, 우 스틱 좌우 = 중립 복귀 / 우 스틱 상하 = 위치 유지 (261216 부터 쓰지 않음)
  *   - 최대 속도 : 다이얼 S1 (CH11, CH_RAW[10]) 261216
  *   - 스틱 부호 (EdgeTX 기본, 출력 반전 없음) : 위 = + (원시값 1811), 오른쪽 = + (원시값 1811)
- *     조향(steer_pct_cmd)은 우 스틱 횡 값 그대로 (오른쪽 = +, 차량 조향각 부호와 같음)
+ *     조향 : 리모컨은 오른쪽 = + (r_stick_x_pct_st), VCU 조향(steer_pct_cmd)은 왼쪽 = + (ISO 8855, 261231)
+ *            -> steer_pct_cmd = 우 스틱 횡 x RMT_CRSF_STEER_DIR(-1), 제로턴 방향은 스틱 그대로 (오른쪽 = ZERO_TURN_DIR_RIGHT)
  *
  *  무수신 : ELRS 수신기는 링크가 끊기면 RC 프레임 출력을 멈춘다 (Failsafe "No Pulses")
  *           -> RMT_CRSF_PARSING_TIMEOUT_MS 동안 RC 프레임이 없으면 IS_READY = false
@@ -56,6 +57,8 @@
 #define RMT_CRSF_DIR_R_STICK_Y			(1.0f)
 #define RMT_CRSF_DIR_L_STICK_Y			(1.0f)
 #define RMT_CRSF_DIR_L_STICK_X			(1.0f)
+// 리모컨 조향 (오른쪽 +) -> VCU 조향 % (왼쪽 +, ISO 8855) 부호 (261231)
+#define RMT_CRSF_STEER_DIR				(-1.0f)
 
 // 원시값 -> % : 중앙 ~ 끝을 0 ~ 100 % (위 · 아래 폭을 따로 계산, 끝 RMT_CRSF_RAW_END_MARGIN 안은 100 %)
 //  261216 실측 (ST-LINK CRSF_PAR_DATA.CH_RAW) : 최소 172 / 최대 1810 / 중앙 992 (스틱 중립 988 ~ 994) -> 위 818, 아래 820

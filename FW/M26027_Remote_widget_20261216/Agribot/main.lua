@@ -341,17 +341,17 @@ local function decode(pl)
   d.speed    = phys(pl, B_DRV, 40, 16, 0.001, -32)
   d.strMode  = bits(pl, B_STR, 0, 4);   d.strSt    = bits(pl, B_STR, 4, 4)
   d.strVelEn = bits(pl, B_STR, 8, 2)
-  -- steering : VCU sends + = right. The remote shows the vehicle convention (+ = left,
-  -- right turn negative), so every steering value is negated here once ; drawing uses + = left (CCW)
-  d.strIn    = -phys(pl, B_STR, 16, 16, 0.01, -320)
-  d.strDeg   = -phys(pl, B_STR, 32, 16, 0.01, -320)
+  -- steering : VCU sends the vehicle convention (+ = left / CCW, right turn negative, ISO 8855, 261231),
+  -- the same sign the remote shows, so values are used as they are ; drawing uses + = left (CCW)
+  d.strIn    = phys(pl, B_STR, 16, 16, 0.01, -320)
+  d.strDeg   = phys(pl, B_STR, 32, 16, 0.01, -320)
   d.strMax   = phys(pl, B_STR, 48, 16, 0.01, 0)       -- mode maximum, absolute (0 / 0xFFFF = not sent)
   d.trq, d.spd, d.ang = {}, {}, {}
   for i = 1, 4 do
     local s = (i - 1) * 16
     d.trq[i] = phys(pl, B_TRQ, s, 16, 0.01, -320)
     d.spd[i] = phys(pl, B_SPD, s, 16, 0.001, -32)
-    d.ang[i] = -phys(pl, B_ANG, s, 16, 0.01, -320)
+    d.ang[i] = phys(pl, B_ANG, s, 16, 0.01, -320)
   end
   d.soc = phys(pl, B_BAT, 0, 16, 0.1, 0)
   d.hvV = phys(pl, B_BAT, 16, 16, 0.01, 0)
@@ -536,7 +536,7 @@ local function demoPoll()
     put16(pl, B_STR + 2, (inp + 320) / 0.01)
     local pat = ICON_ANG[mode]
     for i = 1, 4 do
-      local deg = (mode >= 4) and -pat[i] * (frac or 1) or (pat[i] / 22) * inp * 0.25
+      local deg = (mode >= 4) and pat[i] * (frac or 1) or (pat[i] / 22) * inp * 0.25   -- VCU sign + = left (CCW)
       put16(pl, B_ANG + (i - 1) * 2, (deg + 320) / 0.01)
     end
     local mx = (mode == 2) and 90 or ((mode >= 4) and 45 or 30)

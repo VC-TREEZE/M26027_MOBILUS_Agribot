@@ -12,7 +12,7 @@
 #define Vehicle_TrackWidth_T_mm		STR_SYNC_TRACK_WIDTH_MM		// 1200 mm (left-right)
 #define Vehicle_Wheel_Arm_R_mm		STR_SYNC_WHEEL_ARM_MM		// 0 mm (no wheel arm)
 
-// Steer angle (deg, straight = 0, right = +)
+// Steer angle (deg, straight = 0, left = + : ISO 8855, 261231)
 //  M26027 : no speed-dependent max angle (VCU DAS_RMT_STR_MD_4W_* not used)
 #define STEER_ANGLE_MAX_DEG			(90.0f)		// mechanical max / min steer angle +-90 deg (cmd clamp)
 #define STEER_ACKERMANN_MAX_DEG		(30.0f)		// front / rear / opposite(4WS) : representative angle input limit +-30 deg (wheels = Ackermann of it, wheel limit +-90)

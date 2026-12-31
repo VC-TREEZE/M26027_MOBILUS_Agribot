@@ -104,9 +104,9 @@ static void Proc_Bulk_Str_Cmd_MOBILUS_CMD(pst_proc_cmd cmd)
 	}
 	cmd->steer_pct_cmd = pct;
 
-	// 제로턴 방향 : 조향 % 부호만 (불감대 ±MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT)
-	if(pct > MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT)		{cmd->zero_turn_dir_cmd = 1;}
-	else if(pct < -MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT)	{cmd->zero_turn_dir_cmd = -1;}
+	// 제로턴 방향 : 조향 % 부호만 (불감대 ±MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT), + = 왼쪽 회전 (261231)
+	if(pct > MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT)		{cmd->zero_turn_dir_cmd = -1;}	// 왼쪽 (ZERO_TURN_DIR_LEFT)
+	else if(pct < -MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT)	{cmd->zero_turn_dir_cmd = 1;}	// 오른쪽 (ZERO_TURN_DIR_RIGHT)
 	else												{cmd->zero_turn_dir_cmd = 0;}
 }
 

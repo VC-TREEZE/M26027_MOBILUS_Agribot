@@ -6,7 +6,7 @@
  *  리모컨 키 -> 차량 명령 값(proc_comm.rmt.*_cmd) 매칭 (Proc_Remote_Key_RMT_CRSF)
  *   좌 스틱 종 : 위 = 가속 0 ~ 100.0 %, 아래 = 브레이크 0 ~ 100.0 % (중앙 ±RMT_CRSF_ACC_DEADBAND_RAW 불감대)
  *   다이얼 S1 : 최대 속도 (끝 RMT_CRSF_MAX_SPD_MIN_MPS 1 / 중앙 _MID_MPS 3 / 끝 _MAX_MPS 5 m/s) 261216
- *   우 스틱 횡 : 조향 -100.0 ~ +100.0 % (오른쪽 + : 차량 조향각 부호와 같음)
+ *   우 스틱 횡 : 조향 -100.0 ~ +100.0 % (리모컨 오른쪽 + -> VCU 조향 % 는 왼쪽 +, RMT_CRSF_STEER_DIR 261231)
  *               중앙 ±RMT_CRSF_STEER_DEADBAND_RAW 불감대, ±RMT_CRSF_STEER_HYST_RAW 이하 떨림 무시
  *               제로턴 방향 +1 오른쪽 / -1 왼쪽 / 0 (±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 안), 회전 속도는 가속 값
  *   스위치 (1) 바깥으로 민 위치 / (2) 가운데 / (3) 당긴 위치
@@ -156,12 +156,12 @@ static void Proc_Remote_Key_RMT_CRSF(pst_proc_rmt rmt)
 	if(spd_pct >= 0.0f)	{rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MID_MPS + (spd_pct * (RMT_CRSF_MAX_SPD_MAX_MPS - RMT_CRSF_MAX_SPD_MID_MPS) / 100.0f);}
 	else				{rmt->max_spd_mps_cmd = RMT_CRSF_MAX_SPD_MID_MPS + (spd_pct * (RMT_CRSF_MAX_SPD_MID_MPS - RMT_CRSF_MAX_SPD_MIN_MPS) / 100.0f);}
 
-	// 우 스틱 횡방향 : 조향 -100.0 ~ +100.0 % (오른쪽 +)
-	rmt->steer_pct_cmd = rmt->r_stick_x_pct_st;
+	// 우 스틱 횡방향 : 조향 -100.0 ~ +100.0 % (리모컨 오른쪽 + -> VCU 왼쪽 +, 261231)
+	rmt->steer_pct_cmd = rmt->r_stick_x_pct_st * RMT_CRSF_STEER_DIR;
 
-	// 제로턴 방향 : 우 스틱 횡 방향만 (불감대 ±10 %)
-	if(rmt->steer_pct_cmd > RMT_CRSF_ZERO_TURN_DEADBAND_PCT)		{rmt->zero_turn_dir_cmd = 1;}	// 오른쪽 (ZERO_TURN_DIR_RIGHT)
-	else if(rmt->steer_pct_cmd < -RMT_CRSF_ZERO_TURN_DEADBAND_PCT)	{rmt->zero_turn_dir_cmd = -1;}	// 왼쪽 (ZERO_TURN_DIR_LEFT)
+	// 제로턴 방향 : 우 스틱 횡 방향만 (불감대 ±10 %), 스틱 오른쪽 = 오른쪽 회전
+	if(rmt->r_stick_x_pct_st > RMT_CRSF_ZERO_TURN_DEADBAND_PCT)			{rmt->zero_turn_dir_cmd = 1;}	// 오른쪽 (ZERO_TURN_DIR_RIGHT)
+	else if(rmt->r_stick_x_pct_st < -RMT_CRSF_ZERO_TURN_DEADBAND_PCT)	{rmt->zero_turn_dir_cmd = -1;}	// 왼쪽 (ZERO_TURN_DIR_LEFT)
 	else															{rmt->zero_turn_dir_cmd = 0;}
 
 	// SF (2단) : (1) EMS OFF, (2) EMS ON

@@ -132,12 +132,13 @@ float Get_Self_Parking_Deg_STR_SYNC(void)
 	return atanf(STR_SYNC_TRACK_WIDTH_MM / STR_SYNC_WHEEL_BASE_MM) * STR_SYNC_RAD2DEG;
 }
 
-// 조향 모드 + 대표각 -> 바퀴별 각 (FL, FR, RL, RR), 오른쪽 +
-//  전륜 : FL · FR 아커만 2륜, RL · RR 0           (우회전 = FR 안쪽)
-//  후륜 : RL · RR = -(아커만 2륜), FL · FR 0      (우회전 = RR 안쪽, 뒤 바퀴는 반대 방향)
+// 조향 모드 + 대표각 -> 바퀴별 각 (FL, FR, RL, RR), 왼쪽 + (ISO 8855, 261231)
+//  전륜 : FL · FR 아커만 2륜, RL · RR 0           (좌회전 = FL 안쪽)
+//  후륜 : RL · RR = -(아커만 2륜), FL · FR 0      (좌회전 = RL 안쪽, 뒤 바퀴는 반대 방향)
 //  역위상 : FL · FR 아커만 4륜, RL · RR = 앞의 반대
 //  크랩 : 4 바퀴 = 대표각 (R 반전은 Calc_Steer_Target_Deg 에서)
-//  제로턴 : FL +z, FR -z, RL -z, RR +z (z = atan(L/T)) / 셀프 파킹 : FL -P, FR +P, RL +P, RR -P (P = atan(T/L))
+//  제로턴 : FL -z, FR +z, RL +z, RR -z (z = atan(L/T), 원의 접선 = 앞 바퀴 안쪽으로 모임)
+//  셀프 파킹 : FL +P, FR -P, RL -P, RR +P (P = atan(T/L), 바퀴가 차량 중심을 향함 X 자)
 void Calc_Wheel_Deg_STR_SYNC(uint8_t steer_mode, float deg, float whl_deg[PROC_CH_CNT])
 {
 	float inner, outer, left, right, z, p;
@@ -151,8 +152,8 @@ void Calc_Wheel_Deg_STR_SYNC(uint8_t steer_mode, float deg, float whl_deg[PROC_C
 	if(IS_Ackermann_Mode_STR_SYNC(steer_mode) == true)
 	{
 		Calc_Ackermann_Deg_STR_SYNC(deg, is_4ws, &inner, &outer);
-		if(deg >= 0.0f)	{left = outer;		right = inner;}		// 우회전 : 오른쪽이 안쪽
-		else			{left = -inner;		right = -outer;}	// 좌회전 : 왼쪽이 안쪽
+		if(deg >= 0.0f)	{left = inner;		right = outer;}		// 좌회전 (+) : 왼쪽이 안쪽
+		else			{left = -outer;		right = -inner;}	// 우회전 (-) : 오른쪽이 안쪽
 
 		switch(steer_mode)
 		{
@@ -184,17 +185,17 @@ void Calc_Wheel_Deg_STR_SYNC(uint8_t steer_mode, float deg, float whl_deg[PROC_C
 			break;
 		case STEER_MD_ZERO_TURN:
 			z = Get_Zero_Turn_Deg_STR_SYNC();
-			whl_deg[PROC_CH_FL] = z;
-			whl_deg[PROC_CH_FR] = -z;
-			whl_deg[PROC_CH_RL] = -z;
-			whl_deg[PROC_CH_RR] = z;
+			whl_deg[PROC_CH_FL] = -z;
+			whl_deg[PROC_CH_FR] = z;
+			whl_deg[PROC_CH_RL] = z;
+			whl_deg[PROC_CH_RR] = -z;
 			break;
 		case STEER_MD_SELF_PARKING:
 			p = Get_Self_Parking_Deg_STR_SYNC();
-			whl_deg[PROC_CH_FL] = -p;
-			whl_deg[PROC_CH_FR] = p;
-			whl_deg[PROC_CH_RL] = p;
-			whl_deg[PROC_CH_RR] = -p;
+			whl_deg[PROC_CH_FL] = p;
+			whl_deg[PROC_CH_FR] = -p;
+			whl_deg[PROC_CH_RL] = -p;
+			whl_deg[PROC_CH_RR] = p;
 			break;
 		default:
 			break;
@@ -203,12 +204,12 @@ void Calc_Wheel_Deg_STR_SYNC(uint8_t steer_mode, float deg, float whl_deg[PROC_C
 
 // 구동 바퀴 속도 비율 (차량 중심 속도 x 비율 = 바퀴 속도) : 바퀴 ~ 회전 중심 거리 / 차량 중심 ~ 회전 중심 거리
 //  참고 M26016 VCU Calc_Wheel_Speed_Limits (R = L / tan, 좌우 (R +- T/2) / R) 를 바퀴 위치 기준으로 계산
-//  회전 중심 (x, y) : 전륜 (-L/2, L/tan d), 후륜 (+L/2, L/tan d), 역위상 (0, (L/2)/tan d)   (y 부호 = 회전 방향)
+//  회전 중심 (x, y) : 전륜 (-L/2, L/tan d), 후륜 (+L/2, L/tan d), 역위상 (0, (L/2)/tan d)   (y 부호 = 회전 방향, 왼쪽 +)
 //  휠 암은 반영하지 않음 (이 차량 0)
 void Calc_Wheel_Spd_Ratio_STR_SYNC(uint8_t steer_mode, float deg, float ratio[PROC_CH_CNT])
 {
-	static const float whl_x[PROC_CH_CNT] = { 0.5f,  0.5f, -0.5f, -0.5f};		// x L 배
-	static const float whl_y[PROC_CH_CNT] = {-0.5f,  0.5f, -0.5f,  0.5f};		// x T 배
+	static const float whl_x[PROC_CH_CNT] = { 0.5f,  0.5f, -0.5f, -0.5f};		// x L 배 (앞 +)
+	static const float whl_y[PROC_CH_CNT] = { 0.5f, -0.5f,  0.5f, -0.5f};		// x T 배 (왼쪽 +, ISO 8855)
 	float icr_x, icr_y, t, dc, dx, dy;
 	uint8_t ch;
 

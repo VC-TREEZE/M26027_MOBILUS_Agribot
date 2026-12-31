@@ -141,7 +141,7 @@ typedef struct tag_st_proc_rmt
 	uint32_t alive_st;						// RC 프레임 수신 카운트
 	uint32_t rcv_tick;						// 마지막 RC 프레임 수신 시각 1ms
 
-	// 스틱 -100 ~ +100 % (중립 = 0) : 종 = 위(앞) +, 횡 = 오른쪽 +
+	// 스틱 -100 ~ +100 % (중립 = 0) : 종 = 위(앞) +, 횡 = 오른쪽 + (리모컨 원래 부호)
 	float l_stick_x_pct_st;					// 좌 스틱 횡방향 (Rudder, 중립 복귀)
 	float l_stick_y_pct_st;					// 좌 스틱 종방향 (Throttle, 중립 복귀, 불감대 RMT_CRSF_ACC_DEADBAND_RAW)
 	float r_stick_x_pct_st;					// 우 스틱 횡방향 (Aileron, 중립 복귀)
@@ -154,7 +154,7 @@ typedef struct tag_st_proc_rmt
 	//  무수신 : 제어권 OFF, 입력 0, P
 	float acc_pct_cmd;						// 가속 0 ~ 100.0 % (좌 스틱 종 위)
 	float brk_pct_cmd;						// 브레이크 0 ~ 100.0 % (좌 스틱 종 아래)
-	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡, 오른쪽 + = 차량 조향각 부호)
+	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (우 스틱 횡 x RMT_CRSF_STEER_DIR : 왼쪽 + = VCU 조향각 부호, 261231)
 	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 오른쪽, -1 왼쪽, 0 없음 (우 스틱 횡 ±RMT_CRSF_ZERO_TURN_DEADBAND_PCT 불감대)
 	float max_spd_pct_cmd;					// 최대 속도 설정 0 ~ 100.0 % (S1 다이얼, 아래 끝 = 0, 중앙 = 50)
 	float max_spd_mps_cmd;					// 최대 속도 m/s (RMT_CRSF_MAX_SPD_MIN_MPS ~ _MAX_MPS)
@@ -193,8 +193,8 @@ typedef struct tag_st_proc_cmd
 	// VCU_BULK_STR_CMD (0x0CFF0681)
 	uint8_t steer_md_cmd;					// 0:Front, 1:Rear, 2:Crab, 3:Opposite(4WS), 4:ZeroTurn, 5:Parking(X) (14 · 15 = 이전 값 유지)
 	uint8_t str_angvel_en_cmd;				// 0: 조향 기본 각속도 제한, 1: 제한 해제 (STR_SYNC_WHL_MAX_DPS)
-	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (오른쪽 + = 차량 조향각 부호, MOBILUS_CMD_STEER_DIR)
-	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 오른쪽, -1 왼쪽, 0 없음 (±MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT 불감대)
+	float steer_pct_cmd;					// 조향 -100.0 ~ +100.0 % (왼쪽 + = CAN1 = VCU 조향각 부호, MOBILUS_CMD_STEER_DIR)
+	int8_t zero_turn_dir_cmd;				// 제로턴 방향 +1 오른쪽, -1 왼쪽, 0 없음 (Steering_Cmd + = 왼쪽, ±MOBILUS_CMD_ZERO_TURN_DEADBAND_PCT 불감대)
 
 	// VCU_BULK_PARAM_CMD (0x18FF0781)
 	float max_spd_mps_cmd;					// 최대 속도 m/s (DrvMot_Speed_Limit 값 입력, VCU 고정 상한 MOBILUS_CMD_MAX_SPD_MPS 10, N/A · 끊김 = 10)
@@ -213,7 +213,7 @@ typedef struct tag_st_proc_cmd
 	float ind_brk_pct_cmd[PROC_CH_CNT];			// 브레이크 0 ~ 100.0 % (DrvMotX_BrkTorq_Cmd 0.4, 역토크, raw 250 초과 = 0, 끊김 = 0)
 	// VCU_STEER_FL / FR / RL / RR_CMD (0x0CFF1081 ~ 0x0CFF1381)
 	uint8_t ind_str_valid_st[PROC_CH_CNT];		// 1: 목표 각 있음 (수신 중 + 값 유효), 0: 마지막 각 유지
-	float ind_str_deg_cmd[PROC_CH_CNT];			// 바퀴 목표 각 deg (오른쪽 +, StrMotX_Target_Deg)
+	float ind_str_deg_cmd[PROC_CH_CNT];			// 바퀴 목표 각 deg (왼쪽 +, StrMotX_Target_Deg)
 	uint8_t ind_str_angvel_en_cmd[PROC_CH_CNT];	// 1: 각속도 · 각가속도 사용 (AngVel_En = 1), 0: 기본값
 	float ind_str_dps_cmd[PROC_CH_CNT];			// 바퀴 각속도 deg/s (StrMotX_AngVel 0.1)
 	float ind_str_acc_dps2_cmd[PROC_CH_CNT];	// 바퀴 각가속도 deg/s^2 (StrMotX_AngAcc 0.1, 감속도 같이 씀)
@@ -226,10 +226,10 @@ typedef struct tag_st_proc_cmd
 //  _cmd    : 전송 주기마다 조향 API(Ctrl_Steer_STR_CH / Ctrl_Set_Limit_STR_CH) 로 보내는 값 -> STR_SYNC 에서만 갱신
 //            대표각 프로파일 다음 위치 -> 아커만 바퀴 각, 바퀴별 비율로 각속도 · 각가감속도 (좌우 바퀴 동기)
 //  whl_spd_ratio : 선회 반경에 따른 구동 바퀴 속도 비율 -> STR_SYNC 에서만 갱신
-//  각도 부호 : 직진 = 0, 오른쪽 = + (deg)
+//  각도 부호 : 직진 = 0, 왼쪽 = + (deg, ISO 8855 261231 : 리모컨 · CAN1 · 조향 드라이버 변환은 파싱 · DIR 에서)
 typedef struct tag_st_proc_steer
 {
-	float pct_target;						// 조향 입력 % (-100 ~ +100, 오른쪽 +, 리모컨 · 명령 제어 적용 값 -> MON Steering_Applied)
+	float pct_target;						// 조향 입력 % (-100 ~ +100, 왼쪽 +, 리모컨 · 명령 제어 적용 값 -> MON Steering_Applied)
 	float deg_target;						// 차량 대표 조향각 목표 deg (전륜 · 후륜 · 역위상 ±Get_Max_Deg_STR_SYNC, 크랩 ±STEER_CRAB_MAX_DEG, 크랩 R 반전 포함)
 	float whl_deg_target[PROC_CH_CNT];		// 바퀴별 목표 각 deg (조향 모드 · 아커만 반영)
 	float deg_cmd;							// 차량 대표 조향각 명령 deg (프로파일 현재 위치)
