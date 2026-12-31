@@ -17,7 +17,7 @@
  * --------------------------------------------------------------------------------------------
  *  Ctrl_Steer_STR_CH(ch, angle_deg, speed_dps)   각 조절 : 각도 (직진 = 0, ±스트로크/2 제한) + 각속도 (0 = 기본값), 매 주기 호출 가능
  *                                                 원점 전/중 입력은 원점 완료 후 적용
- *  Ctrl_Home_STR_CH(ch)                           원점 이동 (SQ2), 진행 중 각도 지령 중단
+ *  Ctrl_Home_STR_CH(ch)                           원점 이동 (채널별 SQ2 / SQ1), 진행 중 각도 지령 중단
  *  Ctrl_Stroke_STR_CH(ch)                         스트로크 계산 (리미트 SQ1/SQ2 왕복) -> 원점
  *  Ctrl_Set_Limit_STR_CH(ch, acc, dec)            각가감속도 deg/s^2 (0 = 기본값)
  *  반환 : STR_CMD_OK (0) / STR_CMD_REJ_CH
@@ -77,8 +77,8 @@
  *                  STR_DRV_MODE_FREE_STOP (0x12 자유 정지, 유지력 없음)
  *
  *  Ctrl_Home_CANOPEN_STR_XX(void)
- *      원점 (SQ2 리셋, 원점 = SQ2 끝 = 위치 0) -> 완료 시 IS_HOMED = true
- *      완료 : 0x40CF = 0 + 속도 0 + SQ2 눌림
+ *      원점 (채널별 CANOPEN_STR_HOME_SQ_XX : SQ2 끝 = 위치 0 / SQ1 끝 = 위치 스트로크) -> 완료 시 IS_HOMED = true
+ *      완료 : 0x40CF = 0 + 속도 0 + 원점 쪽 리미트 눌림
  *      실패 : err_code = STR_MOT_ERR_HOME_REJECT (명령 거부, CANOPEN_STR_HOME_RETRY 회 재시도 후)
  *             / STR_MOT_ERR_HOME_SQ1 (이동 중 SQ1 눌림) / HOME_TIMEOUT / HOME_SDO
  *

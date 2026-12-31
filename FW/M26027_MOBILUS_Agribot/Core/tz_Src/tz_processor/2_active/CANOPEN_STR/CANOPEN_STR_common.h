@@ -40,7 +40,8 @@
 #define STR_MOT_ERR_STROKE_TIMEOUT		9		// 스트로크 측정 시간 초과
 #define STR_MOT_ERR_STROKE_INVALID		10		// 측정 후 0x40C2 = 0
 #define STR_MOT_ERR_HOME_REJECT			11		// 원점 명령 거부 (0x40CF 가 0 으로만 읽히고 SQ2 안 눌림, CANOPEN_STR_HOME_RETRY 회 재시도 후)
-#define STR_MOT_ERR_HOME_SQ1			12		// 원점(SQ2) 이동 중 반대편 SQ1 눌림
+#define STR_MOT_ERR_HOME_SQ1			12		// 원점 이동 중 반대편 리미트 눌림 (SQ2 원점이면 SQ1, SQ1 원점이면 SQ2)
+#define STR_MOT_ERR_HOME_POS			13		// SQ1 원점 완료 후 위치가 스트로크 끝 값이 아님 (위치 기준이 예상과 다름 -> 이동 금지)
 
 // SDO 사용 주체 (채널당 SDO 1건만 진행)
 #define STR_SDO_OWNER_NONE				0
@@ -97,7 +98,7 @@
 #define CANOPEN_STR_POS_MARGIN			(500)		// 소프트 리밋 [MARGIN, STROKE-MARGIN] count (약 0.56도)
 
 // 원점 완료 판정 (매뉴얼 미명시 - 실차 확인 후 조정)
-//  0x40CF 읽기 = 0 + 회전속도 0 + SQ2 눌림 (위치로는 판정하지 않음)
+//  0x40CF 읽기 = 0 + 회전속도 0 + 원점 쪽 리미트 눌림 (위치로는 판정하지 않음, 아래는 SQ2 원점 기준 설명)
 //  드라이버는 SQ2 감지 순간 위치를 0으로 리셋하고 감속 정지하므로 정지 위치가 0을 지나친다.
 //  (FL 실측 : 정지 위치 -205, TPDO2 limit 0x03 -> 0x01)
 //  261215 : |위치| <= 100 보조 조건 삭제 - 원점 명령 거부 시 SQ1 끝(위치 -20)에서 완료로 잘못 판정됨
@@ -105,8 +106,19 @@
 #define CANOPEN_STR_LIMIT_SQ1_BIT		(0x01U)		// TPDO2 limit bit0 = SQ1 레벨 (Low = 눌림)
 #define CANOPEN_STR_LIMIT_SQ2_BIT		(0x02U)		// TPDO2 limit bit1 = SQ2 레벨 (Low = 눌림)
 
+// 채널별 원점 방향 (261231) : 4 바퀴가 같은 쪽으로 꺾으면 차량이 밀리므로 대각으로 나눔
+//  STR_DRV_RESET_SQ2 (0x40CF = 3) : SQ2 끝(시작점, 위치 0)으로 이동 - 기존 방향 (사용자 확인 : 좌회전 방향)
+//  STR_DRV_RESET_SQ1 (0x40CF = 2) : SQ1 끝(끝점, 위치 = 스트로크로 봄)으로 이동 - 반대 방향 (우회전 방향)
+//  FL · RR = 좌회전 방향, FR · RL = 우회전 방향
+//  ※ SQ1 원점 뒤 위치 값이 스트로크가 되는지는 매뉴얼에 없음 (시작점 / 끝점 표현으로 추정) -> 실기 확인 필요
+//     완료 후 위치가 스트로크 절반보다 작으면 STR_MOT_ERR_HOME_POS 로 멈춤 (중앙 이동 안 함)
+#define CANOPEN_STR_HOME_SQ_FL			STR_DRV_RESET_SQ2
+#define CANOPEN_STR_HOME_SQ_FR			STR_DRV_RESET_SQ1
+#define CANOPEN_STR_HOME_SQ_RL			STR_DRV_RESET_SQ1
+#define CANOPEN_STR_HOME_SQ_RR			STR_DRV_RESET_SQ2
+
 // Init 완료 후 기본값 지령 (부팅 / 통신 단절 후 재연결 공통)
-//  1: 원점(SQ2) -> 중앙(직진) 위치 이동  ※ 원점 동작 중 바퀴가 한쪽 끝까지 꺾인다.
+//  1: 원점(채널별 SQ2 / SQ1) -> 중앙(직진) 위치 이동  ※ 원점 동작 중 바퀴가 한쪽 끝까지 꺾인다.
 //     주행 중(proc_comm.is_vehicle_driving = 1)에는 현재 위치 유지(정지 모드), 차량 정지 후 진행
 //  0: 정상 정지(0x10)만 송신 (현재 위치 유지)
 #ifndef CANOPEN_STR_DEFAULT_CENTER
@@ -180,7 +192,7 @@
 // home
 #define STR_HM_STEP_STOP_SEND			STEP0		// RPDO1 정상 정지 (docx Init 8)
 #define STR_HM_STEP_STOP_WAIT			STEP1
-#define STR_HM_STEP_RESET_SEND			STEP2		// SDO 0x40CF = 3 (SQ2 리셋)
+#define STR_HM_STEP_RESET_SEND			STEP2		// SDO 0x40CF = 3 (SQ2 리셋) / 2 (SQ1 리셋), CANOPEN_STR_HOME_SQ_XX
 #define STR_HM_STEP_POLL_WAIT			STEP3
 #define STR_HM_STEP_POLL_READ			STEP4		// SDO 0x40CF 읽기 + 위치/속도 확인
 #define STR_HM_STEP_CANCEL				STEP5		// 시간 초과 시 리셋 취소 (0x40CF = 1)

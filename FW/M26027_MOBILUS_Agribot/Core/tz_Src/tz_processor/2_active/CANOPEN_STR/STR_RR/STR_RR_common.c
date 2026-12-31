@@ -433,7 +433,7 @@ uint8_t Ctrl_Stop_CANOPEN_STR_RR(uint8_t stop_mode)
 	return true;
 }
 
-// SQ2 원점 (원점 = SQ2 끝 = 위치 0)
+// 원점 (CANOPEN_STR_HOME_SQ_RR : SQ2 끝 = 위치 0 / SQ1 끝 = 위치 스트로크)
 uint8_t Ctrl_Home_CANOPEN_STR_RR(void)
 {
 	if(Cmd_Accept_CANOPEN_STR_RR(STR_MOT_MODE_HOME) != true)	{return false;}
