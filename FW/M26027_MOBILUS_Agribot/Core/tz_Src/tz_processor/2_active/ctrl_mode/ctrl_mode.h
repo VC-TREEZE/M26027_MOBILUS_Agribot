@@ -17,8 +17,24 @@
 #define STEER_ANGLE_MAX_DEG			(90.0f)		// mechanical max / min steer angle +-90 deg (cmd clamp)
 #define STEER_ACKERMANN_MAX_DEG		(30.0f)		// front / rear / opposite(4WS) : representative angle input limit +-30 deg (wheels = Ackermann of it, wheel limit +-90)
 #define STEER_CRAB_MAX_DEG			STEER_ANGLE_MAX_DEG		// crab : input limit +-90 deg (all wheels same angle, mechanical max)
-// zero turn wheel angle = atan(L / T) (Get_Zero_Turn_Deg_STR_SYNC, 39.8 deg at L 1000 / T 1200) : FL +, FR -, RL -, RR +
-// self parking X wheel angle = atan(T / L) (Get_Self_Parking_Deg_STR_SYNC, 50.2 deg at L 1000 / T 1200) : FL -, FR +, RL +, RR - (no drive)
+// zero turn wheel angle = atan(L / T) (Get_Zero_Turn_Deg_STR_SYNC, 39.8 deg at L 1000 / T 1200) : FL -, FR +, RL +, RR - (left = +)
+// self parking X wheel angle = atan(T / L) (Get_Self_Parking_Deg_STR_SYNC, 50.2 deg at L 1000 / T 1200) : FL +, FR -, RL -, RR + (no drive)
+
+// Power-on steer homing order (Proc_Home_Order_Ctrl_Mode -> proc_comm.str_motor[ch].home_permit_cmd), 261231
+//  channel ready = steer Init done (str ready_st) + drive Init done + drive position lock (drv ready_st, lock_st)
+//  group A = FL, FR (ch 1, 2) / group B = RL, RR (ch 3, 4)
+//  1. wait STR_HOME_BOOT_WAIT_MS after power-on
+//  2. both groups ready  : group ready first starts, the other STR_HOME_GROUP_GAP_MS after
+//     one group ready    : that group starts, ready single channel of the other group STR_HOME_GROUP_GAP_MS after
+//     no group ready     : all ready channels start together
+//  3. later (late Init / steer reconnect) : ready channels start, at least STR_HOME_GROUP_GAP_MS after the last start
+//  drive stays position locked (gear P / command lost) before and after homing; remote / command control releases it
+#define STR_HOME_BOOT_WAIT_MS		(3000U)		// wait after power-on before the first homing start
+#define STR_HOME_GROUP_GAP_MS		(3000U)		// gap between group starts
+#define STR_HOME_NEED_DRV_LOCK		(1)			// 1 = drive of the same wheel must be Init + position locked, 0 = steer Init only (bench without drive)
+#define CTRL_HOME_STEP_BOOT			STEP0		// power-on wait, record group ready time
+#define CTRL_HOME_STEP_NEXT			STEP1		// wait gap -> second group / single channel
+#define CTRL_HOME_STEP_RUN			STEP2		// later channels (late Init / reconnect)
 
 #define STEER_ALIGN_TOL_DEG			(3.0f)		// steer aligned : |angle_st - target| <= 3 deg (4 wheels) before drive
 

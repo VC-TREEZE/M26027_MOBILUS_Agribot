@@ -226,6 +226,8 @@ static void Proc_Default_CANOPEN_STR_RR(void)
 					}
 					break;
 				}
+				// 원점 허가 대기 (ctrl_mode 원점 순서 : 구동 위치 고정 + 묶음 A FL·FR / B RL·RR 차례, 261231)
+				if(proc_comm.str_motor[PROC_CH_RR].home_permit_cmd != true)	{break;}
 				if(Ctrl_Home_CANOPEN_STR_RR() == true)
 				{
 					p->default_hold = false;

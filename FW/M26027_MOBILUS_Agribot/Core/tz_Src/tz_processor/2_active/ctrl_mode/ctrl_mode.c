@@ -406,8 +406,162 @@ static uint8_t Proc_Stop_Ctrl_Mode(void)
 }
 
 
+/*
+ * 전원 ON 조향 원점 순서 (261231) : proc_comm.str_motor[ch].home_permit_cmd 를 켠다 (설명 ctrl_mode.h STR_HOME_*)
+ *  조향 채널(STR_XX_common.c Proc_Default)은 허가가 켜진 뒤에만 자동 원점(리미트 -> 홈)을 시작한다.
+ *  구동 모터가 브레이크 없는 타입이라 4 바퀴 동시 리미트 찍기 중 차량이 밀리지 않게, 구동 위치 고정 후 묶음별로 시작
+ *  묶음 A = FL · FR, B = RL · RR
+ */
+static uint8_t _STEP_home_Ctrl_Mode = CTRL_HOME_STEP_BOOT;
+static uint32_t _home_boot_tick_Ctrl_Mode = 0;			// 시작 기준 시각 (첫 호출)
+static uint8_t _is_home_boot_set_Ctrl_Mode = false;
+static uint32_t _home_last_tick_Ctrl_Mode = 0;			// 마지막 원점 허가 시각
+static uint32_t _home_grp_tick_Ctrl_Mode[2];			// 묶음 준비 완료 시각 (대기 중 처음)
+static uint8_t _home_grp_ready_Ctrl_Mode[2];			// 대기 중 묶음 준비 완료 기록
+static uint8_t _home_next_mask_Ctrl_Mode = 0;			// 다음 차례 채널 (bit = PROC_CH_*)
+
+static const uint8_t HOME_GRP_MASK_Ctrl_Mode[2] = {
+	(uint8_t)((1U << PROC_CH_FL) | (1U << PROC_CH_FR)),		// A
+	(uint8_t)((1U << PROC_CH_RL) | (1U << PROC_CH_RR)),		// B
+};
+
+// 원점 준비 : 조향 Init + (구동 Init + 위치 고정)
+static uint8_t IS_Home_Ready_Ctrl_Mode(uint8_t ch)
+{
+	if(proc_comm.str_motor[ch].ready_st != true)	{return false;}
+#if (STR_HOME_NEED_DRV_LOCK == 1)
+	if((proc_comm.drv_motor[ch].ready_st != true) || (proc_comm.drv_motor[ch].lock_st != true))	{return false;}
+#endif
+	return true;
+}
+
+static uint8_t Get_Home_Ready_Mask_Ctrl_Mode(void)
+{
+	uint8_t ch, mask = 0;
+
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		if(IS_Home_Ready_Ctrl_Mode(ch) == true)	{mask |= (uint8_t)(1U << ch);}
+	}
+	return mask;
+}
+
+// mask 채널 원점 허가 (준비된 채널만), 허가한 채널 있으면 true
+static uint8_t Permit_Home_Ctrl_Mode(uint8_t mask, uint32_t get_tick)
+{
+	uint8_t ch, done = false;
+
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		if((mask & (1U << ch)) == 0U)							{continue;}
+		if(proc_comm.str_motor[ch].home_permit_cmd == true)		{continue;}
+		if(IS_Home_Ready_Ctrl_Mode(ch) != true)					{continue;}
+		proc_comm.str_motor[ch].home_permit_cmd = true;
+		done = true;
+	}
+	if(done == true)	{_home_last_tick_Ctrl_Mode = get_tick;}
+	return done;
+}
+
+static void Proc_Home_Order_Ctrl_Mode(void)
+{
+	uint32_t get_tick = HAL_GetTick();
+	uint8_t ready = Get_Home_Ready_Mask_Ctrl_Mode();
+	uint8_t g, ch, first, wait_mask;
+
+	if(_is_home_boot_set_Ctrl_Mode != true)
+	{
+		_home_boot_tick_Ctrl_Mode = get_tick;
+		_home_last_tick_Ctrl_Mode = get_tick;
+		_is_home_boot_set_Ctrl_Mode = true;
+	}
+
+	// 조향 통신 끊김 (재연결 시 다시 Init -> 원점) : 허가 해제, 다시 준비 확인 후 허가
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		if(proc_comm.str_motor[ch].ready_st != true)	{proc_comm.str_motor[ch].home_permit_cmd = false;}
+	}
+
+	switch(_STEP_home_Ctrl_Mode)
+	{
+		case CTRL_HOME_STEP_BOOT:
+			{
+				// 대기 중 묶음 준비 완료 시각 기록 (먼저 끝난 묶음이 먼저)
+				for(g = 0; g < 2U; g++)
+				{
+					if((_home_grp_ready_Ctrl_Mode[g] != true) && ((ready & HOME_GRP_MASK_Ctrl_Mode[g]) == HOME_GRP_MASK_Ctrl_Mode[g]))
+					{
+						_home_grp_ready_Ctrl_Mode[g] = true;
+						_home_grp_tick_Ctrl_Mode[g] = get_tick;
+					}
+				}
+				if(CAL_DIFF_TIMER_TICK(_home_boot_tick_Ctrl_Mode, get_tick) < STR_HOME_BOOT_WAIT_MS)	{break;}
+
+				uint8_t ok_a = ((ready & HOME_GRP_MASK_Ctrl_Mode[0]) == HOME_GRP_MASK_Ctrl_Mode[0]) ? true : false;
+				uint8_t ok_b = ((ready & HOME_GRP_MASK_Ctrl_Mode[1]) == HOME_GRP_MASK_Ctrl_Mode[1]) ? true : false;
+
+				if((ok_a == true) && (ok_b == true))
+				{
+					// 1. 두 묶음 정상 : 먼저 준비된 묶음 -> 3 초 뒤 다른 묶음
+					first = (CAL_DIFF_TIMER_TICK(_home_grp_tick_Ctrl_Mode[0], _home_grp_tick_Ctrl_Mode[1]) < 0x80000000U) ? 0U : 1U;
+					(void)Permit_Home_Ctrl_Mode(HOME_GRP_MASK_Ctrl_Mode[first], get_tick);
+					_home_next_mask_Ctrl_Mode = HOME_GRP_MASK_Ctrl_Mode[1U - first];
+					_STEP_home_Ctrl_Mode = CTRL_HOME_STEP_NEXT;
+				}
+				else if((ok_a == true) || (ok_b == true))
+				{
+					// 2. 한 묶음만 정상 : 그 묶음 -> 3 초 뒤 다른 묶음의 정상 낱개 채널
+					first = (ok_a == true) ? 0U : 1U;
+					(void)Permit_Home_Ctrl_Mode(HOME_GRP_MASK_Ctrl_Mode[first], get_tick);
+					wait_mask = ready & HOME_GRP_MASK_Ctrl_Mode[1U - first];
+					_home_next_mask_Ctrl_Mode = wait_mask;
+					_STEP_home_Ctrl_Mode = (wait_mask != 0U) ? CTRL_HOME_STEP_NEXT : CTRL_HOME_STEP_RUN;
+				}
+				else
+				{
+					// 3. 두 묶음 모두 아님 : 정상 채널 모두 함께
+					(void)Permit_Home_Ctrl_Mode(ready, get_tick);
+					_STEP_home_Ctrl_Mode = CTRL_HOME_STEP_RUN;
+				}
+			}
+			break;
+		case CTRL_HOME_STEP_NEXT:
+			{
+				if(CAL_DIFF_TIMER_TICK(_home_last_tick_Ctrl_Mode, get_tick) < STR_HOME_GROUP_GAP_MS)	{break;}
+
+				(void)Permit_Home_Ctrl_Mode(_home_next_mask_Ctrl_Mode, get_tick);
+				_home_next_mask_Ctrl_Mode = 0U;
+				_STEP_home_Ctrl_Mode = CTRL_HOME_STEP_RUN;
+			}
+			break;
+		case CTRL_HOME_STEP_RUN:
+			{
+				// 늦게 준비된 채널 · 재연결 채널 : 마지막 허가 3 초 뒤 함께
+				wait_mask = 0U;
+				for(ch = 0; ch < PROC_CH_CNT; ch++)
+				{
+					if((proc_comm.str_motor[ch].home_permit_cmd != true) && ((ready & (1U << ch)) != 0U))	{wait_mask |= (uint8_t)(1U << ch);}
+				}
+				if(wait_mask == 0U)	{break;}
+				if(CAL_DIFF_TIMER_TICK(_home_last_tick_Ctrl_Mode, get_tick) < STR_HOME_GROUP_GAP_MS)	{break;}
+
+				(void)Permit_Home_Ctrl_Mode(wait_mask, get_tick);
+			}
+			break;
+		default:
+			{
+				_STEP_home_Ctrl_Mode = CTRL_HOME_STEP_BOOT;
+			}
+			break;
+	}
+}
+
+
 static void Proc_Ctrl_Mode(void)
 {
+	// 전원 ON 조향 원점 순서 (EMS · 정지 중에도 허가 판단, 원점 동작 자체는 조향 채널이 주행 중이면 기다림)
+	Proc_Home_Order_Ctrl_Mode();
+
 //	uint8_t epb_fl_st = W7_EPB_FRONT_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_L;
 //	uint8_t epb_fr_st = W7_EPB_FRONT_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_R;
 //	uint8_t epb_rl_st = W7_EPB_REAR_PARSING_DATA.EPB_STATUS_0x376.CMD.EPB_FINAL_STATES_L;
