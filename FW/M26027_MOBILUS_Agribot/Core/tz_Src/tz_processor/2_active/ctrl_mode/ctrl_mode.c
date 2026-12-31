@@ -519,13 +519,9 @@ static void Proc_Home_Order_Ctrl_Mode(void)
 				uint8_t ok_a = ((ready & HOME_GRP_MASK_Ctrl_Mode[0]) == HOME_GRP_MASK_Ctrl_Mode[0]) ? true : false;
 				uint8_t ok_b = ((ready & HOME_GRP_MASK_Ctrl_Mode[1]) == HOME_GRP_MASK_Ctrl_Mode[1]) ? true : false;
 
-				if(Get_Home_Mask_Ctrl_Mode(IS_Home_Drv_Fault_Ctrl_Mode) != 0U)
-				{
-					// 0. 구동 Init 안 된 바퀴 있음 : 두 묶음 모두 미완으로 보고 순서 없이 되는 조향 모두 함께 (261231)
-					(void)Permit_Home_Ctrl_Mode(usable, get_tick);
-					_STEP_home_Ctrl_Mode = CTRL_HOME_STEP_RUN;
-				}
-				else if((ok_a == true) && (ok_b == true))
+				// 묶음 정상 = 두 채널 모두 조향 Init + 구동 Init + 구동 위치 고정. 구동 Init 안 된 채널이 있는 묶음은 미완
+				//  미완 묶음의 조향은 버리지 않는다 : 조향이 되는 채널(usable)은 아래 2 · 3 에서 원점
+				if((ok_a == true) && (ok_b == true))
 				{
 					// 1. 두 묶음 정상 : 먼저 준비된 묶음 -> 3 초 뒤 다른 묶음
 					first = (CAL_DIFF_TIMER_TICK(_home_grp_tick_Ctrl_Mode[0], _home_grp_tick_Ctrl_Mode[1]) < 0x80000000U) ? 0U : 1U;
@@ -535,17 +531,17 @@ static void Proc_Home_Order_Ctrl_Mode(void)
 				}
 				else if((ok_a == true) || (ok_b == true))
 				{
-					// 2. 한 묶음만 정상 : 그 묶음 -> 3 초 뒤 다른 묶음의 정상 낱개 채널
+					// 2. 한 묶음만 정상 : 그 묶음 -> 3 초 뒤 다른(미완) 묶음에서 조향이 되는 채널 (정상 낱개 채널, 구동만 Init 안 된 채널의 조향)
 					first = (ok_a == true) ? 0U : 1U;
 					(void)Permit_Home_Ctrl_Mode(HOME_GRP_MASK_Ctrl_Mode[first], get_tick);
-					wait_mask = ready & HOME_GRP_MASK_Ctrl_Mode[1U - first];
+					wait_mask = usable & HOME_GRP_MASK_Ctrl_Mode[1U - first];
 					_home_next_mask_Ctrl_Mode = wait_mask;
 					_STEP_home_Ctrl_Mode = (wait_mask != 0U) ? CTRL_HOME_STEP_NEXT : CTRL_HOME_STEP_RUN;
 				}
 				else
 				{
-					// 3. 두 묶음 모두 아님 : 정상 채널 모두 함께
-					(void)Permit_Home_Ctrl_Mode(ready, get_tick);
+					// 3. 두 묶음 모두 미완 : 조향이 되는 채널 모두 함께 (구동만 Init 안 된 채널의 조향 포함)
+					(void)Permit_Home_Ctrl_Mode(usable, get_tick);
 					_STEP_home_Ctrl_Mode = CTRL_HOME_STEP_RUN;
 				}
 			}
