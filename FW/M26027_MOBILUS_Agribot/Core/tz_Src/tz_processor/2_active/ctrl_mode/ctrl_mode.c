@@ -419,6 +419,8 @@ static uint32_t _home_last_tick_Ctrl_Mode = 0;			// 마지막 원점 허가 시�
 static uint32_t _home_grp_tick_Ctrl_Mode[2];			// 묶음 준비 완료 시각 (대기 중 처음)
 static uint8_t _home_grp_ready_Ctrl_Mode[2];			// 대기 중 묶음 준비 완료 기록
 static uint8_t _home_next_mask_Ctrl_Mode = 0;			// 다음 차례 채널 (bit = PROC_CH_*)
+static uint32_t _home_str_tick_Ctrl_Mode[PROC_CH_CNT];	// 조향 Init 완료 시각 (구동 위치 고정 대기 제한용)
+static uint8_t _home_str_prev_Ctrl_Mode[PROC_CH_CNT];	// 지난 주기 조향 ready_st
 
 static const uint8_t HOME_GRP_MASK_Ctrl_Mode[2] = {
 	(uint8_t)((1U << PROC_CH_FL) | (1U << PROC_CH_FR)),		// A
@@ -447,10 +449,16 @@ static uint8_t IS_Home_Drv_Fault_Ctrl_Mode(uint8_t ch)
 #endif
 }
 
-// 원점 허가 가능 : 정상 준비 또는 구동 이상 (구동이 Init 됐으면 위치 고정까지 기다림)
+// 원점 허가 가능 : 조향이 이상 없으면 구동 상태와 관계없이 반드시 원점에 들어간다 (시점만 다름, 261231)
+//  정상 준비 (구동 위치 고정)        -> 바로
+//  구동 Init 안 됨                   -> 바로 (기다려도 고정 안 됨)
+//  구동 Init 됐는데 위치 고정 안 됨  -> 조향 Init 완료 후 STR_HOME_LOCK_WAIT_MS 까지만 기다린 뒤
 static uint8_t IS_Home_Ready_Ctrl_Mode(uint8_t ch)
 {
-	return ((IS_Home_Full_Ready_Ctrl_Mode(ch) == true) || (IS_Home_Drv_Fault_Ctrl_Mode(ch) == true)) ? true : false;
+	if(proc_comm.str_motor[ch].ready_st != true)		{return false;}
+	if(IS_Home_Full_Ready_Ctrl_Mode(ch) == true)		{return true;}
+	if(IS_Home_Drv_Fault_Ctrl_Mode(ch) == true)			{return true;}
+	return (CAL_DIFF_TIMER_TICK(_home_str_tick_Ctrl_Mode[ch], HAL_GetTick()) >= STR_HOME_LOCK_WAIT_MS) ? true : false;
 }
 
 static uint8_t Get_Home_Mask_Ctrl_Mode(uint8_t (*is_func)(uint8_t))
@@ -484,9 +492,18 @@ static uint8_t Permit_Home_Ctrl_Mode(uint8_t mask, uint32_t get_tick)
 static void Proc_Home_Order_Ctrl_Mode(void)
 {
 	uint32_t get_tick = HAL_GetTick();
-	uint8_t ready = Get_Home_Mask_Ctrl_Mode(IS_Home_Full_Ready_Ctrl_Mode);		// 정상 준비 (묶음 순서 판단)
-	uint8_t usable = Get_Home_Mask_Ctrl_Mode(IS_Home_Ready_Ctrl_Mode);			// 허가 가능 (정상 + 구동 이상)
+	uint8_t ready, usable;
 	uint8_t g, ch, first, wait_mask;
+
+	// 조향 Init 완료 시각 (구동 위치 고정 대기 제한 기준)
+	for(ch = 0; ch < PROC_CH_CNT; ch++)
+	{
+		uint8_t str_ready = proc_comm.str_motor[ch].ready_st;
+		if((str_ready == true) && (_home_str_prev_Ctrl_Mode[ch] != true))	{_home_str_tick_Ctrl_Mode[ch] = get_tick;}
+		_home_str_prev_Ctrl_Mode[ch] = str_ready;
+	}
+	ready = Get_Home_Mask_Ctrl_Mode(IS_Home_Full_Ready_Ctrl_Mode);		// 정상 준비 (묶음 순서 판단)
+	usable = Get_Home_Mask_Ctrl_Mode(IS_Home_Ready_Ctrl_Mode);			// 허가 가능 (조향 이상 없음 : 정상 + 구동 이상 + 고정 대기 끝)
 
 	if(_is_home_boot_set_Ctrl_Mode != true)
 	{

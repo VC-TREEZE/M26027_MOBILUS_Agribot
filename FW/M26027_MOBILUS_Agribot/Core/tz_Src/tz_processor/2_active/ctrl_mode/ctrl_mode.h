@@ -29,10 +29,12 @@
 //  2. both groups ready  : group ready first starts, the other STR_HOME_GROUP_GAP_MS after
 //     one group ready    : that group starts, steer-usable channels of the other group STR_HOME_GROUP_GAP_MS after
 //     no group ready     : all steer-usable channels start together
-//  3. later (late Init / steer reconnect) : ready channels start, at least STR_HOME_GROUP_GAP_MS after the last start
+//  3. later (late Init / steer reconnect / drive never locked) : steer-usable channels start, at least STR_HOME_GROUP_GAP_MS after the last start
+//  every channel whose steer is OK is homed whatever the drive state is; the drive state only changes the timing
 //  drive stays position locked (gear P / command lost) before and after homing; remote / command control releases it
 #define STR_HOME_BOOT_WAIT_MS		(3000U)		// wait after power-on before the first homing start
 #define STR_HOME_GROUP_GAP_MS		(3000U)		// gap between group starts
+#define STR_HOME_LOCK_WAIT_MS		(3000U)		// drive Init done but not position locked : wait this long after steer Init, then home anyway
 #define STR_HOME_NEED_DRV_LOCK		(1)			// 1 = drive of the same wheel : Init done -> wait position lock / Init failed -> channel not ready (steer still homed), 0 = steer Init only
 #define CTRL_HOME_STEP_BOOT			STEP0		// power-on wait, record group ready time
 #define CTRL_HOME_STEP_NEXT			STEP1		// wait gap -> second group / single channel
