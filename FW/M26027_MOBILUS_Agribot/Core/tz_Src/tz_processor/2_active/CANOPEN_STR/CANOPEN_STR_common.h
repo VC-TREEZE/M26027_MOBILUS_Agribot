@@ -132,12 +132,13 @@
 // 위치 -> 각도 변환 (파싱 PAR_CANOPEN_STR_PROC.c, 문서 10.1)
 //  각도 = (위치 - 중앙) x DIR / K,  중앙 = 스트로크/2 + OFS,  K = 스트로크 / CANOPEN_STR_STROKE_DEG
 #define CANOPEN_STR_STROKE_DEG			(180.0f)	// 전체 스트로크에 해당하는 조향 각도 (실차 확인 필요)
-// 각도 부호 (261231) : VCU 내부 각도 + = 좌회전 (ISO 8855), 조향 드라이버 위치 + = 좌회전 (261216 FL 실기)
-//  -> 4 채널 모두 +1 (부호 그대로). FR / RL / RR 은 FL 과 같은 장착으로 봄 (실차 확인 필요)
-#define CANOPEN_STR_ANGLE_DIR_FL		(1)			// VCU +각도(좌) -> 드라이버 위치 + 방향 (+1 같음, -1 반대)
-#define CANOPEN_STR_ANGLE_DIR_FR		(1)
-#define CANOPEN_STR_ANGLE_DIR_RL		(1)
-#define CANOPEN_STR_ANGLE_DIR_RR		(1)
+// 각도 부호 (261231) : VCU 내부 각도 + = 좌회전 (ISO 8855), 조향 드라이버 위치 + = 우회전 (실차 증상에서 판단)
+//  실차 증상 : EMS 셀프 파킹(X 자) 지령이 제로턴 모양으로 나옴, 리모컨 우 -> 좌회전, SQ2 원점(위치 0) = 좌회전 끝
+//  -> 4 채널 모두 -1 (부호 반대). 261216 FL 벤치 기록 (+ = 좌) 과 반대이므로 바퀴마다 다르면 그 채널만 +1
+#define CANOPEN_STR_ANGLE_DIR_FL		(-1)		// VCU +각도(좌) -> 드라이버 위치 방향 (+1 같음, -1 반대)
+#define CANOPEN_STR_ANGLE_DIR_FR		(-1)
+#define CANOPEN_STR_ANGLE_DIR_RL		(-1)
+#define CANOPEN_STR_ANGLE_DIR_RR		(-1)
 // 재연결 시 원점 유지 판정 : 단절 전 위치와 재연결 후 위치 차이 이내면 원점 다시 안 함 (약 1도)
 //  드라이버가 재부팅되지 않았으면 위치 카운트가 유지된다. (실차 확인 필요)
 #define CANOPEN_STR_RESUME_POS_TOL		(900)
